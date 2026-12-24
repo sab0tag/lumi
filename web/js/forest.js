@@ -17,9 +17,17 @@ export class Echo {
     if (!this.wrong(n)) return 'free'; this.misses++; this.sing(ECHO.retry); return 'miss';
   }
 }
-export function createForest() {
-  const E = GLADES.map((g) => new Echo(g)), F = {
-    E, on: -1, doubt: 0, lost: 0, callT: 1.5, time: 0, spent: [0, 0, 0, 0],
+const nat = (v, max) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0), full = (S, i) => S.k[i] === GLADES[i].song.length;
+/** Безпечний стан лісу з будь-чого прочитаного: k — скільки нот кожної пісні вже повернуто. */
+export function forestState(raw) {
+  const S = { v: 1, k: [0, 0, 0, 0], misses: [0, 0, 0, 0], plays: [0, 0, 0, 0], spent: [0, 0, 0, 0], visits: 0, pos: null }; if (!raw || typeof raw !== 'object' || raw.v !== 1) return S;
+  GLADES.forEach((g, i) => { S.k[i] = nat(raw.k?.[i], g.song.length); for (const n of ['misses', 'plays', 'spent']) S[n][i] = nat(raw[n]?.[i], 1e6); }); if (![0, 1, 2].every((i) => full(S, i))) S.k[3] = 0;
+  S.visits = nat(raw.visits, 1e6); if (Array.isArray(raw.pos) && raw.pos.length === 2 && raw.pos.every(Number.isFinite)) S.pos = [...raw.pos]; return S;
+}
+export const voicesHome = (S) => [0, 1, 2].filter((i) => full(S, i)).length, organDone = (S) => full(S, 3);
+export function createForest(saved = null) {
+  const S0 = forestState(saved), E = GLADES.map((g, i) => { const e = new Echo(g); e.k = S0.k[i]; e.misses = S0.misses[i]; e.plays = S0.plays[i]; if (full(S0, i)) e.state = 'done'; return e; }), F = {
+    E, on: -1, doubt: 0, lost: 0, callT: 1.5, time: 0, spent: [...S0.spent], state: (p) => ({ v: 1, k: E.map((e) => e.k), misses: E.map((e) => e.misses), plays: E.map((e) => e.plays), spent: F.spent.map(Math.round), visits: S0.visits, pos: p ? [+p.x.toFixed(2), +p.z.toFixed(2)] : null }),
     /** Чий голос шукаємо: спершу три галявини, потім Орган; −1 — усе зроблено. */
     get next() { const i = [0, 1, 2].find((k) => E[k].state !== 'done'); return i ?? (E[3].state === 'done' ? -1 : 3); }, get voices() { return [0, 1, 2].filter((k) => E[k].state === 'done').length; }, open: (i) => i < 3 || F.voices === 3,
     /** Події кроку: call — голос кличе здалеку, sing — співає ноту, press — лапа на пеньку. */

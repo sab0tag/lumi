@@ -1,9 +1,10 @@
 // Living World Memory (особистий рівень): що світ пам'ятає про гравця.
 import { MEMORY } from './config.js';
 import { blankChapter, sanitizeChapter } from './chapter.js';
-import { allFound } from './mission.js';
+import { allFound, storyDone } from './mission.js';
+import { forestState } from './forest.js';
 const KEY = 'lumi.v1';
-const blank = () => ({ v: 1, stones: [], finale: false, memories: [], orbs: [], blossoms: [], bonds: {}, visits: 0, pos: null, mute: false, full: false, chapter: blankChapter() });
+const blank = () => ({ v: 1, stones: [], finale: false, memories: [], orbs: [], blossoms: [], bonds: {}, visits: 0, pos: null, mute: false, full: false, forest: false, chapter: blankChapter() });
 const ints = (a) => (Array.isArray(a) ? [...new Set(a.filter(Number.isInteger))] : []);
 /** Приводить будь-що прочитане зі сховища до безпечного стану. */
 export function sanitize(raw) {
@@ -13,7 +14,7 @@ export function sanitize(raw) {
   if (Array.isArray(raw.blossoms)) b.blossoms = raw.blossoms.filter((f) => Array.isArray(f) && f.length === 3 && f.every(Number.isFinite)).slice(-MEMORY.maxBlossoms);
   if (raw.bonds && typeof raw.bonds === 'object') for (const [k, n] of Object.entries(raw.bonds)) if (Number.isFinite(n)) b.bonds[k] = n;
   b.chapter = sanitizeChapter(raw.chapter);
-  b.visits = Number.isFinite(raw.visits) ? raw.visits : 0; b.mute = raw.mute === true; b.full = raw.full === true && allFound(b); // full — чи вже святкували повну мапу
+  b.visits = Number.isFinite(raw.visits) ? raw.visits : 0; b.mute = raw.mute === true; b.full = raw.full === true && allFound(b); b.forest = raw.forest === true && storyDone(b); // full — чи вже святкували повну мапу, forest — чи вже ходили крізь браму
   if (Array.isArray(raw.pos) && raw.pos.length === 3 && raw.pos.every(Number.isFinite)) b.pos = raw.pos;
   return b;
 }
@@ -22,4 +23,8 @@ const KEYS = { story: KEY, walk: 'lumi.walk.v1' }; // прогулянка ма�
 export const walkState = (raw) => ({ ...sanitize(raw), stones: [0, 1, 2], finale: true, memories: [0, 1, 2], orbs: [], pos: null, chapter: blankChapter() });
 export const load = (kind = 'story') => { const f = kind === 'walk' ? walkState : sanitize; try { return f(JSON.parse(localStorage.getItem(KEYS[kind]))); } catch { return f(null); } };
 export const store = (s, kind = 'story') => { try { localStorage.setItem(KEYS[kind], JSON.stringify(s)); return true; } catch { return false; } };
-export const wipe = () => { try { localStorage.removeItem(KEY); } catch { /* сховище недоступне */ } return blank(); };
+const FOREST = 'lumi.forest.v1'; // кожна мапа має своє збереження: старі не змінюються, коли додаємо нову
+export const loadForest = () => { try { return forestState(JSON.parse(localStorage.getItem(FOREST))); } catch { return forestState(null); } };
+export const storeForest = (s) => { try { localStorage.setItem(FOREST, JSON.stringify(s)); return true; } catch { return false; } };
+export const wipeForest = () => { try { localStorage.removeItem(FOREST); } catch { /* сховище недоступне */ } return forestState(null); };
+export const wipe = () => { wipeForest(); try { localStorage.removeItem(KEY); } catch { /* сховище недоступне */ } return blank(); };

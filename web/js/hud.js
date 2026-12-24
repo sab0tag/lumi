@@ -22,10 +22,10 @@ export function hint(kind, got = []) {
   const k = kind ? kind + got.join('') : ''; if (k === lastHint) return; lastHint = k; const c = $('hint'); c.hidden = !kind; if (!kind) return;
   c.width = 228; c.height = 76; const g = c.getContext('2d'); g.clearRect(0, 0, 228, 76); drawIcons(g, 228, 76, kind, got, '#d9d0f5'); c.setAttribute('aria-label', `Знайдено ${got.length} з 3`);
 }
-/** Що вже зроблено на мапі: [{ label, have, need, done }]. */
-export function progress(name, story, extra) {
-  const row = (t, l) => `<dt>${t}</dt><dd>${l.map((r) => `<span class="${r.done ? 'ok' : ''}">${r.label} ${r.need > 1 ? `${r.have}/${r.need}` : r.done ? '✓' : '…'}</span>`).join('')}</dd>`;
-  $('prog').innerHTML = `<h3>${name}</h3><dl>${row('Історія', story)}${row('Знахідки', extra)}</dl>`;
+/** Що вже зроблено: [{ name, rows: [[заголовок, [{ label, have, need, done }]]] }]. */
+export function progress(maps) {
+  const row = ([t, l]) => `<dt>${t}</dt><dd>${l.map((r) => `<span class="${r.done ? 'ok' : ''}">${r.label} ${r.need > 1 ? `${r.have}/${r.need}` : r.done ? '✓' : '…'}</span>`).join('')}</dd>`;
+  $('prog').innerHTML = maps.map((m) => `<h3>${m.name}</h3><dl>${m.rows.filter(([, l]) => l.length).map(row).join('')}</dl>`).join('');
 }
 export function finale(on, title, text) { if (on && title) voice.read(title, text); if (title) { $('finale').children[0].textContent = title; $('finale').children[1].textContent = text; } $('finale').className = on ? 'on' : ''; }
 
