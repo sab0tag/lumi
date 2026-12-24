@@ -1,16 +1,33 @@
 // Інтерфейс поверх світу. Тексти, перо-індикатори, коло дуету. Керування — в input.js.
 import { DUET } from './config.js';
+import { drawIcons } from './icons.js';
 const $ = (id) => document.getElementById(id);
 export const touch = matchMedia('(pointer: coarse)').matches;
 export const NOTE = ['#6fd3ff', '#ffd45e', '#ff8fc0'];
-let sayT = 0, queue = [], lastGoal = '', lastWings = '', lastAct = '';
+let sayT = 0, shown = false, queue = [], lastGoal = '', lastWings = '', lastAct = '', lastHint = '', voice = { read() {}, stop() {}, busy: false };
+/** Голос читає кожен напис, що з'являється, і тримає його на екрані, доки не договорить. */
+export const useVoice = (v) => { voice = v; };
 export function goal(t) { if (t !== lastGoal) { lastGoal = t; const e = $('goal'); e.classList.remove('in'); void e.offsetWidth; e.textContent = t; e.classList.add('in'); } }
-export function say(title, text, sec = 6, now = false) { if (now) { queue = []; sayT = 0; } queue.push({ title, text, sec }); }
-export function tick(dt) { sayT -= dt; if (sayT <= 0) { const q = queue.shift(); if (q) { $('sayT').textContent = q.title || ''; $('sayB').textContent = q.text || ''; $('say').className = 'on'; sayT = q.sec; } else if (sayT > -9) { $('say').className = ''; sayT = -10; } } }
+/** who — мешканець, якому належать слова; без нього читає оповідач. */
+export function say(title, text, sec = 6, now = false, who = '') { if (now) { queue = []; sayT = 0; voice.stop(); } queue.push({ title, text, sec, who }); }
+export function tick(dt) {
+  sayT -= dt; if (sayT > 0 || (shown && voice.busy)) return; const q = queue.shift(); if (!q) { if (shown) { shown = false; $('say').className = ''; } return; }
+  $('sayT').textContent = q.title || ''; $('sayB').textContent = q.text || ''; shown = !!(q.title || q.text); $('say').className = shown ? 'on' : ''; sayT = q.sec; voice.read(q.title, q.text, q.who);
+}
 export function wings(n, max) { const k = n + '/' + max; if (k === lastWings) return; lastWings = k; $('wings').innerHTML = Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join(''); $('jump').textContent = max ? 'Крила' : 'Стрибок'; $('wings').setAttribute('aria-label', `Помахи: ${n} з ${max}`); }
 export function counts(orbs, orbMax, mem) { $('orbs').textContent = `${orbs} / ${orbMax}`; $('mems').textContent = `${mem} / 3`; }
 export function action(label) { if (label === lastAct) return; lastAct = label; $('act').hidden = !label; $('actL').textContent = label || ''; }
-export function finale(on, title, text) { if (title) { $('finale').children[0].textContent = title; $('finale').children[1].textContent = text; } $('finale').className = on ? 'on' : ''; }
+/** Скільки з трьох речей уже знайдено — картинками під метою. */
+export function hint(kind, got = []) {
+  const k = kind ? kind + got.join('') : ''; if (k === lastHint) return; lastHint = k; const c = $('hint'); c.hidden = !kind; if (!kind) return;
+  c.width = 228; c.height = 76; const g = c.getContext('2d'); g.clearRect(0, 0, 228, 76); drawIcons(g, 228, 76, kind, got, '#d9d0f5'); c.setAttribute('aria-label', `Знайдено ${got.length} з 3`);
+}
+/** Що вже зроблено на мапі: [{ label, have, need, done }]. */
+export function progress(name, story, extra) {
+  const row = (t, l) => `<dt>${t}</dt><dd>${l.map((r) => `<span class="${r.done ? 'ok' : ''}">${r.label} ${r.need > 1 ? `${r.have}/${r.need}` : r.done ? '✓' : '…'}</span>`).join('')}</dd>`;
+  $('prog').innerHTML = `<h3>${name}</h3><dl>${row('Історія', story)}${row('Знахідки', extra)}</dl>`;
+}
+export function finale(on, title, text) { if (on && title) voice.read(title, text); if (title) { $('finale').children[0].textContent = title; $('finale').children[1].textContent = text; } $('finale').className = on ? 'on' : ''; }
 
 const cv = $('ring'), g = cv?.getContext('2d');
 export function duetOpen(on) { $('duet').className = on ? 'on' : ''; }

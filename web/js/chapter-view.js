@@ -4,9 +4,16 @@ import { mat, halo, paint, paintSmooth, merge, limb } from './gfx.js';
 import { FRIENDS } from './chapter.js';
 import { createOwl, owlMood } from './factory.js';
 import { createMood } from './friends.js';
+import { drawBubble } from './icons.js';
 import { damp, smooth } from './world.js';
 
 const STUMP = 0.6;
+/** Хмаринка думки: що саме просить мешканець, картинками. */
+function createBubble(kind) {
+  const c = document.createElement('canvas'); c.width = 384; c.height = 192; const g = c.getContext('2d'), map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; drawBubble(g, 384, 192, kind, []);
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, depthTest: false, fog: false })); m.renderOrder = 5; m.center.set(0.5, 0); let key = '';
+  return { m, on: 0, set(got) { const k = got.join(''); if (k !== key) { key = k; drawBubble(g, 384, 192, kind, got); map.needsUpdate = true; } } };
+}
 const dropGeo = () => paintSmooth(new THREE.LatheGeometry(new THREE.SplineCurve([[0.001, -0.3], [0.17, -0.24], [0.25, -0.08], [0.2, 0.1], [0.08, 0.28], [0.001, 0.46]].map(([x, y]) => new THREE.Vector2(x, y))).getPoints(14), 18), (x, y, z, c) => c.set('#5fb4ff').lerp(new THREE.Color('#e4f7ff'), smooth(-0.2, 0.4, y)));
 /** Пір'їна: дві вигнуті половинки з м'яким краєм і світлий стрижень. */
 function featherGeo() {
@@ -29,8 +36,13 @@ export function createChapter(scene, owlGeo) {
   // Сплюша: та сама модель, що й совенята, але спить без кольору, доки не прокинеться Камінь Вітру
   const owl = createOwl(owlGeo, false), A = FRIENDS[1].at, mood = createMood('Сова', 2); owl.position.set(A.x, A.y, A.z); owl.rotation.y = -0.6; root.add(owl);
   const stump = new THREE.Mesh(merge([paint(new THREE.CylinderGeometry(0.46, 0.6, 0.7, 11, 1, true).translate(0, 0.25, 0), '#7a563b'), paint(new THREE.CylinderGeometry(0.46, 0.46, 0.02, 11).translate(0, 0.6, 0), '#d9b98a')]), mat()); stump.castShadow = stump.receiveShadow = true; stump.position.set(A.x, A.y, A.z); root.add(stump);
+  const bubbles = FRIENDS.map((F) => { const b = createBubble(F.kind); root.add(b.m); return b; });
   const st = { joy: 0, up: 0, yaw: -0.6 }, warm = new THREE.Color('#ffb347'), off = new THREE.Color(0), lit = new THREE.Color('#fff2cf'), dim = new THREE.Color('#7f7894');
-  return { root, owl, st, items, mood,
+  return { root, owl, st, items, mood, bubbles,
+    /** at(i) — де стоїть мешканець; want(i) — чи час показати його прохання. */
+    think(S, cam, at, want, dt) {
+      bubbles.forEach((b, i) => { const p = at(i), d = Math.hypot(cam.position.x - p.x, cam.position.y - p.y, cam.position.z - p.z); b.on = damp(b.on, want(i) && d < 24 ? 1 : 0, 7, dt); b.m.visible = b.on > 0.02; if (!b.m.visible) return; b.set(S.chapter.got[i]); const s = Math.min(2.6, Math.max(0.9, d * 0.17)) * b.on; b.m.scale.set(s, s / 2, 1); b.m.position.set(p.x, p.y + (i === 1 ? 1.75 : 1.55), p.z); });
+    },
     draw(S, P, t, dt, walking, calls) {
       for (const it of items) {
         const have = walking || S.chapter.got[it.i].includes(it.k);

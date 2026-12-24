@@ -47,14 +47,23 @@ export function start(m) { want = true; muted = m; listen(); wake('старт', 
 function build() {
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) { note('браузер не має AudioContext'); return; } session();
   try { ac = new AC(); } catch (e) { note('AudioContext: ' + e.message); return; } builds++; birdAt = next = chordAt = 0; const c = ac; ac.onstatechange = () => { if (c !== ac) return; note('стан ' + c.state); if (c.state === 'running' && bad) verify(false); };
-  master = ac.createGain(); master.gain.value = muted ? 0 : 0.75; const cp = ac.createDynamicsCompressor(); master.connect(cp).connect(ac.destination); meter = ac.createAnalyser(); meter.fftSize = 2048; cp.connect(meter);
+  master = ac.createGain(); master.gain.value = loud(); const cp = ac.createDynamicsCompressor(); master.connect(cp).connect(ac.destination); meter = ac.createAnalyser(); meter.fftSize = 2048; cp.connect(meter);
   rev = ac.createConvolver(); const n = ac.sampleRate * 3.2, b = ac.createBuffer(2, n, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3; } rev.buffer = b; const rg = ac.createGain(); rg.gain.value = 0.5; rev.connect(rg).connect(master);
   const nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
   const ns = ac.createBufferSource(); ns.buffer = nb; ns.loop = true; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.6; wind = ac.createGain(); wind.gain.value = 0.02; ns.connect(f).connect(wind).connect(master); ns.start(); wind.f = f; noiseB = nb;
   const loop = (type, freq, q, rate) => { const o = ac.createBufferSource(), l = ac.createBiquadFilter(), e = ac.createGain(); o.buffer = nb; o.loop = true; o.playbackRate.value = rate; l.type = type; l.frequency.value = freq; l.Q.value = q; e.gain.value = 0; o.connect(l).connect(e).connect(master); o.start(); e.f = l; return e; }; cape = loop('bandpass', 180, 1.2, 0.6); stream = loop('bandpass', 900, 0.5, 0.45);
   pad = ac.createGain(); pad.gain.value = 0.5; pad.connect(master); pad.connect(rev);
 }
-export function mute(m) { muted = m; if (ac) master.gain.setTargetAtTime(m ? 0 : 0.75, ac.currentTime, 0.05); }
+let quiet = false; const loud = () => (muted ? 0 : quiet ? 0.3 : 0.75);
+export function mute(m) { muted = m; if (ac) master.gain.setTargetAtTime(loud(), ac.currentTime, 0.05); }
+/** Записана репліка: повз загальну гучність, бо музика в цей час відступає. Повертає, як її спинити. */
+export function clip(url, began, ended) {
+  let src = null, off = false; const over = () => { if (!off) { off = true; ended(); } };
+  fetch(url).then((r) => { if (!r.ok) throw Error(`${r.status}`); return r.arrayBuffer(); }).then((b) => ac.decodeAudioData(b)).then((b) => { if (off) return; src = ac.createBufferSource(); src.buffer = b; src.connect(ac.destination); src.onended = over; src.start(); began(); }).catch((e) => { note('репліка: ' + e.message); over(); });
+  return () => { off = true; try { src?.stop(); } catch { /* уже скінчилася */ } };
+}
+/** Поки хтось говорить, музика й вітер відступають. */
+export function duck(on) { if (on === quiet) return; quiet = on; if (ac) master.gain.setTargetAtTime(loud(), ac.currentTime, on ? 0.12 : 0.5); }
 export const pause = (p) => { if (!tap) return; want = !p; if (p) { silent?.pause(); ac?.suspend().catch(() => {}); tell(); } else wake('продовження', navigator.userActivation?.isActive ?? false); };
 function tone(f, t, { type = 'sine', a = 0.005, d = 1.6, g = 0.2, to = null, wet = 0.6, cut = 0 }) {
   if (!live()) return; const o = ac.createOscillator(), e = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d * 0.7);
