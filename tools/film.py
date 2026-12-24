@@ -12,7 +12,7 @@ STILL={'valley':"L.tp(1,48);L.cam(Math.PI,.14,7);L.run(1)",'hero':"L.tp(0,40);L.
  'glide':"L.tp(-2,44);L.draw(20);Object.assign(L.s.P,{x:4,z:52,y:13,grounded:false,airT:1,yaw:Math.PI+.4,vy:-1});L.cam(Math.PI+.5,.22,6);L.live?.(true);L.run(1.1,{hold:true,my:-1,mx:-.35});L.live?.(false)"}
 # (секунд, підготовка, що робити щокадру; k — частка сцени від 0 до 1)
 FILM=[(4,"L.tp(1,52);L.cam(Math.PI+.25,.13,5.4)","L.rig.yaw-=.004;I={my:-1,mx:Math.sin(k*6)*.35}"),(3.5,"L.tp(3,45);L.cam(Math.PI+1.3,.03,2.5)","L.rig.yaw-=.009;I=k>.45?{my:-.35}:{}"),
- (7,"Object.assign(L.s.P,{x:8,z:58,y:21,vx:0,vy:0,vz:-9,grounded:false,airT:1,yaw:Math.PI+.3});L.cam(Math.PI+.3,.24,5.6)","L.rig.yaw+=k<.55?.0035:-.002;I={hold:true,my:-1,sprint:k>.3&&k<.5}"),(5,"L.tp(-19,27);L.cam(Math.PI+.75,.2,6.4)","L.rig.yaw-=.003;I={my:-1}"),(3.5,"L.tp(12,41);L.cam(1.5,.2,7.5)","L.rig.yaw+=.007;I={}")]
+ (7,"Object.assign(L.s.P,{x:8,z:58,y:21,vx:0,vy:0,vz:-9,grounded:false,airT:1,yaw:Math.PI+.3});L.cam(Math.PI+.3,.24,5.6)","L.rig.yaw+=k<.55?.0035:-.002;I={hold:true,my:-1,dive:k>.3&&k<.5}"),(5,"L.tp(-19,27);L.cam(Math.PI+.75,.2,6.4)","L.rig.yaw-=.003;I={my:-1}"),(3.5,"L.tp(12,41);L.cam(1.5,.2,7.5)","L.rig.yaw+=.007;I={}")]
 ff=sorted(glob.glob(os.path.expanduser('~/Library/Caches/ms-playwright/firefox-*/firefox/Nightly.app/Contents/MacOS/firefox')))[-1]; bad=[]
 with sync_playwright() as p:
     b=p.firefox.launch(executable_path=ff,headless=True); g=b.new_page(viewport={'width':1280,'height':720}); g.on('pageerror',lambda e:bad.append(str(e)[:300])); g.on('console',lambda m:m.type=='error' and bad.append(m.text[:300]))

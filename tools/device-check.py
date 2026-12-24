@@ -4,7 +4,7 @@ python3 tools/device-check.py firefox [назва] — замір тут, у Fir
 import sys,os,json,re,threading,http.server,functools,subprocess,tempfile,shutil,glob,socket,time
 root=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); web=os.environ.get('WEB') or root+'/web'; local=len(sys.argv)>1 and sys.argv[1]=='firefox'; name=sys.argv[2] if len(sys.argv)>2 else None; out=os.environ.get('OUT') or root+'/docs/perf'; PORT=int(os.environ.get('PORT',8080)); got=threading.Event(); last={}
 def table(R):
-    if R.get('kind')=='audio': return f"звук: стан {R.get('state')}, пік {R.get('peakMax')}, сесія {R.get('session')}\n"+'\n'.join(R.get('log',[]))
+    if R.get('kind')=='audio': return f"звук: стан {R.get('state')}, пік {R.get('peakMax')}, сесія {R.get('session')}\n"+'\n'.join(R.get('log',[]))+'\nрух: '+json.dumps(R.get('move',{}),ensure_ascii=False)
     if 'error' in R: return 'помилка: '+R['error']
     return '\n'.join([f"{R['gpu'] or '—'} | {R['screen']} | {'ВКЛАДКУ ХОВАЛИ' if R['hidden'] else ''}"]+[f"{r['q']:7}{r['scene']:15} медіана {r['p50']:6} P95 {r['p95']:6} P99 {r['p99']:6} сер. {r['avg']:6} >35 мс {r['over33']:5}% кадрів {r['n']} трик. {r['tris']//1000}k" for r in R['rows']])
 class H(http.server.SimpleHTTPRequestHandler):

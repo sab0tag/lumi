@@ -47,6 +47,7 @@ python3 tests/browser.py story /tmp/out    # уся історія в брауз
 python3 tests/browser.py shots /tmp/out desktop high   # або phone; low, medium, high
 python3 tools/device-check.py              # адреса для ноутбука чи телефона в тій самій мережі: гра і замір із P95
 python3 tools/device-check.py firefox      # той самий замір тут, без вікна
+python3 tests/touch.py lab                 # керування двома пальцями проти клавіатури; game — на сторінці гри
 python3 tests/audio.py                    # звук: блокування без дотику, згортання, завислий контекст
 python3 tools/evidence.py all /tmp/ev      # докази для незалежного рев'ю: знімки, до/після, відео, замір
 ```

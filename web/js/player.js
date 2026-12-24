@@ -19,7 +19,7 @@ export const surface = (x, z, y, W = VALLEY) => {
 };
 POND.now = -4; // поточний рівень води; наповнюється після пробудження Каменя Води
 
-/** Один крок симуляції. input: {x, z, jump (натиснуто зараз), hold, sprint}. Повертає список подій. */
+/** Один крок симуляції. input: {x, z, jump (натиснуто зараз), hold, sprint (біг), dive (піке в ширянні)}. Повертає список подій. */
 export function stepPlayer(p, input, dt, awakened, W = VALLEY) {
   const { groundAt, surfaceAt, SOLIDS, UPDRAFTS } = W;
   const ev = [], mag = Math.min(1, Math.hypot(input.x, input.z)), has = mag > 0.08, ox0 = p.vx, oz0 = p.vz;

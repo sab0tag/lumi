@@ -5,7 +5,7 @@ import * as W from './slice-world.js';
 import { createPlayer, stepPlayer } from './player.js';
 import { CameraRig } from './camera.js';
 import { Trail, Butterflies, Bushes, contactShadow } from './environment.js';
-import { createInput } from './hud.js';
+import { createInput, MoveLog } from './input.js';
 import * as A from './audio.js';
 const { clamp, lerp, smooth } = W, STEP = 1 / 60, DUST = { grass: ['#b9cf86', 5], path: ['#d8b98a', 9], sand: ['#ead9a8', 10], rock: ['#cfc9d6', 5], water: ['#d9f6ff', 6] };
 
@@ -29,7 +29,7 @@ function drafts(scene) {
 export function createPlay({ scene, cam, bunny, pool, canvas, calm }) {
   const P = createPlayer(W); P.maxBeats = P.beats = 2; const trail = new Trail(), bushes = new Bushes(W), flies = new Butterflies(14, W), contact = contactShadow(W), sparks = new Sparks(scene), column = drafts(scene), rig = new CameraRig(cam, calm, W), R = { ...P }, tree = W.TREES[0];
   scene.add(flies.m, contact); let on = false, acc = 0, wet = 0, t = 0, mood = 'calm', moodT = 0, atTree = false, rustled = 0, prev = { x: P.x, y: P.y, z: P.z };
-  const I = createInput(canvas, { playing: () => on, escape: () => api.escape?.(), act() {}, note: (n) => { if (on) { A.bell([62, 66, 69][n], 0.2); sparks.burst(P.x, P.y + 1.4, P.z, 6, '#ffe2a0', 1.4, 0.6); } }, mute() {} });
+  const moves = new MoveLog(), I = createInput(canvas, { playing: () => on, escape: () => api.escape?.(), act() {}, note: (n) => { if (on) { A.bell([62, 66, 69][n], 0.2); sparks.burst(P.x, P.y + 1.4, P.z, 6, '#ffe2a0', 1.4, 0.6); } }, mute() {} });
   const feel = (m, s) => { mood = m; moodT = s; };
   function event(e) {
     A.sfx[e]?.(); const [c, n] = DUST[P.surf] ?? DUST.grass;
@@ -48,13 +48,13 @@ export function createPlay({ scene, cam, bunny, pool, canvas, calm }) {
   }
   function step(dt) {
     I.read(); const d = api.drive?.(P, t), fw = -I.my, rt = I.mx, sy = Math.sin(rig.yaw), cy = Math.cos(rig.yaw);
-    for (const e of stepPlayer(P, d ?? { x: sy * fw - cy * rt, z: cy * fw + sy * rt, jump: I.jump, hold: I.hold, sprint: I.sprint }, dt, 3, W)) event(e);
+    const ev = stepPlayer(P, d ?? { x: sy * fw - cy * rt, z: cy * fw + sy * rt, jump: I.jump, hold: I.hold, sprint: I.sprint, dive: I.dive }, dt, 3, W); moves.step(P, ev, dt); for (const e of ev) event(e);
   }
   const api = {
     P, rig, sparks, hide: [flies.m, contact, sparks.m, column], drive: null, escape: null, get on() { return on; }, get mood() { return on ? (moodT > 0 ? mood : P.swimming || P.inDraft ? 'wonder' : P.gliding ? (P.diving ? 'focus' : 'joy') : 'calm') : null; },
     start() { on = true; rig.cut = true; rig.yaw = P.yaw; I.clear(); A.start(false); A.pause(false); }, stop() { on = false; I.clear(); A.pause(true); },
     reset(at = W.SPAWN) { Object.assign(P, createPlayer(W), { x: at.x, z: at.z, y: at.y ?? W.groundAt(at.x, at.z).h, maxBeats: 2, beats: 2 }, at.set); prev = { x: P.x, y: P.y, z: P.z }; rig.cut = true; rig.yaw = P.yaw; acc = 0; t = 0; },
-    react, pause: A.pause,
+    react, pause: A.pause, moves: () => moves.report(I),
     /** Один кадр гри. Фізика крокує по 1/60 с, малюємо між кроками. */
     frame(dt, fov) {
       t += dt; moodT -= dt; acc = Math.min(acc + dt, 0.1); while (acc >= STEP - 1e-6) { prev = { x: P.x, y: P.y, z: P.z }; step(STEP); acc -= STEP; }

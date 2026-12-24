@@ -16,6 +16,7 @@ import { createBunny, createPuff, createSpark } from './bunny.js';
 import { soundUi } from './sound-ui.js';
 import * as A from './audio.js';
 import * as H from './hud.js';
+import { createInput, MoveLog } from './input.js';
 const { damp, clamp, smooth, lerp } = W, $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- сцена ----------
@@ -70,7 +71,7 @@ function persist() { S.pos = [P.safe.x, P.safe.y, P.safe.z].map((v) => +v.toFixe
 // ---------- сценарій ----------
 const target = () => { if (S.finale) { const i = S.memories.length < 3 ? [0, 1, 2].find((k) => !S.memories.includes(k)) : -1; return i >= 0 ? W.MEMORIES[i] : null; } if (awakened() === 3) return { x: W.TREE.x, z: W.TREE.z + 5, y: W.TREE.y + 1 }; if (awakened() === 0 && !S.memories.includes(0)) return W.MEMORIES[0]; return W.STONES[[0, 1, 2].find((i) => !S.stones.includes(i))]; };
 function goalText() { if (S.finale) return S.memories.length < 3 ? 'Світ прокинувся. Знайди останні спогади' : 'Світ прокинувся. Гуляй, де ходиш — розквітає'; if (awakened() === 3) return 'Заспівай із Великим Деревом'; if (awakened() === 0) return S.memories.includes(0) ? 'Знайди Камінь Води біля сухого озера' : 'Іди за Іскрою'; return awakened() === 1 && !S.stones.includes(1) ? 'Камінь Вітру чекає на скелі, на сході' : !S.stones.includes(2) ? 'Камінь Зорі — на острівці за північним краєм' : 'Розбуди останній камінь'; }
-const T1 = H.touch ? { move: 'Веди лівим пальцем, правим оглядайся.', glide: 'Тримай кнопку крил у повітрі, щоб ширяти.', flap: 'Торкнися крил у повітрі, щоб змахнути ними.' } : { move: 'WASD — рух, миша з натиснутою кнопкою — огляд, пробіл — стрибок.', glide: 'Тримай пробіл у повітрі, щоб ширяти.', flap: 'Натисни пробіл у повітрі, щоб змахнути крилами. На землі сили повертаються.' };
+const T1 = H.touch ? { move: 'Веди лівим пальцем, правим оглядайся.', glide: 'Тримай кнопку крил у повітрі, щоб ширяти. Потягни її вниз — піке.', flap: 'Торкнися крил у повітрі, щоб змахнути ними.' } : { move: 'WASD — рух, миша з натиснутою кнопкою — огляд, пробіл — стрибок.', glide: 'Тримай пробіл у повітрі, щоб ширяти.', flap: 'Натисни пробіл у повітрі, щоб змахнути крилами. На землі сили повертаються.' };
 const once = (id, title, text, s) => { if (!hints.has(id)) { hints.add(id); H.say(title, text, s); } };
 function startDuet(i) { duet = { d: new Duet(i === 3 ? 'tree' : W.STONES[i].id, t), i, end: 0, st: 'Слухай Іскру…' }; mode = 'duet'; P.vx = P.vz = 0; const s = i === 3 ? W.TREE : W.STONES[i]; P.yaw = Math.atan2(s.x - P.x, s.z - P.z); H.duetOpen(true); H.action(''); H.say('', '', 0, true); }
 function stopDuet() { duet = null; mode = 'play'; H.duetOpen(false); }
@@ -91,7 +92,7 @@ function note(n) {
 const menu = (on) => { $('menu').className = on ? 'on' : ''; $('wipeQ').hidden = true; A.pause(on); if (on) { input.clear(); $('resume').focus(); } };
 const paused = () => $('menu').className === 'on';
 const setMute = () => { S.mute = !S.mute; A.mute(S.mute); $('mute').textContent = S.mute ? 'Увімкнути звук' : 'Вимкнути звук'; if (mode !== 'title') persist(); };
-const input = H.createInput(canvas, { playing: () => mode !== 'title', act, note, mute: setMute, escape: () => { if (mode === 'title') return; if (paused()) menu(false); else if (mode === 'duet') stopDuet(); else menu(true); } });
+const moves = new MoveLog(), input = createInput(canvas, { playing: () => mode !== 'title', act, note, mute: setMute, escape: () => { if (mode === 'title') return; if (paused()) menu(false); else if (mode === 'duet') stopDuet(); else menu(true); } });
 $('menuB').onclick = () => menu(!paused()); $('resume').onclick = () => menu(false); $('mute').onclick = setMute; $('leave').onclick = () => { if (mode === 'duet') stopDuet(); }; $('wipe').onclick = () => { $('wipeQ').hidden = false; }; $('wipeN').onclick = () => { $('wipeQ').hidden = true; };
 $('wipeY').onclick = () => { const m = S.mute; S = Save.wipe(); S.mute = m; P = createPlayer(); hints.clear(); duet = null; H.duetOpen(false); born.length = 0; applyState(); menu(false); begin(); };
 function begin() {
@@ -106,8 +107,8 @@ $('start').onclick = begin;
 function sim(dt) {
   t += dt; U.uTime.value = t;
   const I = input.read(); if (sim.fake) Object.assign(I, sim.fake); const free = mode === 'play' && wake < 0.6;
-  const sy = Math.sin(rig.yaw), cy = Math.cos(rig.yaw), fw = -I.my, rt = I.mx; const ev = stepPlayer(P, free ? { x: sy * fw - cy * rt, z: cy * fw + sy * rt, jump: I.jump, hold: I.hold, sprint: I.sprint } : { x: 0, z: 0, jump: false, hold: !P.grounded, sprint: false }, dt, awakened());
-  for (const e of ev) react(e); touchWorld(dt);
+  const sy = Math.sin(rig.yaw), cy = Math.cos(rig.yaw), fw = -I.my, rt = I.mx; const ev = stepPlayer(P, free ? { x: sy * fw - cy * rt, z: cy * fw + sy * rt, jump: I.jump, hold: I.hold, sprint: I.sprint, dive: I.dive } : { x: 0, z: 0, jump: false, hold: !P.grounded, sprint: false }, dt, awakened());
+  moves.step(P, ev, dt); for (const e of ev) react(e); touchWorld(dt);
   if (wake > 0) wake = Math.max(0, wake - dt / 3.4);
   // пам'ять розходиться хвилею
   rest.forEach((r, i) => { if (r.r < r.to) { r.r = Math.min(r.to, r.r + (r.to / r.sec) * dt * (0.55 + 0.9 * (1 - r.r / r.to))); } r.wave = damp(r.wave, r.r < r.to ? 1 : 0, 1.4, dt); U.uRest.value[i].z = r.wave; U.uRest.value[i].w = r.r; });
@@ -199,7 +200,7 @@ function adapt(raw) {
 if (S.pos && S.visits) { const h = W.groundAt(S.pos[0], S.pos[2], S.pos[1] + 1).h; if (Number.isFinite(h)) { Object.assign(P, { x: S.pos[0], y: h, z: S.pos[2], safe: { x: S.pos[0], y: h, z: S.pos[2] } }); P.yaw = Math.atan2(-P.x, W.TREE.z - P.z); } }
 if (/swiftshader|llvmpipe|software/i.test(gpu)) $('note').textContent = 'Цей браузер малює гру без відеокарти, тому вона буде повільною. Спробуй відкрити її у Firefox.';
 setQuality(level); addEventListener('resize', resize); performance.measure('світ', 'build');
-soundUi(); applyState(); $('mute').textContent = S.mute ? 'Увімкнути звук' : 'Вимкнути звук'; $('start').textContent = S.visits ? 'Повернутися' : 'Прокинутися'; $('start').disabled = false; document.body.className = 'ready';
+soundUi(() => moves.report(input)); applyState(); $('mute').textContent = S.mute ? 'Увімкнути звук' : 'Вимкнути звук'; $('start').textContent = S.visits ? 'Повернутися' : 'Прокинутися'; $('start').disabled = false; document.body.className = 'ready';
 addEventListener('visibilitychange', () => { if (document.hidden) { if (mode !== 'title') persist(); A.pause(true); } else if (!paused()) A.pause(false); }); addEventListener('pagehide', () => { if (mode !== 'title') persist(); });
 requestAnimationFrame((n) => { last = n; frame(n); });
 // Для автоматичних перевірок: покроковий світ без очікування реального часу.

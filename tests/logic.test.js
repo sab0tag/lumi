@@ -60,7 +60,7 @@ test('поверхня й схил змінюють швидкість', () => {
 });
 const fly = (o) => { const p = createPlayer(); Object.assign(p, { x: -110, z: -140, y: 60, grounded: false, airT: 1, yaw: 0 }, o); return p; };
 test('політ: піке розганяє, вирівнювання повертає частину висоти, але не більше, ніж було', () => {
-  const p = fly({}); run(p, 1, () => ({ z: 1, hold: true }), 0); const y0 = p.y, v0 = speed(p); run(p, 1.2, () => ({ z: 1, hold: true, sprint: true }), 0); assert.ok(speed(p) > v0 + 3, `${v0} → ${speed(p)}`); const low = p.y; let hi = low; for (let i = 0; i < 90; i++) { stepPlayer(p, { ...idle, z: 1, hold: true }, dt, 0); hi = Math.max(hi, p.y); } assert.ok(hi > low + 1, `підйом ${hi - low}`); assert.ok(hi < y0, 'енергія не з\'являється з нічого');
+  const p = fly({}); run(p, 1, () => ({ z: 1, hold: true }), 0); const y0 = p.y, v0 = speed(p); run(p, 1.2, () => ({ z: 1, hold: true, dive: true }), 0); assert.ok(speed(p) > v0 + 3, `${v0} → ${speed(p)}`); const low = p.y; let hi = low; for (let i = 0; i < 90; i++) { stepPlayer(p, { ...idle, z: 1, hold: true }, dt, 0); hi = Math.max(hi, p.y); } assert.ok(hi > low + 1, `підйом ${hi - low}`); assert.ok(hi < y0, 'енергія не з\'являється з нічого');
 });
 test('політ: поворот через крен, біля землі зниження м\'якше', () => {
   const p = fly({}); run(p, 0.4, () => ({ x: 1, hold: true }), 0); assert.ok(p.bank < -0.2 && p.yaw > 0.1 && p.yaw < 1.3, `${p.bank} ${p.yaw}`); assert.ok(FLIGHT.low < FLIGHT.high);
