@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import * as W from './world.js';
-import { RESTORE, LIGHT, MEMORY, MOVE } from './config.js';
+import { RESTORE, LIGHT, MEMORY, MOVE, GUIDE } from './config.js';
 import { createPlayer, stepPlayer } from './player.js';
 import { Duet, SONGS } from './resonance.js';
 import * as Save from './save.js';
+import { missing, nextOrb, orbGoal } from './guide.js';
 import { U, mat, halo, haloTex, shader } from './gfx.js';
-import { buildScenery, flowerGeo, cullSectors } from './scenery.js';
+import { buildScenery, flowerGeo, cullSectors, createBeam } from './scenery.js';
 import { createBunny, createPuff, createSpark } from './bunny.js';
 import * as A from './audio.js';
 import * as H from './hud.js';
@@ -31,6 +32,9 @@ const puffs = W.CREATURES.map((c, i) => { const m = createPuff(i); scene.add(m);
 const orbG = new THREE.BufferGeometry(); orbG.setAttribute('position', new THREE.Float32BufferAttribute(W.ORBS.flatMap((o) => [o.x, o.y, o.z]), 3)); const orbA = new THREE.Float32BufferAttribute(W.ORBS.map(() => 1), 1); orbG.setAttribute('a', orbA);
 const orbs = new THREE.Points(orbG, shader({ blending: THREE.AdditiveBlending, uniforms: { uM: { value: haloTex } }, vertexShader: 'uniform float uTime;attribute float a;varying float v;void main(){vec3 p=position;p.y+=sin(uTime*1.6+p.x)*.18;vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;v=a*(.85+.15*sin(uTime*3.+p.z));gl_PointSize=a*min(180.,1500./-m.z);}', fragmentShader: 'uniform sampler2D uM;varying float v;void main(){float d=length(gl_PointCoord-.5);float h=texture2D(uM,gl_PointCoord).a;gl_FragColor=vec4(mix(vec3(1.,.62,.2),vec3(1.,.95,.75),smoothstep(.16,.03,d))*(h*.8+smoothstep(.12,.05,d)),1.)*v;}' })); orbs.frustumCulled = false; scene.add(orbs);
 const crystals = W.MEMORIES.map((m) => { const g = new THREE.Group(), c = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0).scale(0.8, 1.35, 0.8), mat({ alive: true, vc: false, color: '#d9c4ff', glow: '#4a3f8a', rim: 0.8 })); g.add(c, halo('#c9b0ff', 3.6, 0.7)); g.position.set(m.x, m.y, m.z); scene.add(g); return g; });
+// дороговкази: стовп світла над Деревом і промінь над найближчим світлячком
+const treeBeam = createBeam(3, 150, '#ffd98a', 0.55), orbBeam = createBeam(0.55, 70, '#ffc766', 0.8); treeBeam.m.position.set(W.TREE.x, W.TREE.y, W.TREE.z); scene.add(treeBeam.m, orbBeam.m);
+const guide = { orb: -1, left: 0, gaze: 0, text: '', textT: 0 };
 // іскри
 const PN = 500, pp = new Float32Array(PN * 3), pc = new Float32Array(PN * 4), pv = Array.from({ length: PN }, () => ({ x: 0, y: 0, z: 0, l: 0, m: 1, g: 0 })); let pi = 0; const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); pg.setAttribute('c', new THREE.BufferAttribute(pc, 4));
 const pts = new THREE.Points(pg, shader({ blending: THREE.AdditiveBlending, uniforms: { uM: { value: haloTex } }, vertexShader: 'attribute vec4 c;varying vec4 v;void main(){v=c;vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(70.,260.*c.a/-m.z);}', fragmentShader: 'uniform sampler2D uM;varying vec4 v;void main(){gl_FragColor=vec4(v.rgb*texture2D(uM,gl_PointCoord).a*v.a,1.);}' })); pts.frustumCulled = false; scene.add(pts); const tc = new THREE.Color();
@@ -48,6 +52,7 @@ function lifeAt(x, z) { let l = 0; for (const r of U.uRest.value) if (r.w > 0.1)
 
 function maxBeats() { return awakened() === 0 ? 0 : LIGHT.firstBeats + (awakened() - 1) * LIGHT.beatsPerStone + Math.floor(S.orbs.length / LIGHT.orbsPerBeat); }
 function applyState() { // миттєво відтворити збережений світ
+  Object.assign(guide, { orb: -1, left: 0, gaze: 0, text: '', textT: 0 }); treeBeam.on.value = orbBeam.on.value = 0;
   W.STONES.forEach((s, i) => { const on = S.stones.includes(i); Object.assign(rest[i], { r: on ? RESTORE.stoneRadius : 0, to: on ? RESTORE.stoneRadius : 0, wave: 0 }); U.uRest.value[i].set(s.x, s.z, 0, 0); });
   Object.assign(rest[3], { r: S.finale ? RESTORE.treeRadius : 0, to: S.finale ? RESTORE.treeRadius : 0, wave: 0 }); U.uRest.value[3].set(W.TREE.x, W.TREE.z, 0, 0); dawn = dawnGoal();
   W.ORBS.forEach((_, i) => orbA.setX(i, S.orbs.includes(i) ? 0 : 1)); orbA.needsUpdate = true; crystals.forEach((c, i) => { c.visible = !S.memories.includes(i); });
@@ -57,16 +62,28 @@ const dawnGoal = () => (S.finale ? 1 : awakened() * 0.17);
 function persist() { S.pos = [P.safe.x, P.safe.y, P.safe.z].map((v) => +v.toFixed(2)); const ok = Save.store(S); if (!ok && savedOk) H.say('Світ не зможе запам\'ятати', 'Браузер не дозволяє зберігати дані, тож прогрес зникне після закриття.', 6); savedOk = ok; }
 
 // ---------- сценарій ----------
-const target = () => { if (S.finale) { const i = S.memories.length < 3 ? [0, 1, 2].find((k) => !S.memories.includes(k)) : -1; return i >= 0 ? W.MEMORIES[i] : null; } if (awakened() === 3) return { x: W.TREE.x, z: W.TREE.z + 5, y: W.TREE.y + 1 }; if (awakened() === 0 && !S.memories.includes(0)) return W.MEMORIES[0]; return W.STONES[[0, 1, 2].find((i) => !S.stones.includes(i))]; };
-function goalText() { if (S.finale) return S.memories.length < 3 ? 'Світ прокинувся. Знайди останні спогади' : 'Світ прокинувся. Гуляй, де ходиш — розквітає'; if (awakened() === 3) return 'Заспівай із Великим Деревом'; if (awakened() === 0) return S.memories.includes(0) ? 'Знайди Камінь Води біля сухого озера' : 'Іди за Іскрою'; return awakened() === 1 && !S.stones.includes(1) ? 'Камінь Вітру чекає на скелі, на сході' : !S.stones.includes(2) ? 'Камінь Зорі — на острівці за північним краєм' : 'Розбуди останній камінь'; }
+const target = () => { if (S.finale) { const i = S.memories.length < 3 ? [0, 1, 2].find((k) => !S.memories.includes(k)) : -1; return i >= 0 ? W.MEMORIES[i] : W.ORBS[guide.orb] || null; } if (awakened() === 3) return { x: W.TREE.x, z: W.TREE.z + 5, y: W.TREE.y + 1 }; if (awakened() === 0 && !S.memories.includes(0)) return W.MEMORIES[0]; return W.STONES[[0, 1, 2].find((i) => !S.stones.includes(i))]; };
+function goalText() { if (S.finale) return S.memories.length < 3 ? 'Світ прокинувся. Знайди останні спогади' : guide.orb >= 0 ? guide.text : 'Світ прокинувся. Гуляй, де ходиш — розквітає'; if (awakened() === 3) return Math.hypot(W.TREE.x - P.x, W.TREE.z - P.z) < 14 ? 'Заспівай із Великим Деревом' : 'Повернись до Великого Дерева в центрі долини — воно поверне колір усьому світу'; if (awakened() === 0) return S.memories.includes(0) ? 'Знайди Камінь Води біля сухого озера' : 'Іди за Іскрою'; return awakened() === 1 && !S.stones.includes(1) ? 'Камінь Вітру чекає на скелі, на сході' : !S.stones.includes(2) ? 'Камінь Зорі — на острівці за північним краєм' : 'Розбуди останній камінь'; }
 const T1 = H.touch ? { move: 'Веди лівим пальцем, правим оглядайся.', glide: 'Тримай кнопку крил у повітрі, щоб ширяти.', flap: 'Торкнися крил у повітрі, щоб змахнути ними.' } : { move: 'WASD — рух, миша з натиснутою кнопкою — огляд, пробіл — стрибок.', glide: 'Тримай пробіл у повітрі, щоб ширяти.', flap: 'Натисни пробіл у повітрі, щоб змахнути крилами. На землі сили повертаються.' };
 const once = (id, title, text, s) => { if (!hints.has(id)) { hints.add(id); H.say(title, text, s); } };
 function startDuet(i) { duet = { d: new Duet(i === 3 ? 'tree' : W.STONES[i].id, t), i, end: 0, st: 'Слухай Іскру…' }; mode = 'duet'; P.vx = P.vz = 0; const s = i === 3 ? W.TREE : W.STONES[i]; P.yaw = Math.atan2(s.x - P.x, s.z - P.z); H.duetOpen(true); H.action(''); H.say('', '', 0, true); }
 function stopDuet() { duet = null; mode = 'play'; H.duetOpen(false); }
+function guideStep(dt) {
+  // світлячки: лише після фіналу, коли їх лишилося кілька
+  const left = missing(W.ORBS, S.orbs), i = S.finale && mode === 'play' ? nextOrb(W.ORBS, left, P, guide.orb) : -1; guide.left = left.length; guide.textT -= dt;
+  if (i !== guide.orb) { guide.orb = i; guide.textT = 0; orbBeam.on.value = 0; if (i >= 0) { const o = W.ORBS[i]; orbBeam.m.position.set(o.x, o.y, o.z); once('orbs', 'Останні світлячки', 'Тонкий промінь світла стоїть над найближчим.', 6); } }
+  if (i >= 0 && guide.textT <= 0) { guide.textT = GUIDE.textEvery; guide.text = orbGoal(left.length, W.ORBS[i], P); }
+  for (const [b, on] of [[orbBeam, i >= 0], [treeBeam, awakened() === 3 && !S.finale]]) { b.on.value = damp(b.on.value, on ? 1 : 0, 1.2, dt); b.m.visible = b.on.value > 0.01; }
+  // після третього каменя камера показує Дерево; рух або огляд одразу повертають керування
+  if (guide.gaze > 0) {
+    guide.gaze -= dt; if (duet || input.drag > 0 || Math.hypot(P.vx, P.vz) > 1) guide.gaze = 0;
+    else if (guide.gaze < GUIDE.gaze) { const y = Math.atan2(W.TREE.x - P.x, W.TREE.z - P.z) - camYaw, k = calm ? 1 : 1 - Math.exp(-2 * dt); camYaw += Math.atan2(Math.sin(y), Math.cos(y)) * k; camPitch += (0.02 - camPitch) * k; }
+  }
+}
 function awaken(i) {
   const notes = SONGS[i === 3 ? 'tree' : W.STONES[i].id].notes; A.sfx.bloom(notes); const s = i === 3 ? { ...W.TREE, y: W.TREE.y + 4 } : W.STONES[i]; burst(s.x, s.y + 2, s.z, 120, world.stones[i].color, 9, -2, 2.4);
   if (i === 3) { S.finale = true; Object.assign(rest[3], { r: 0, to: RESTORE.treeRadius, wave: 1, sec: RESTORE.treeSeconds }); finaleT = 0; mode = 'finale'; }
-  else { S.stones.push(i); Object.assign(rest[i], { r: 0, to: RESTORE.stoneRadius, wave: 1, sec: RESTORE.seconds }); P.maxBeats = P.beats = maxBeats(); H.say(W.STONES[i].name + ' прокинувся', [`Озеро згадало воду, а ти — крила. ${T1.flap}`, 'Вітер згадав дорогу вгору: шукай світлі потоки на півночі.', 'Зоря згадала свою пісню. Тепер Велике Дерево почує тебе.'][i], 8); if (awakened() === 3) H.say('', 'Усі три голоси зібрані. Повертайся до Великого Дерева.', 6); }
+  else { S.stones.push(i); Object.assign(rest[i], { r: 0, to: RESTORE.stoneRadius, wave: 1, sec: RESTORE.seconds }); P.maxBeats = P.beats = maxBeats(); const all = awakened() === 3; if (all) guide.gaze = GUIDE.gazeDelay + GUIDE.gaze; H.say(W.STONES[i].name + ' прокинувся', all ? 'Усі три голоси зібрані. Повертайся до Великого Дерева, до стовпа світла: воно поверне колір усьому світу.' : [`Озеро згадало воду, а ти — крила. ${T1.flap}`, 'Вітер згадав дорогу вгору: шукай світлі потоки на півночі.', 'Зоря згадала свою пісню. Тепер Велике Дерево почує тебе.'][i], all ? 10 : 8); }
   persist();
 }
 function act() {
@@ -131,6 +148,7 @@ function sim(dt) {
     } else { m.scale.set(1.12, 0.74 + Math.sin(t * 1.5 + q.i) * 0.025, 1.12); m.rotation.set(0.12, q.yaw, 0); }
   }
   // Іскра вказує дорогу
+  guideStep(dt);
   const g = target(), a = g ? Math.atan2(g.x - P.x, g.z - P.z) : P.yaw + 0.8, sr = duet ? 1.5 : 1.9 + Math.sin(t * 0.9) * 0.4, sx = P.x + Math.sin(a) * sr + (duet ? Math.cos(a) * 1.3 : 0), sz = P.z + Math.cos(a) * sr - (duet ? Math.sin(a) * 1.3 : 0), k = calm ? 3 : 4; if (Math.hypot(spark.position.x - P.x, spark.position.y - P.y, spark.position.z - P.z) > 30) spark.position.set(sx, P.y + 2, sz);
   spark.position.x = damp(spark.position.x, sx, k, dt); spark.position.z = damp(spark.position.z, sz, k, dt); spark.position.y = damp(spark.position.y, P.y + 1.7 + Math.sin(t * 2.2) * 0.18, k + 2, dt); spark.rotation.y = a; if (Math.random() < dt * 9) burst(spark.position.x, spark.position.y - 0.1, spark.position.z, 1, '#ffdc96', 0.4, -0.4, 1);
   // підказки в потрібну мить
@@ -172,4 +190,4 @@ applyState(); $('mute').textContent = S.mute ? 'Увімкнути звук' : '
 addEventListener('visibilitychange', () => { if (document.hidden) { if (mode !== 'title') persist(); A.pause(true); } else if (!paused()) A.pause(false); }); addEventListener('pagehide', () => { if (mode !== 'title') persist(); });
 requestAnimationFrame((n) => { last = n; frame(n); });
 // Для автоматичних перевірок: покроковий світ без очікування реального часу.
-window.__lumi = { get s() { return { mode, S, P, t, near: near.kind, duet, dawn, rest, dpr, ms: frame.ms, camYaw }; }, W, act, note, begin, hold: (v) => { frame.hold = v; }, run: (sec, inp) => { sim.fake = inp; for (let i = 0; i < sec * 60; i++) sim(STEP); sim.fake = null; }, draw: () => { view.skip = true; for (let i = 0; i < 90; i++) view(0.05); view.skip = false; view(0.016); }, tp: (x, z, y) => { const h = W.groundAt(x, z, y).h; Object.assign(P, { x, y: h, z, vx: 0, vy: 0, vz: 0, grounded: true }); first = true; }, cam: (y, p, d) => { camYaw = y; if (p !== undefined) camPitch = p; if (d) camDist = d; input.drag = 99; }, info: () => gl.info.render, gpu };
+window.__lumi = { get s() { return { mode, S, P, t, near: near.kind, duet, dawn, rest, dpr, ms: frame.ms, camYaw, guide, beams: [treeBeam.on.value, orbBeam.on.value] }; }, W, act, note, begin, hold: (v) => { frame.hold = v; }, run: (sec, inp) => { sim.fake = inp; for (let i = 0; i < sec * 60; i++) sim(STEP); sim.fake = null; }, draw: () => { view.skip = true; for (let i = 0; i < 90; i++) view(0.05); view.skip = false; view(0.016); }, tp: (x, z, y) => { const h = W.groundAt(x, z, y).h; Object.assign(P, { x, y: h, z, vx: 0, vy: 0, vz: 0, grounded: true }); first = true; }, cam: (y, p, d) => { camYaw = y; if (p !== undefined) camPitch = p; if (d) camDist = d; input.drag = 99; }, info: () => gl.info.render, gpu };

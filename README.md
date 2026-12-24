@@ -26,6 +26,7 @@ cd web && python3 -m http.server 8123
 
 - `web/js/config.js`: усі числа для налаштування відчуття руху, ритму й відновлення
 - `world.js`, `player.js`, `resonance.js`, `save.js`: логіка без Three.js, її переносити в C#
+- `guide.js`: підказки, де останні світлячки (після фіналу, коли їх лишилося 5 або менше)
 - `gfx.js`, `scenery.js`, `bunny.js`, `audio.js`, `hud.js`, `main.js`: вигляд, звук, інтерфейс, цикл
 
 ## Перевірки

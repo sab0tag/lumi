@@ -91,3 +91,29 @@ test('очищення не змінює вхідні дані', () => {
   sanitize(raw);
   assert.deepEqual(raw, before);
 });
+
+import { missing, nextOrb, direction, orbGoal } from '../web/js/guide.js';
+import { GUIDE } from '../web/js/config.js';
+const lone = [27, 28, 29]; // одиночні острівці, куди сюжет не веде
+test('Іскра мовчить, доки світлячків багато, і веде до найближчого з останніх', () => {
+  const all = W.ORBS.map((_, i) => i), p = { x: 60, y: 8, z: 60 };
+  assert.equal(nextOrb(W.ORBS, all, p), -1); assert.equal(nextOrb(W.ORBS, all.slice(0, GUIDE.orbsLeft + 1), p), -1); assert.equal(nextOrb(W.ORBS, [], p), -1);
+  assert.notEqual(nextOrb(W.ORBS, all.slice(0, GUIDE.orbsLeft), p), -1);
+  const left = missing(W.ORBS, all.filter((i) => !lone.includes(i))); assert.deepEqual(left, lone); assert.equal(nextOrb(W.ORBS, left, p), 29);
+});
+test('ціль Іскри не стрибає між майже рівними світлячками', () => {
+  const o = [{ x: -50, y: 0, z: 0 }, { x: 50, y: 0, z: 0 }], at = (x) => ({ x, y: 0, z: 0 });
+  assert.equal(nextOrb(o, [0, 1], at(5), 0), 0, 'тримає поточну'); assert.equal(nextOrb(o, [0, 1], at(20), 0), 1, 'міняє, коли інша значно ближча'); assert.equal(nextOrb(o, [1], at(-50), 0), 1, 'зібрану відпускає');
+});
+test('підказка називає кількість, сторону світу й висоту', () => {
+  const p = { x: 0, y: 10, z: 0 }, at = (x, z, y = 10) => ({ x, y, z });
+  assert.deepEqual([at(0, -50), at(50, -50), at(50, 0), at(50, 50), at(0, 50), at(-50, 50), at(-50, 0), at(-50, -50)].map((o) => direction(o, p)), ['на півночі', 'на північному сході', 'на сході', 'на південному сході', 'на півдні', 'на південному заході', 'на заході', 'на північному заході']);
+  assert.equal(orbGoal(3, at(50, -50, 26), p), 'Залишилося 3 світлячки. Найближчий — на північному сході, вище'); assert.equal(orbGoal(5, at(0, 50, 1), p), 'Залишилося 5 світлячків. Найближчий — на півдні, нижче'); assert.equal(orbGoal(1, at(3, 0), p), 'Залишився 1 світлячок. Він зовсім поруч');
+});
+test('до світлячків на одиночних острівцях можна долетіти', () => {
+  const n = beats(3) + Math.floor(29 / LIGHT.orbsPerBeat);
+  for (const i of lone) {
+    const o = W.ORBS[i], ok = [...W.ISLETS, W.STONES[1], W.STONES[2]].filter((s) => Math.hypot(s.x - o.x, s.z - o.z) > 12).some((s) => { const p = createPlayer(); p.maxBeats = p.beats = n; Object.assign(p, { x: s.x + 2, z: s.z + 2, y: W.groundAt(s.x + 2, s.z + 2).h, grounded: true }); const r = goTo(p, { x: o.x, z: o.z, y: o.y - 1.2 }, 3, { r: 1.5, max: 60 }); return r && !r.falls; });
+    assert.ok(ok, `світлячок ${i} недосяжний`);
+  }
+});

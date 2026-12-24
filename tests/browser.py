@@ -22,6 +22,8 @@ SH={
  'duet':(0,"L.begin();L.hold(true);L.run(5);L.tp(-16,25);L.run(.5);L.act();L.run(9);L.draw()"),
  'wave':(0,"L.begin();L.hold(true);L.run(5);L.tp(-16,25);L.run(.5);L.act();L.run(6.4);L.s.duet.d.filled.fill(true);L.s.duet.end=L.s.t;L.run(2.6);L.cam(Math.PI+.7,.4,9);L.draw()"),
  'finale':(1,"L.begin();L.hold(true);const S=L.s.S;S.finale=false;Object.assign(L.s.rest[3],{r:0,to:0});L.tp(0,-0.5);L.run(12);L.act();L.run(5.5);L.s.duet.d.filled.fill(true);L.s.duet.end=L.s.t;L.run(10);L.draw()"),
+ 'treebeam':(1,"L.begin();L.hold(true);L.s.S.finale=false;Object.assign(L.s.rest[3],{r:0,to:0});L.tp(-38,-92);L.run(9);L.cam(Math.atan2(38,84),.02,7);L.draw()"),
+ 'orbbeam':(1,"L.begin();L.hold(true);L.s.S.memories=[0,1,2];L.s.S.orbs=L.W.ORBS.map((_,i)=>i).filter(i=>![27,28,29].includes(i));L.tp(36,38);L.run(9);L.cam(Math.atan2(26,26),.1,7);L.draw()"),
  'menu':(0,"L.begin();L.run(1);document.getElementById('menuB').click()"),
 }
 STORY="""()=>{const L=__lumi,W=L.W,o=[],ok=(n,c)=>o.push((c?'ok   ':'FAIL ')+n);
@@ -34,8 +36,11 @@ let r=sing(W.STONES[0].x+1,W.STONES[0].z+2.3);ok('дует Води: '+r,r==='ok
 L.tp(-4,30);L.run(3,{my:-1,mx:0});const b1=L.s.S.blossoms.length;ok('стежка цвіте: '+b1,b1>2);
 r=sing(W.STONES[1].x,W.STONES[1].z+2.4);ok('дует Вітру: '+r,r==='ok');L.run(2);
 r=sing(W.STONES[2].x+2.3,W.STONES[2].z+.6);ok('дует Зорі: '+r,r==='ok');L.run(2);ok('три камені',L.s.S.stones.length===3);
+L.run(5);const td=Math.atan2(W.TREE.x-L.s.P.x,W.TREE.z-L.s.P.z)-L.s.camYaw;ok('камера показує Дерево',Math.abs(Math.atan2(Math.sin(td),Math.cos(td)))<.1);ok('стовп світла над Деревом',L.s.beams[0]>.9);ok('ціль веде до Дерева',document.getElementById('goal').textContent.includes('в центрі долини'));
 r=sing(W.TREE.x,W.TREE.z+7.5);ok('дует Дерева: '+r,r==='ok');ok('фінал триває',L.s.mode==='finale');L.run(15);ok('після фіналу гра триває',L.s.mode==='play'&&L.s.S.finale);L.run(12);ok('світанок настав: '+L.s.dawn.toFixed(2),L.s.dawn>.95);
 const c=W.CREATURES[3];L.tp(c.x+1,c.z);L.run(.5);let pet=false;for(let i=0;i<20&&!pet;i++){L.run(.3);if(L.s.near==='puff'){L.act();pet=true}}ok('можна погладити мешканця',pet&&Object.keys(L.s.S.bonds).length===1);
+ok('світлячки без підказки, поки їх багато',L.s.guide.orb===-1&&L.s.beams[1]<.01);L.s.S.memories=[0,1,2];L.s.S.orbs=W.ORBS.map((_,i)=>i).filter(i=>![27,28,29].includes(i));L.tp(60,60);L.run(4);ok('промінь над найближчим світлячком',L.s.guide.orb===29&&L.s.beams[1]>.9);ok('ціль: '+document.getElementById('goal').textContent,document.getElementById('goal').textContent.startsWith('Залишилося 3 світлячки'));
+L.tp(W.ORBS[29].x,W.ORBS[29].z);L.run(2);ok('зібрано, Іскра веде до наступного',L.s.S.orbs.includes(29)&&L.s.guide.orb===27);
 L.tp(0,40);L.run(9);L.draw();return o}"""
 with sync_playwright() as p:
     b=p.firefox.launch(executable_path=ff,headless=True,timeout=25000)
