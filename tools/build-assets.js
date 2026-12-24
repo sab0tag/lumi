@@ -1,4 +1,4 @@
-// node tools/build-assets.js → web/assets/{bunny,nature}.glb. Детерміновано: той самий код дає ті самі файли.
+// node tools/build-assets.js → assets-src/*.glb (потім npm run pack → web/assets). Детерміновано: той самий код дає ті самі файли.
 import { writeFileSync } from 'node:fs';
 import { smin, smax, n3, fbm3, ell, ball, cap, rbox, tube, blend, mesh, glb } from './sdf.js';
 import { treeLayout } from '../web/js/layout.js';
@@ -93,8 +93,8 @@ function house() { // одиничний радіус; двері дивлять
 const t0 = Date.now(), what = process.argv[2] ?? 'all';
 if (what === 'all') { // кожна група в окремому процесі
   const { spawn } = await import('node:child_process'); await Promise.all(['bunny', 'nature', 'tree', 'house'].map((w) => new Promise((ok, no) => spawn(process.execPath, [process.argv[1], w], { stdio: 'inherit' }).on('exit', (c) => (c ? no(new Error(w)) : ok()))))); }
-if (what === 'bunny') { const b = bunny(); writeFileSync('web/assets/bunny.glb', glb([b.m], b)); }
-if (what === 'tree') writeFileSync('web/assets/tree.glb', glb([greatTree()]));
-if (what === 'house') writeFileSync('web/assets/house.glb', glb([house()]));
-if (what === 'nature') writeFileSync('web/assets/nature.glb', glb([...[[1, 1, 0.75, 0.9], [2, 0.85, 0.95, 0.75], [3, 1.25, 0.55, 0.95], [4, 0.7, 0.6, 0.65]].map((a, i) => rock('rock' + i, ...a)), ...[1, 2, 3].map((s) => menhir('menhir' + (s - 1), s)), ...[1, 2, 3].map((s) => trunk('trunk' + (s - 1), s)), ...[1, 2, 3].map((s) => trunk('trunkFar' + (s - 1), s, 0.21)), ...shroom()]));
+if (what === 'bunny') { const b = bunny(); writeFileSync('assets-src/bunny.glb', glb([b.m], b)); }
+if (what === 'tree') writeFileSync('assets-src/tree.glb', glb([greatTree()]));
+if (what === 'house') writeFileSync('assets-src/house.glb', glb([house()]));
+if (what === 'nature') writeFileSync('assets-src/nature.glb', glb([...[[1, 1, 0.75, 0.9], [2, 0.85, 0.95, 0.75], [3, 1.25, 0.55, 0.95], [4, 0.7, 0.6, 0.65]].map((a, i) => rock('rock' + i, ...a)), ...[1, 2, 3].map((s) => menhir('menhir' + (s - 1), s)), ...[1, 2, 3].map((s) => trunk('trunk' + (s - 1), s)), ...[1, 2, 3].map((s) => trunk('trunkFar' + (s - 1), s, 0.21)), ...shroom()]));
 console.log(what, ((Date.now() - t0) / 1000).toFixed(1) + ' с');

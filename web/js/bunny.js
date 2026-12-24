@@ -48,7 +48,7 @@ const FURV = (v) => v.replace('#include <common>', '#include <common>\nuniform f
   fl*=mix(.15,1.,smoothstep(.09,.2,color.g/max(color.r,.01)-.55)); transformed+=(normal+vec3(0.,-.4,-.1)*hh)*fl*hh;`);
 export function createBunny(gltf) {
   const root = new THREE.Group(), pivot = new THREE.Group(), model = gltf.scene, SC = 1.1; root.add(pivot); pivot.add(model); root.scale.setScalar(SC); model.position.y = -0.55; let skin; model.traverse((o) => { if (o.isSkinnedMesh) skin = o; });
-  const g = skin.geometry, src = g.attributes._c, cc = new Float32Array(src.count * 3); for (let i = 0; i < src.count; i++) for (let k = 0; k < 3; k++) cc[i * 3 + k] = src.getComponent(i, k); g.setAttribute('color', new THREE.BufferAttribute(cc, 3));
+  const g = skin.geometry, src = g.attributes.color, cc = new Float32Array(src.count * 3); for (let i = 0; i < src.count; i++) for (let k = 0; k < 3; k++) cc[i * 3 + k] = src.getComponent(i, k); g.setAttribute('color', new THREE.BufferAttribute(cc, 3));
   skin.material = mat({ std: true, rough: 0.95, alive: true, rim: 0.5, sss: 0.25, fragment: 'gl_FragColor.rgb*=.9;' }); skin.castShadow = skin.receiveShadow = true; skin.frustumCulled = false;
   const B = Object.fromEntries(skin.skeleton.bones.map((b) => [b.name, b])), base = Object.fromEntries(Object.entries(B).map(([k, b]) => [k, b.position.clone()]));
   // хутро: оболонки однієї сітки за один виклик

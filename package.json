@@ -1,1 +1,12 @@
-{ "name": "lumi-prototype", "private": true, "type": "module", "scripts": { "test": "node --test tests/logic.test.js" } }
+{
+  "name": "lumi-prototype",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/logic.test.js",
+    "models": "node tools/build-assets.js && npm run pack",
+    "pack": "node tools/pack-assets.js",
+    "pack:check": "node tools/pack-assets.js --check"
+  },
+  "devDependencies": { "gltfpack": "1.3.0", "three": "0.170.0" }
+}
