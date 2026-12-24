@@ -28,4 +28,5 @@ export const GUIDE = { orbsLeft: 5, switchBy: 25, close: 10, level: 5, textEvery
 // Прогулянка: крил, стеля польоту (м), відстань і пауза відгуку світу; вечір: коли що настає (с від початку).
 export const WALK = { wings: 6, ceiling: 45, touch: 4.5, rest: 6, evening: { home: 1.2, lie: 3, dark: 12, end: 13.6 }, lullaby: [81, 78, 74, 76, 74, 69, 71, 69, 62] };
 // Іграшки прогулянки. rows: [стежка, відступ від її початку, зсув убік] у метрах; bell — відстань дотику; ring, grow, regrow — секунди.
-export const TOYS = { rows: [[0, 9, -1.6], [3, 14, 1.7], [4, 9, -1.7]], scale: [62, 64, 66, 69, 71, 74, 76, 78], step: 1.25, bell: 0.85, ring: 2.6, puddles: 8, patches: 14, perPatch: 7, grow: 3, regrow: 14 };
+export const TOYS = { rows: [[0, 9, -1.6], [3, 14, 1.7], [4, 9, -1.7]], scale: [62, 64, 66, 69, 71, 74, 76, 78], step: 1.25, bell: 0.85, ring: 2.6, puddles: 8, patches: 14, perPatch: 7, grow: 3, regrow: 14,
+  lotuses: 7, lotusNear: 2.8, lotusFar: 4.2, lotusTime: 1, owls: 4, owlNear: 2.6, owlRest: 8, owlSize: 1.9 };

@@ -79,6 +79,7 @@ export const sfx = {
   orb: (i) => { bell(PENTA[4 + (i % 5)], 0.12); bell(PENTA[4 + (i % 5)] + 12, 0.05, 0.08); },
   memory: () => [62, 69, 74, 78, 81].forEach((m, i) => bell(m, 0.14, i * 0.16, 3)),
   chirp: () => { if (!ac) return; const t = ac.currentTime; tone(900, t, { to: 1500, d: 0.12, g: 0.06 }); tone(1200, t + 0.13, { to: 1900, d: 0.14, g: 0.06 }); },
+  hoot: () => { if (!ac) return; const t = ac.currentTime; for (const [d, f, l] of [[0, 430, 0.16], [0.24, 400, 0.36]]) tone(f, t + d, { to: f * 0.86, a: 0.04, d: l, g: 0.1, wet: 0.35 }); },
   caught: () => [81, 76, 74, 69, 66].forEach((m, i) => bell(m, 0.08, i * 0.07)),
   bloom: (notes) => { [...notes.map((n) => n - 12), ...notes, ...notes.map((n) => n + 12)].forEach((m, i) => bell(m, 0.15, 0.25 + i * 0.13, 4)); if (ac) tone(hz(38), ac.currentTime, { a: 0.6, d: 5, g: 0.3 }); },
 };

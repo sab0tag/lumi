@@ -24,6 +24,11 @@ export const DANDELIONS = (() => {
   return out;
 })();
 
+/** Лотоси на березі озера: поруч розкриваються, коли відійдеш — стуляються. */
+export const LOTUSES = (() => { const out = []; for (let k = 0; k < 400 && out.length < TOYS.lotuses; k++) { const a = R() * 6.283, d = W.POND.r + 1.9 + R() * 1.3, x = W.POND.x + Math.cos(a) * d, z = W.POND.z + Math.sin(a) * d; if (W.terrainRaw(x, z) < W.POND.level + 0.2 || rough(x, z, 0.4) > 0.8 || out.some((o) => D(x, z, o) < 5) || W.SOLIDS.some((o) => D(x, z, o) < o.r + 0.7) || W.BUSHES.some((o) => D(x, z, o) < o.s + 0.5)) continue; out.push({ ...grounded({ x, z }), a: R() * 6.28, s: 2 + R() * 0.5, open: 0, near: false }); } return out; })();
+/** Совенята сидять на великих валунах, найближчих до стежок. */
+export const OWLS = (() => { const out = []; for (const o of W.SOLIDS.filter((s) => s.rock).sort((a, b) => W.pathDist(a.x, a.z) - W.pathDist(b.x, b.z))) if (out.length < TOYS.owls && !out.some((q) => D(o.x, o.z, q) < 10)) out.push({ x: o.x, z: o.z, y: W.groundAt(o.x, o.z).h, yaw: 0, joy: 0, wait: 0, lift: 0 }); return out; })();
+
 /** Один крок: повертає, що щойно зачепили. P — Лумі. */
 export function stepToys(P, dt) {
   const ev = [], sp = Math.hypot(P.vx, P.vz), lx = sp > 0.5 ? P.vx / sp : Math.sin(P.yaw), lz = sp > 0.5 ? P.vz / sp : Math.cos(P.yaw), up = (o) => P.y - o.y;
@@ -31,7 +36,9 @@ export function stepToys(P, dt) {
   // і легкий вітер від крил здуває пух
   for (const f of DANDELIONS) { if (f.wait > 0) f.wait -= dt; else if (f.full < 1) f.full = Math.min(1, f.full + dt / TOYS.grow); else if (D(P.x, P.z, f) < (P.gliding ? 1.3 : 0.75) && up(f) > -1 && up(f) < (P.gliding ? 2.4 : 1.2)) { f.full = 0; f.wait = TOYS.regrow; ev.push({ kind: 'fluff', o: f, dx: lx, dz: lz, sp }); } }
   for (const q of PUDDLES) { const on = P.grounded && D(P.x, P.z, q) < q.r * 0.92 && Math.abs(up(q)) < 0.6; q.t -= dt; if (on && !q.in) { q.t = 0.2; ev.push({ kind: 'splash', o: q, k: W.clamp(0.35 + sp / 14 + (P.landT < 0.1 ? P.landV / 11 : 0), 0.4, 1.5) }); } else if (on && sp > 1 && q.t <= 0) { q.t = 0.2; ev.push({ kind: 'splash', o: q, k: 0.3 }); } q.in = on; }
+  for (const f of LOTUSES) { const d = D(P.x, P.z, f), was = f.near; f.near = Math.abs(up(f)) < 3 && d < (was ? TOYS.lotusFar : TOYS.lotusNear); if (f.near && !was && f.open < 0.3) ev.push({ kind: 'lotus', o: f }); f.open = W.clamp(f.open + (f.near ? dt : -dt) / TOYS.lotusTime); }
+  for (const b of OWLS) { const d = D(P.x, P.z, b), by = Math.abs(up(b)) < 3; b.joy = Math.max(0, b.joy - dt); b.wait -= dt; b.lift = W.damp(b.lift, by && d < 1 ? 1.7 : 0, 5, dt); if (d < 14) { const y = Math.atan2(P.x - b.x, P.z - b.z) - b.yaw; b.yaw += Math.atan2(Math.sin(y), Math.cos(y)) * Math.min(1, dt * 3); } if (by && d < TOYS.owlNear && b.wait <= 0) { b.joy = 1.8; b.wait = TOYS.owlRest; ev.push({ kind: 'owl', o: b }); } }
   return ev;
 }
 /** Нова прогулянка: усе знову на місці. */
-export function resetToys() { for (const b of BELLS) Object.assign(b, { near: false, ring: 0 }); for (const f of DANDELIONS) Object.assign(f, { full: 1, wait: 0 }); for (const q of PUDDLES) Object.assign(q, { in: false, t: 0 }); }
+export function resetToys() { for (const b of BELLS) Object.assign(b, { near: false, ring: 0 }); for (const f of DANDELIONS) Object.assign(f, { full: 1, wait: 0 }); for (const q of PUDDLES) Object.assign(q, { in: false, t: 0 }); for (const f of LOTUSES) Object.assign(f, { open: 0, near: false }); for (const b of OWLS) Object.assign(b, { joy: 0, wait: 0, lift: 0 }); }
