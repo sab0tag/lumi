@@ -114,3 +114,15 @@ test('прогулянка: світ завжди прокинувся, а па�
   for (const raw of [null, 'x', { v: 1, stones: [], orbs: [1, 2], memories: [], pos: [1, 2, 3], blossoms: [[1, 2, 3]], bonds: { Мох: 2 }, mute: true, visits: 4 }]) { const s = walkState(raw); assert.deepEqual([s.stones, s.finale, s.memories, s.orbs, s.pos], [[0, 1, 2], true, [0, 1, 2], [], null]); }
   const s = walkState({ v: 1, blossoms: [[1, 2, 3]], bonds: { Мох: 2 }, mute: true }); assert.deepEqual([s.blossoms, s.bonds, s.mute], [[[1, 2, 3]], { Мох: 2 }, true]);
 });
+
+import { placeFoot, createFoot, cadence, touches, GAIT } from '../web/js/gait.js';
+test('лапа на опорі не ковзає: крок, біг, спринт і поворот', () => {
+  for (const [sp, turn] of [[1.5, 0], [4, 0], [7.2, 0], [10.5, 0], [7.2, 1.2]]) for (const fps of [30, 60]) {
+    const p = { x: 0, z: 0, yaw: 0.4, vx: 0, vz: 0 }, feet = [createFoot(-1), createFoot(1)], last = [null, null]; let ph = 0, slip = 0, held = 0, steps = 0;
+    for (let i = 0; i < fps * 4; i++) {
+      p.yaw += turn / fps; p.vx = Math.sin(p.yaw) * sp; p.vz = Math.cos(p.yaw) * sp; p.x += p.vx / fps; p.z += p.vz / fps; const was = ph; ph += (Math.PI * 2 * cadence(sp).f) / fps; steps += touches(was, ph);
+      feet.forEach((F, k) => { const g = placeFoot(F, p, sp, ph), w = [g.hx + g.rx, g.hz + g.rz]; assert.ok(Math.hypot(g.rx, g.rz) <= GAIT.slack + 1e-9 && g.lift >= 0); if (!g.lift && last[k]) { slip = Math.max(slip, Math.hypot(w[0] - last[k][0], w[1] - last[k][1])); held++; } last[k] = g.lift ? null : w; });
+    }
+    assert.ok(slip < 1e-6, `${sp} м/с, ${fps} к/с: ${slip}`); assert.ok(held > 0); assert.ok(Math.abs(steps - cadence(sp).f * 8) <= 1, `кроків ${steps}`);
+  }
+});
