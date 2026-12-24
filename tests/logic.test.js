@@ -1,0 +1,45 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import * as W from '../web/js/world.js'; import { createPlayer, stepPlayer } from '../web/js/player.js'; import { Duet, SONGS } from '../web/js/resonance.js'; import { sanitize } from '../web/js/save.js'; import { MOVE, LIGHT } from '../web/js/config.js';
+const dt = 1 / 60, idle = { x: 0, z: 0, jump: false, hold: false, sprint: false };
+const beats = (stones) => (stones ? LIGHT.firstBeats + (stones - 1) * LIGHT.beatsPerStone : 0); // без бонусів за світло: найгірший випадок
+function run(p, sec, f, n) { const ev = []; for (let i = 0; i < sec * 60; i++) ev.push(...stepPlayer(p, { ...idle, ...f(p, i) }, dt, n)); return ev; }
+/** Бот: іде до точки; якщо застряг — стрибає, у повітрі махає та ширяє. */
+function goTo(p, T, n, { r = 2.5, max = 40, air = false } = {}) {
+  let stuck = 0, bx = p.x, bz = p.z, side = 0, falls = 0;
+  for (let i = 0; i < max * 60; i++) {
+    const d = Math.hypot(T.x - p.x, T.z - p.z); if (d < r && (!T.y || Math.abs(p.y - T.y) < 3) && (air || p.grounded)) return { t: i / 60, falls };
+    if (i % 30 === 0) { const mv = Math.hypot(p.x - bx, p.z - bz); stuck = mv < 0.8 ? stuck + 1 : 0; if (stuck === 2) side = side > 0 ? -1.1 : 1.1; if (!stuck) side *= 0.5; bx = p.x; bz = p.z; }
+    const a = Math.atan2(T.x - p.x, T.z - p.z) + side, need = T.y !== undefined && p.y < T.y + 1.5; const jump = p.grounded ? stuck > 0 && i % 20 === 0 : p.vy < -1 && (need || d > 6) && i % 12 === 0;
+    if (stepPlayer(p, { x: Math.sin(a), z: Math.cos(a), jump, hold: !p.grounded, sprint: false }, dt, n).includes('caught')) falls++;
+  }
+  return null;
+}
+function ride(p, u, n) { const got = goTo(p, u, n, { r: u.r * 0.5, air: true }); assert.ok(got, `потік (${u.x},${u.z}) досяжний`); for (let i = 0; i < 12 * 60 && p.y < u.top - 2.5; i++) { const d = Math.hypot(u.x - p.x, u.z - p.z), a = Math.atan2(u.x - p.x, u.z - p.z), m = d > 0.6 ? Math.min(1, d) : 0; stepPlayer(p, { x: Math.sin(a) * m, z: Math.cos(a) * m, jump: p.grounded && i % 20 === 0, hold: true, sprint: false }, dt, n); } assert.ok(p.y > u.top - 4, `потік підняв до ${p.y.toFixed(1)} з ${u.top}`); }
+const at = (o, d = 2.2) => { const l = Math.hypot(o.x, o.z) || 1; return { x: o.x - o.x / l * d, z: o.z - o.z / l * d, y: o.y }; };
+
+test('історію можна пройти від пробудження до Дерева', () => {
+  const p = createPlayer(), log = [];
+  const leg = (name, r) => { assert.ok(r, name + ' — не досягнуто'); log.push(`${name} ${r.t.toFixed(0)}с`); };
+  leg('спогад 1', goTo(p, { x: -1.5, z: 38 }, 0, { r: 1.5 })); leg('Камінь Води', goTo(p, W.STONES[0], 0, { r: 3 }));
+  p.maxBeats = beats(1); ride(p, W.UPDRAFTS[0], 1); leg('Камінь Вітру', goTo(p, W.STONES[1], 1, { r: 3 }));
+  p.maxBeats = beats(2); ride(p, W.UPDRAFTS[1], 2); leg('острівець', goTo(p, { ...W.ISLETS[0] }, 2, { r: 4 })); ride(p, W.UPDRAFTS[2], 2); leg('Камінь Зорі', goTo(p, W.STONES[2], 2, { r: 3 }));
+  p.maxBeats = beats(3); leg('назад до Дерева', goTo(p, { x: W.TREE.x, z: W.TREE.z }, 3, { r: 8, max: 60 })); console.log('  ', log.join(' → '));
+});
+test('на скелю й острови не потрапити без польоту', () => { const p = createPlayer(); assert.equal(goTo(p, { ...W.STONES[1] }, 0, { r: 3, max: 30 }), null); assert.ok(p.y < 9); });
+test('таємний острів зі спогадом досяжний', () => { const p = createPlayer(); p.maxBeats = beats(1); ride(p, W.UPDRAFTS[3], 1); assert.ok(goTo(p, W.ISLETS[2], 1, { r: 5 })); });
+test('падіння за край повертає на острів', () => { const p = createPlayer(); Object.assign(p, { x: 0, z: 90, y: 5, grounded: false }); const ev = run(p, 6, () => ({}), 0); assert.ok(ev.includes('caught')); assert.ok(p.grounded && Math.hypot(p.x, p.z) < 72); });
+test('біжить рівно туди, куди вказано', () => { const p = createPlayer(); run(p, 3, () => ({ z: -1 }), 0); assert.ok(Math.abs(p.x) < 0.5, `x=${p.x}`); assert.ok(p.z < 36); });
+test('ширяння сповільнює падіння, помахи скінченні й відновлюються на землі', () => {
+  const p = createPlayer(); p.maxBeats = p.beats = 2; Object.assign(p, { y: p.y + 30, grounded: false, airT: 1 }); run(p, 2, () => ({ hold: true, z: -1 }), 0); assert.ok(p.vy >= -MOVE.glideFall - 0.6); const ev = run(p, 1, (_, i) => ({ jump: i % 10 === 0 }), 0); assert.equal(ev.filter((e) => e === 'flap').length, 2); run(p, 6, () => ({}), 0); assert.equal(p.beats, 2);
+});
+test('світ послідовний: каміння, орби й спогади на суші, дерева не на стежках', () => {
+  for (const o of [...W.STONES, ...W.CREATURES, ...W.MEMORIES]) assert.ok(Number.isFinite(W.groundAt(o.x, o.z).h), JSON.stringify(o)); for (const o of W.ORBS) assert.ok(Number.isFinite(o.y), JSON.stringify(o)); assert.ok(W.TREES.length > 40, `дерев ${W.TREES.length}`); for (const t of W.TREES) assert.ok(Number.isFinite(t.y));
+  for (const o of W.MEMORIES) assert.ok(!W.SOLIDS.some((s) => Math.hypot(s.x - o.x, s.z - o.z) < s.r + 0.5 && o.y > s.y0 && o.y < s.top), o.title);
+});
+const play = (id, err) => { const d = new Duet(id, 0); for (let t = 0; t < 60 && !d.done; t += dt) { d.update(t); const p = d.pos(t), k = Math.round(p); const b = d.song.beats[((k % 8) + 8) % 8]; if (k >= 8 && b?.[1] === 'p' && !d.filled[k % 8] && Math.abs((p - k) * d.spb - err) < dt / 2 + 1e-9) d.hit(b[0], t); } return d; };
+test('кожен дует проходиться, навіть із похибкою 0,2 с', () => { for (const id in SONGS) for (const e of [0, 0.2, -0.2]) assert.ok(play(id, e).done, `${id} ${e}`); });
+test('дует: не та нота, не той час, слухання та допомога', () => {
+  const d = new Duet('water', 0), at = (k) => d.t0 + k * d.spb; assert.equal(d.hit(0, at(2)).why, 'listen'); assert.equal(d.hit(2, at(10)).why, 'note'); assert.equal(d.hit(0, at(10) + 0.32).why, 'time'); assert.ok(d.hit(0, at(10)).ok); assert.equal(d.left, 1); assert.ok(d.hit(2, at(8 * 6 + 6) + 0.3).done, 'допомога після кількох кіл');
+});
+test('дует: наступна нота духа звучить один раз на долю', () => { const d = new Duet('wind', 0); let n = 0; for (let t = 0; t < d.t0 + 8 * d.spb - 0.01; t += dt) n += d.update(t).length; assert.equal(n, 7); });
+test('пошкоджене збереження не ламає гру', () => { for (const bad of [null, 5, 'x', {}, { v: 2 }, { v: 1, stones: 'a', blossoms: [[1, 2], null, [1, 2, NaN]], pos: [1], bonds: 3 }]) { const s = sanitize(bad); assert.deepEqual(s.stones, []); assert.deepEqual(s.blossoms, []); assert.equal(s.pos, null); } assert.equal(sanitize({ v: 1, stones: [0], finale: true }).finale, false); assert.deepEqual(sanitize({ v: 1, stones: [0, 0, 7, 2] }).stones, [0, 2]); });
