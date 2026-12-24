@@ -2,6 +2,7 @@
 import { cadence, touches, bounce, createFoot, placeFoot } from './gait.js';
 import * as THREE from 'three';
 import { mat, paintSmooth, merge, limb, halo, canvasTex } from './gfx.js';
+import { part, lids, rigUniform, rigVertex } from './rig.js';
 import { damp, clamp } from './world.js';
 const S = (r, sx = 1, sy = 1, sz = 1, x = 0, y = 0, z = 0, w = 18, h = 14) => new THREE.SphereGeometry(r, w, h).scale(sx, sy, sz).translate(x, y, z);
 const PINK = '#ffb3bd';
@@ -140,11 +141,18 @@ export function createBunny(gltf, v2 = null) {
   }
   return { root, cape: cape.m, update, st, set furLayers(n) { fur.visible = n > 0; fg.instanceCount = Math.max(1, n); layers.value = Math.max(1, n); } };
 }
-const puffGeo = (c1, c2, glow) => merge([paintSmooth(S(0.42, 1, 0.92, 0.98, 0, 0.38, 0), c1), paintSmooth(S(0.27, 1, 0.9, 0.55, 0, 0.32, 0.23), c2), paintSmooth(S(0.12, 1, 1, 1, 0, 0.3, -0.42), '#ffffff'),
-  ...[-1, 1].flatMap((s) => [paintSmooth(S(0.12, 0.75, 2.5, 0.42, 0, 0.26, 0).rotateZ(-s * 0.22).translate(s * 0.15, 0.68, 0), c1), paintSmooth(S(0.07, 0.75, 2.6, 0.3, 0, 0.25, 0.04).rotateZ(-s * 0.22).translate(s * 0.15, 0.68, 0), PINK), paintSmooth(S(0.045, 1, 1.25, 0.6, s * 0.14, 0.48, 0.37), '#2b1d3f'), paintSmooth(S(0.016, 1, 1, 0.6, s * 0.14 + 0.012, 0.505, 0.398), '#ffffff'), paintSmooth(S(0.055, 1.1, 0.7, 0.4, s * 0.24, 0.39, 0.33), '#ff9fae'), paintSmooth(S(0.09, 1, 0.6, 1.4, s * 0.19, 0.04, 0.12), '#ffffff')]), paintSmooth(S(0.026, 1.2, 0.8, 0.8, 0, 0.42, 0.42), '#ff7f95')]);
+const puffGeo = (c1, c2) => merge([part(paintSmooth(S(0.42, 1, 0.92, 0.98, 0, 0.38, 0), c1), 'body'), part(paintSmooth(S(0.27, 1, 0.9, 0.55, 0, 0.32, 0.23), c2), 'body'), part(paintSmooth(S(0.12, 1, 1, 1, 0, 0.3, -0.42), '#ffffff'), 'tail'),
+  ...[-1, 1].flatMap((s) => { const ear = [s * 0.15, 0.68, 0], eye = [s * 0.14, 0.48, 0.37], paw = [s * 0.35, 0.45, 0.17]; return [
+    part(paintSmooth(S(0.12, 0.75, 2.5, 0.42, 0, 0.26, 0).rotateZ(-s * 0.22).translate(...ear), c1), 'ear', ...ear), part(paintSmooth(S(0.07, 0.75, 2.6, 0.3, 0, 0.25, 0.04).rotateZ(-s * 0.22).translate(...ear), PINK), 'ear', ...ear),
+    part(paintSmooth(S(0.05, 1, 1.25, 0.6, ...eye), '#2b1d3f'), 'eye', ...eye), part(paintSmooth(S(0.018, 1, 1, 0.6, s * 0.14 + 0.013, 0.507, 0.4), '#ffffff'), 'eye', ...eye), ...lids(s * 0.14, 0.48, 0.385, 0.045, '#2b1d3f'),
+    part(paintSmooth(S(0.055, 1.1, 0.7, 0.4, s * 0.24, 0.39, 0.33), '#ff9fae'), 'cheek', s * 0.24, 0.39, 0.33), part(paintSmooth(S(0.09, 1, 0.6, 1.4, s * 0.19, 0.04, 0.12), '#ffffff'), 'foot', s * 0.19, 0.04, 0.04),
+    part(paintSmooth(S(0.08, 0.85, 1.9, 0.85, s * 0.365, 0.325, 0.19), c1), 'paw', ...paw)]; }),
+  part(paintSmooth(S(0.026, 1.2, 0.8, 0.8, 0, 0.425, 0.415), '#ff7f95'), 'body'), part(paintSmooth(new THREE.TorusGeometry(0.03, 0.008, 6, 12, Math.PI).rotateZ(Math.PI).translate(0, 0.392, 0.405), '#6b3a4e'), 'smile', 0, 0.38, 0.4), part(paintSmooth(S(0.05, 0.9, 1.1, 0.45, 0, 0.345, 0.392), '#8c2f4d'), 'mouth', 0, 0.385, 0.39)]);
+const withRig = (m, u) => { m.userData.rig = u; return m; };
+const RIG = rigVertex(1);
 export function createPuff(i) {
-  const m = new THREE.Mesh(puffGeo(['#ffffff', '#ffd3dc', '#fff0d8', '#ffc9a8', '#d9ccff'][i % 5], ['#ffc4cc', '#fff3f3', '#ffd9a0', '#fff0e0', '#fff6ff'][i % 5]), mat({ rim: 0.22 })); m.castShadow = true; return m;
+  const uRig = rigUniform(), m = new THREE.Mesh(puffGeo(['#ffffff', '#ffd3dc', '#fff0d8', '#ffc9a8', '#d9ccff'][i % 5], ['#ffc4cc', '#fff3f3', '#ffd9a0', '#fff0e0', '#fff6ff'][i % 5]), mat({ rim: 0.22, vertex: RIG, uniforms: { uRig } })); m.castShadow = true; return withRig(m, uRig);
 }
 export function createSpark() {
-  const g = new THREE.Group(), m = new THREE.Mesh(puffGeo('#fff3c9', '#ffffff'), mat({ alive: true, glow: '#6e5326', rim: 0.6 })); m.scale.setScalar(0.42); m.position.y = -0.2; const h1 = halo('#ffdf9a', 2.6, 0.42), h2 = halo('#ffc56b', 1.2, 0.35); g.add(m, h1, h2); g.userData = { m, h1 }; return g;
+  const uRig = rigUniform(), g = new THREE.Group(), m = withRig(new THREE.Mesh(puffGeo('#fff3c9', '#ffffff'), mat({ alive: true, glow: '#6e5326', rim: 0.6, vertex: RIG, uniforms: { uRig } })), uRig); m.scale.setScalar(0.42); m.position.y = -0.2; const h1 = halo('#ffdf9a', 2.6, 0.42), h2 = halo('#ffc56b', 1.2, 0.35); g.add(m, h1, h2); g.userData = { m, h1 }; return g;
 }

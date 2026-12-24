@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { mat, halo, paint, paintSmooth, merge, limb } from './gfx.js';
 import { FRIENDS } from './chapter.js';
+import { createOwl, owlMood } from './factory.js';
+import { createMood } from './friends.js';
 import { damp, smooth } from './world.js';
 
 const STUMP = 0.6;
@@ -25,11 +27,11 @@ export function createChapter(scene, owlGeo) {
     const [geo, m, c, s] = looks[F.kind]; it.mesh = new THREE.Mesh(geo, m); it.h = halo(c, s, 0.55); g.add(it.mesh, it.h);
   }));
   // Сплюша: та сама модель, що й совенята, але спить без кольору, доки не прокинеться Камінь Вітру
-  const owl = new THREE.Mesh(owlGeo, mat({ rim: 0.3 })), A = FRIENDS[1].at; owl.castShadow = owl.receiveShadow = true; owl.position.set(A.x, A.y, A.z); owl.rotation.y = -0.6; root.add(owl);
+  const owl = createOwl(owlGeo, false), A = FRIENDS[1].at, mood = createMood('Сова', 2); owl.position.set(A.x, A.y, A.z); owl.rotation.y = -0.6; root.add(owl);
   const stump = new THREE.Mesh(merge([paint(new THREE.CylinderGeometry(0.46, 0.6, 0.7, 11, 1, true).translate(0, 0.25, 0), '#7a563b'), paint(new THREE.CylinderGeometry(0.46, 0.46, 0.02, 11).translate(0, 0.6, 0), '#d9b98a')]), mat()); stump.castShadow = stump.receiveShadow = true; stump.position.set(A.x, A.y, A.z); root.add(stump);
   const st = { joy: 0, up: 0, yaw: -0.6 }, warm = new THREE.Color('#ffb347'), off = new THREE.Color(0), lit = new THREE.Color('#fff2cf'), dim = new THREE.Color('#7f7894');
-  return { root, owl, st, items,
-    draw(S, P, t, dt, walking) {
+  return { root, owl, st, items, mood,
+    draw(S, P, t, dt, walking, calls) {
       for (const it of items) {
         const have = walking || S.chapter.got[it.i].includes(it.k);
         if (it.bulb) { it.on = damp(it.on, have ? 1 : 0, 3, dt); it.bulb.color.lerpColors(dim, lit, it.on); it.bulb.userData.glow.value.lerpColors(off, warm, it.on); it.h.material.opacity = it.on * (0.6 + Math.sin(t * 2 + it.k) * 0.06); it.h.visible = it.on > 0.01; continue; }
@@ -38,6 +40,7 @@ export function createChapter(scene, owlGeo) {
       owl.visible = !walking; const up = S.stones.includes(1) ? 1 : 0; st.up = damp(st.up, up, 1.2, dt); st.joy = Math.max(0, st.joy - dt); const j = st.joy > 0 ? Math.abs(Math.sin(st.joy * 6)) * Math.min(1, st.joy) : 0, p = owl.position;
       if (up && Math.hypot(P.x - p.x, P.z - p.z) < 16) { const y = Math.atan2(P.x - p.x, P.z - p.z) - st.yaw; st.yaw += Math.atan2(Math.sin(y), Math.cos(y)) * Math.min(1, dt * 3); }
       const b = Math.sin(t * (up ? 1.8 : 1.1)) * 0.015; p.y = (st.y ?? A.y + STUMP) - 0.03 + j * 0.5; owl.rotation.set((1 - st.up) * 0.16, st.yaw, st.joy > 0 ? Math.sin(t * 10) * 0.13 : Math.sin(t * 0.7) * 0.04 * st.up); owl.scale.set(1.08 - 0.08 * st.up - b, 0.84 + 0.16 * st.up + b, 1.08 - 0.08 * st.up - b).multiplyScalar(2.2);
+      return owl.visible && owlMood(mood, owl, P, { awake: st.up, joy: st.joy, yaw: st.yaw, calls, fly: false }, dt);
     },
     /** На свято Сплюша прилітає до хатинок, а після нього живе знову на скелі. */
     place(o) { st.y = o ? o.y : undefined; owl.position.set((o ?? A).x, o ? o.y : A.y + STUMP, (o ?? A).z); },
