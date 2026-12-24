@@ -7,6 +7,8 @@ import * as Save from './save.js';
 import { U, LOOK, mat, halo, haloTex, shader } from './gfx.js';
 import { missing, nextOrb, orbGoal } from './guide.js';
 import * as Ch from './chapter.js';
+import * as Mission from './mission.js';
+import { createVoice } from './voice.js';
 import { createMood, stepMood, say as speak } from './friends.js';
 import { setPose } from './rig.js';
 import { createChapter } from './chapter-view.js';
@@ -54,6 +56,8 @@ const crystals = W.MEMORIES.map((m) => { const g = new THREE.Group(), c = new TH
 // дороговкази: стовп світла над Деревом і промінь над найближчим світлячком
 const treeBeam = createBeam(3, 150, '#ffd98a', 0.55), orbBeam = createBeam(0.55, 70, '#ffc766', 0.8); treeBeam.m.position.set(W.TREE.x, W.TREE.y, W.TREE.z); scene.add(treeBeam.m, orbBeam.m);
 const toys = createToys(), factory = await createFactory(scene), story = createChapter(scene, factory.owlGeo); scene.add(toys.root); // іграшки є лише на прогулянці
+// світлячки, які всі повернулися: кружляють у кроні Великого Дерева
+const crownG = new THREE.BufferGeometry(), crown = new THREE.Points(crownG, orbs.material); crownG.setAttribute('position', new THREE.Float32BufferAttribute(W.ORBS.flatMap((_, i) => { const a = i * 2.4, r = 6 + (i % 5) * 1.5; return [Math.cos(a) * r, 11 + (i * 7 % 13) * 0.9, Math.sin(a) * r]; }), 3)); crownG.setAttribute('a', new THREE.Float32BufferAttribute(W.ORBS.map(() => 0.8), 1)); crown.position.set(W.TREE.x, W.TREE.y, W.TREE.z); scene.add(crown);
 const guide = { key: '', item: -1, orb: -1, left: 0, gaze: 0, text: '', textT: 0 };
 // іскри
 const PN = 500, pp = new Float32Array(PN * 3), pc = new Float32Array(PN * 4), pv = Array.from({ length: PN }, () => ({ x: 0, y: 0, z: 0, l: 0, m: 1, g: 0, k: 1 })); let pi = 0; const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); pg.setAttribute('c', new THREE.BufferAttribute(pc, 4));
@@ -135,11 +139,11 @@ const fest = { t: -1, chat: 0, who: 0 };
 const chatting = () => !walking && mode === 'play' && fest.chat > 0 && fest.t < 0;
 function chat(i) {
   const F = Ch.FRIENDS[i], r = Ch.talk(S, i); if (!r) return; const p = friendAt(i); if (i === 1) { story.st.joy = 1.8; A.sfx.hoot(); } else { puffs[F.puff].joy = 1.6; A.sfx.chirp(); }
-  speak(i === 1 ? story.mood : puffs[F.puff].mood, r.text); H.say(F.name, r.text, r.what === 'remind' ? 5 : 9, true); if (r.what === 'thanks') { S.bonds[F.name] = (S.bonds[F.name] || 0) + 1; A.sfx.memory(); burst(p.x, p.y + 1, p.z, 60, '#ffd98a', 4, -0.6, 2); if (r.end) fest.t = 0; } fest.chat = r.what === 'remind' ? 4.5 : 8; fest.who = i; persist();
+  speak(i === 1 ? story.mood : puffs[F.puff].mood, r.text); H.say(F.name, r.text, r.what === 'remind' ? 5 : 9, true, F.name); if (r.what === 'thanks') { S.bonds[F.name] = (S.bonds[F.name] || 0) + 1; A.sfx.memory(); burst(p.x, p.y + 1, p.z, 60, '#ffd98a', 4, -0.6, 2); if (r.end) fest.t = 0; } fest.chat = r.what === 'remind' ? 4.5 : 8; fest.who = i; persist();
 }
 function sing(i, k) { const o = Ch.FRIENDS[i].items[k]; Ch.take(S, i, k); [62, 66, 69, 74].forEach((m, j) => A.bell(m + k * 2, 0.16, j * 0.14, 2.6)); burst(o.x, o.y + 1.5, o.z, 40, '#ffd98a', 3, -0.5, 1.8); persist(); }
 function chapterStep(dt) {
-  fest.chat -= dt; if (fest.chat > 0) { const p = friendAt(fest.who); if (Math.hypot(p.x - P.x, p.z - P.z) > 5) fest.chat = 0; } // після розмови кнопка не затуляє репліку
+  if (!(voice.busy && voice.who && fest.chat < 0.6)) fest.chat -= dt; if (fest.chat > 0) { const p = friendAt(fest.who); if (Math.hypot(p.x - P.x, p.z - P.z) > 5) fest.chat = 0; } // після розмови кнопка не затуляє репліку
   const w = Ch.within(S, P, false); if (w) { const [i, k] = w, o = Ch.FRIENDS[i].items[k], n = Ch.take(S, i, k); A.sfx.orb(n + 2); burst(o.x, o.y, o.z, 30, i ? '#d3b8ff' : '#a8e0ff', 3.2); if (n === 3) H.say('', Ch.goal(S, i) + '.', 4); persist(); }
   for (const e of stepFriends(P, dt, S.chapter.q[0] === 2, S.chapter.q[1] === 2)) greet(e);
   // свято: друзі збираються біля хатинок, над ліхтариками злітають іскри
@@ -150,6 +154,12 @@ function chapterStep(dt) {
   if (fest.t > 4 && fest.t < 16 && Math.random() < dt * 5) { const o = Ch.FRIENDS[2].items[(Math.random() * 3) | 0]; burst(o.x, o.y + 3 + Math.random() * 3, o.z, 26, ['#ffd98a', '#ff9fc4', '#a8e0ff', '#d3b8ff'][(Math.random() * 4) | 0], 4, -1.6, 1.8); }
   if (at(6.5)) H.finale(true, 'Долина прокинулась', 'Кінець першого розділу. Твоя доброта лишилася тут назавжди'); if (at(13)) H.finale(false);
   if (at(15)) { H.say('Долина тепер твоя', 'Гуляй скільки завгодно: друзі, лотоси й совенята нікуди не подінуться.', 7); fest.t = -1; }
+}
+/** Мапу зібрано повністю: світлячки оселяються в кроні Дерева. Святкуємо один раз, гра триває. */
+let fullT = -1;
+function fullStep(dt) {
+  if (fullT < 0) { if (S.full || !Mission.allFound(S) || fest.t >= 0 || finaleT >= 0 || voice.busy || !P.grounded) return; S.full = true; fullT = 0; persist(); [62, 69, 74, 78, 81, 86, 90].forEach((m, k) => A.bell(m, 0.15, k * 0.22, 3.5)); burst(P.x, P.y + 1.4, P.z, 90, '#ffd98a', 5, 0.6, 2.4); H.finale(true, 'Долина згадала все', 'Світлячки оселилися в кроні Великого Дерева. Дякую, що нікого не забуто'); return; }
+  fullT += dt; if (fullT > 7 && !voice.busy) { H.finale(false); fullT = -1; }
 }
 /** Вечір: світ темнішає, Лумі вже вдома, вкладається спати, а гра повертається на заставку. */
 function evening() { if (!walking || mode !== 'play') return; menu(false); mode = 'evening'; eveT = 0; input.clear(); $('veil').className = 'on'; }
@@ -166,16 +176,22 @@ function note(n) {
   if (mode === 'duet' && !duet.end) { const midi = duet.d.song.notes[n], r = duet.d.hit(n, t); H.noteFlash(n, r.ok); if (r.ok) { A.bell(midi, 0.26); A.bell(midi + 12, 0.08, 0.02); flash[r.i] = 1; world.stones[duet.i].pulse = 1; burst(P.x, P.y + 1.2, P.z, 8, H.NOTE[n], 2.4, 0.5); if (r.done) { duet.end = t + 0.9; duet.st = 'Резонанс!'; } else duet.st = duet.d.left === 1 ? 'Ще одна нота…' : 'Так! Далі…'; } else { A.miss(midi); duet.st = { listen: 'Слухай Іскру…', time: 'Лови мить, коли вогник торкнеться кола', note: 'Тут інша нота' }[r.why]; } }
   else if (mode === 'play') { A.bell([62, 66, 69][n], 0.2); burst(P.x, P.y + 1.3, P.z, 6, H.NOTE[n], 1.6, 0.6); for (const q of puffs) if (q.awake > 0.5 && Math.hypot(q.m.position.x - P.x, q.m.position.z - P.z) < 9) q.joy = Math.max(q.joy, 1); }
 }
-const menu = (on) => { $('menu').className = on ? 'on' : ''; $('wipeQ').hidden = true; A.pause(on); if (on) { input.clear(); $('resume').focus(); } };
+const menu = (on) => { $('menu').className = on ? 'on' : ''; $('wipeQ').hidden = true; A.pause(on); if (on) { voice.stop(); H.progress(Mission.VALLEY.name, Mission.rows(S, Mission.VALLEY.story), Mission.rows(S, Mission.VALLEY.extra)); input.clear(); $('resume').focus(); } };
 const paused = () => $('menu').className === 'on';
-const setMute = () => { S.mute = !S.mute; A.mute(S.mute); $('mute').textContent = S.mute ? 'Увімкнути звук' : 'Вимкнути звук'; if (mode !== 'title') persist(); };
+const setMute = () => { S.mute = !S.mute; A.mute(S.mute); voice.mute(S.mute); $('mute').textContent = S.mute ? 'Увімкнути звук' : 'Вимкнути звук'; if (mode !== 'title') persist(); };
+// голос пристрою читає репліки; там, де українського голосу немає, лишаються щебет і картинки
+const voice = createVoice({ play: A.clip, change: (v) => { A.duck(v.busy); $('voice').hidden = !v.can; $('voice').textContent = v.on ? 'Вимкнути голос пристрою' : 'Читати голосом пристрою'; } });
+fetch('./assets/voice/lines.json').then((r) => r.json()).then((m) => voice.use(m)).catch(() => {});
+H.useVoice({ read: (...a) => !walking && voice.read(...a), stop: () => voice.stop(), get busy() { return voice.busy; } });
+$('voice').onclick = () => { voice.toggle(); if (voice.on) voice.read('', 'Тепер я читатиму вголос.'); }; $('hear').onclick = (e) => { e.currentTarget.blur(); if (mode === 'play') voice.read('', goalText()); };
 const moves = new MoveLog(), input = createInput(canvas, { playing: () => mode !== 'title', act, note, mute: setMute, escape: () => { if (mode === 'title') return; if (paused()) menu(false); else if (mode === 'duet') stopDuet(); else menu(true); } });
 $('sleep').onclick = evening; $('menuB').onclick = () => menu(!paused()); $('resume').onclick = () => menu(false); $('mute').onclick = setMute; $('leave').onclick = () => { if (mode === 'duet') stopDuet(); }; $('wipe').onclick = () => { $('wipeQ').hidden = false; }; $('wipeN').onclick = () => { $('wipeQ').hidden = true; };
-$('wipeY').onclick = () => { const m = S.mute; S = Save.wipe(); S.mute = m; P = createPlayer(); hints.clear(); duet = null; H.finale(false); $('veil').className = ''; H.duetOpen(false); born.length = 0; applyState(); menu(false); begin(); };
+$('wipeY').onclick = () => { const m = S.mute; S = Save.wipe(); S.mute = m; P = createPlayer(); hints.clear(); duet = null; voice.stop(); fullT = finaleT = -1; H.finale(false); $('veil').className = ''; H.duetOpen(false); born.length = 0; applyState(); menu(false); begin(); };
 /** Вибір режиму до початку гри: кожен має власне збереження, звук спільний. */
-function enter(walk) { const m = S.mute; walking = walk; S = Save.load(walk ? 'walk' : 'story'); S.mute = m; P = createPlayer(); if (!walk) place(); hints.clear(); quiet.clear(); born.length = 0; resetToys(); toys.clear(); toys.root.visible = walk; factory.show.lotus = factory.show.owl = walk ? 1 : 0; wake = 0; eveT = -1; H.say('', '', 0, true); applyState(); }
+function enter(walk) { const m = S.mute; walking = walk; S = Save.load(walk ? 'walk' : 'story'); S.mute = m; P = createPlayer(); voice.stop(); fullT = -1; if (!walk) place(); hints.clear(); quiet.clear(); born.length = 0; resetToys(); toys.clear(); toys.root.visible = walk; factory.show.lotus = factory.show.owl = walk ? 1 : 0; wake = 0; eveT = -1; H.say('', '', 0, true); applyState(); }
 function toTitle() { persist(); enter(false); input.clear(); mode = 'title'; document.body.className = 'ready'; $('veil').className = ''; A.pause(true); $('start').textContent = S.visits ? 'Повернутися' : 'Прокинутися'; $('walk').focus(); }
 function begin() {
+  voice.mute(S.mute); voice.prime();
   if (walking) { S.visits++; A.start(S.mute); mode = 'play'; document.body.className = 'playing walk'; wake = 1; rig.yaw = P.yaw; rig.pitch = 0.2; rig.cut = true; persist(); canvas.focus?.(); return; }
   const back = S.visits > 0; S.visits++; A.start(S.mute); mode = 'play'; document.body.className = 'playing'; wake = back ? 0 : 1; rig.yaw = P.yaw; rig.pitch = 0.2; rig.cut = true;
   if (back) { const n = S.blossoms.length; H.say('Світ пам\'ятає тебе', n ? `На твоїх стежках цвіте квітів: ${n}. За цей час вони підросли.` : 'Іскра чекала на тебе.', 6); hints.add('move'); }
@@ -198,7 +214,7 @@ function sim(dt) {
   world.stones.forEach((s, i) => { const on = i === 3 ? S.finale : S.stones.includes(i), ready = i === 3 ? awakened() === 3 : true; s.on = damp(s.on, on ? 1 : 0, 1.5, dt); s.pulse = damp(s.pulse, 0, 3, dt); s.light.material.opacity = (ready ? 0.22 + 0.1 * Math.sin(t * 1.8) : 0) + s.on * 0.3 + s.pulse * 0.5; s.light.scale.setScalar((i === 3 ? 16 : 6) * (1 + s.pulse * 0.4)); if (s.glyphs) s.glyphs.material.opacity = 0.4 + s.on * 0.5 + s.pulse * 0.4; s.orbit.forEach((m, k) => { const a = t * (0.5 + s.on * 0.4) + k * 2.09, R = 1.5; m.position.set(Math.cos(a) * R, lerp(0.15, 1.6 + Math.sin(t * 1.3 + k * 2) * 0.35, 0.25 + s.on * 0.75), Math.sin(a) * R); m.rotation.set(t * 0.6 + k, t * 0.8, 0); }); });
   for (const m of W.MUSHROOMS) if (m.sq > 0) { m.sq = Math.max(0, m.sq - dt * 0.95); const q = Math.sin(m.sq * 17) * m.sq * m.sq * 0.34; m.mesh.scale.set(m.r * (1 + q * 0.5), m.r * (1 - q), m.r * (1 + q * 0.5)); }
   if (mode === 'title') return;
-  if (!walking && mode === 'play') chapterStep(dt);
+  if (!walking && mode === 'play') { chapterStep(dt); fullStep(dt); }
   if (walking) { walkTouch(dt); playToys(dt); if (eveT >= 0) { eveningStep(dt); if (mode === 'title') return; } }
   // дует
   if (duet) { const d = duet.d; for (const e of d.update(t)) { flash[e.i] = 1; world.stones[duet.i].pulse = 0.8; if (e.who === 's') A.spirit(e.midi); else A.bell(e.midi, 0.13); burst(spark.position.x, spark.position.y, spark.position.z, 4, H.NOTE[e.note], 1.6, 0.6); } if (!duet.end) { const l = d.loop(t); if (l >= 1 && duet.st === 'Слухай Іскру…') duet.st = H.touch ? 'Тепер ти: торкайся своїх нот у такт' : 'Тепер ти: клавіші 1, 2, 3 у такт'; if (d.assist(t)) duet.st = 'Іскра допомагає: підійде будь-яка нота в такт'; } for (const k in flash) flash[k] = Math.max(0, flash[k] - dt * 2.4); H.duetDraw(d, t, flash, duet.st); if (duet.end && t > duet.end) { const i = duet.i; stopDuet(); awaken(i); } }
@@ -233,7 +249,7 @@ function sim(dt) {
   spark.position.x = damp(spark.position.x, sx, k, dt); spark.position.z = damp(spark.position.z, sz, k, dt); spark.position.y = damp(spark.position.y, P.y + 1.7 + Math.sin(t * 2.2) * 0.18, k + 2, dt); spark.rotation.y = a; if (Math.random() < dt * 9) burst(spark.position.x, spark.position.y - 0.1, spark.position.z, 1, '#ffdc96', 0.4, -0.4, 1);
   // підказки в потрібну мить
   if (P.airT > 0.7 && !P.gliding && P.vy < -6) once('glide', 'Крила', T1.glide, 5); if (awakened() >= 1 && !S.stones.includes(1) && Math.hypot(P.x - 24.5, P.z + 13) < 14) once('draft', 'Потік', 'Стань у стовп світла й тримай крила розкритими: він піднесе тебе.', 6);
-  H.goal(goalText()); H.wings(P.beats, P.maxBeats); H.tick(dt); saveT += dt; if (saveT > 8) { saveT = 0; persist(); }
+  { const c = quest(); H.hint(c >= 0 && fest.t < 0 && S.chapter.q[c] === 1 ? Ch.FRIENDS[c].kind : '', c >= 0 ? S.chapter.got[c] : []); } const g0 = goalText(); $('hear').hidden = S.mute || !(voice.ready || voice.has('', g0)); H.goal(g0); H.wings(P.beats, P.maxBeats); H.tick(dt); saveT += dt; if (saveT > 8) { saveT = 0; persist(); }
 }
 const finale = { shown: false };
 /** Події руху → звук, іскри, сліди, камера. */
@@ -258,13 +274,16 @@ function touchWorld(dt) {
 /** Міміка мешканців та Іскри: рахується щокадру лише для тих, кого видно зблизька. */
 const calls = (i) => !walking && mode === 'play' && fest.t < 0 && Ch.awake(S, i) && S.chapter.q[i] === 0, sparkMood = createMood('Іскра', 9);
 function faces(dt) {
-  if (story.draw(S, R, t, dt, walking, calls(1))) A.sfx.babble(story.mood.T.voice);
+  const said = voice.busy, whose = said && voice.who ? Ch.FRIENDS.findIndex((F) => F.name === voice.who) : -1; if (whose >= 0) { const m = whose === 1 ? story.mood : puffs[Ch.FRIENDS[whose].puff].mood; m.talk = Math.max(m.talk, 0.2); } // рот рухається, доки лунає голос
+  if (story.draw(S, R, t, dt, walking, calls(1)) && !said) A.sfx.babble(story.mood.T.voice);
   for (const q of puffs) {
     const p = q.m.position, d = Math.hypot(R.x - p.x, R.z - p.z), vy = clamp((p.y - q.py) / Math.max(dt, 0.004), -6, 6); q.py = p.y; if (d > 45 && mode !== 'title') continue; const a = Math.atan2(R.x - p.x, R.z - p.z) - q.yaw, friend = Ch.FRIENDS.findIndex((F) => F.puff === q.i);
-    if (stepMood(q.mood, { awake: q.awake, joy: q.joy, dist: mode === 'title' ? 99 : d, yaw: Math.atan2(Math.sin(a), Math.cos(a)), up: R.y - p.y, vy, air: Math.abs(Math.sin((q.hop % 1) * Math.PI)), go: q.hop % 1 > 0.05, calls: friend >= 0 && calls(friend) }, dt)) A.sfx.babble(q.mood.T.voice); setPose(q.m.userData.rig, q.mood.pose);
+    if (stepMood(q.mood, { awake: q.awake, joy: q.joy, dist: mode === 'title' ? 99 : d, yaw: Math.atan2(Math.sin(a), Math.cos(a)), up: R.y - p.y, vy, air: Math.abs(Math.sin((q.hop % 1) * Math.PI)), go: q.hop % 1 > 0.05, calls: friend >= 0 && calls(friend) }, dt) && !said) A.sfx.babble(q.mood.T.voice); setPose(q.m.userData.rig, q.mood.pose);
   }
   const s = spark.position, a = Math.atan2(R.x - s.x, R.z - s.z) - spark.rotation.y; stepMood(sparkMood, { awake: 1, joy: duet?.end || finaleT >= 0 ? 1 : 0, dist: 3, yaw: Math.atan2(Math.sin(a), Math.cos(a)), up: 0, vy: Math.cos(t * 2.2) * 0.9, air: 0.4, go: false, calls: false }, dt); setPose(spark.userData.m.userData.rig, sparkMood.pose);
 }
+/** Хмаринку з картинками видно, коли мешканець кличе або Лумі поруч під час пошуків. */
+const thinks = (i) => !walking && mode === 'play' && fest.t < 0 && Ch.awake(S, i) && S.chapter.q[i] < 2 && (S.chapter.q[i] === 0 || Math.hypot(friendAt(i).x - P.x, friendAt(i).z - P.z) < 12);
 const R = { ...P }, prevP = { x: P.x, y: P.y, z: P.z }, fr = new THREE.Frustum(), fm = new THREE.Matrix4(), ps = new THREE.Sphere(new THREE.Vector3(W.POND.x, W.POND.level, W.POND.z), W.POND.r + 4), hide = [world.grass, world.dust, contact, spark, pts, flies.m, toys.root, factory.root, story.root];
 function view(dt, k = 1) {
   Object.assign(R, P); if (Math.hypot(P.x - prevP.x, P.y - prevP.y, P.z - prevP.z) < 3) { R.x = lerp(prevP.x, P.x, k); R.y = lerp(prevP.y, P.y, k); R.z = lerp(prevP.z, P.z, k); } // малюємо між кроками фізики, тож рух плавний за будь-якої частоти екрана
@@ -276,7 +295,7 @@ function view(dt, k = 1) {
   if (steps && P.grounded && mode === 'play') { A.step(P.surf, clamp(Math.hypot(P.vx, P.vz) / 8, 0.3, 1.2)); const [c, n] = DUST[P.surf]; if (Math.hypot(P.vx, P.vz) > 4 && P.surf !== 'grass') burst(P.x, P.y + 0.06, P.z, n >> 2, c, 0.8, -1.5, 0.5, 0.6); }
   for (let i = 0; i < PN; i++) { const v = pv[i]; if (v.l <= 0) { pc[i * 4 + 3] = 0; continue; } v.l -= dt; v.y += v.g * dt; const f = Math.exp(-1.5 * dt); v.x *= f; v.z *= f; pp[i * 3] += v.x * dt; pp[i * 3 + 1] += v.y * dt; pp[i * 3 + 2] += v.z * dt; pc[i * 4 + 3] = clamp(v.l / v.m * 1.5) * v.k; } pg.attributes.position.needsUpdate = pg.attributes.c.needsUpdate = true;
   light.update(dawn, t, far ? { x: 0, y: 2, z: 5 } : R, far, mode === 'play' && S.finale && !calm ? 1 : 0);
-  if (walking) toys.draw(R, t); factory.draw(t, dt, { lotus: walking || S.chapter.q[0] === 2, owl: walking || S.chapter.q[1] === 2 }, R); faces(dt);
+  if (walking) toys.draw(R, t); factory.draw(t, dt, { lotus: walking || S.chapter.q[0] === 2, owl: walking || S.chapter.q[1] === 2 }, R); faces(dt); story.think(S, cam, friendAt, thinks, dt); crown.visible = walking || S.full; crown.rotation.y = t * 0.05;
   const sp = Math.hypot(P.vx, P.vz); A.tick(count() / 4, P.gliding ? clamp(P.air / 18) : clamp(sp / 30), !!duet, P.gliding ? clamp((P.air - 5) / 14) : 0, W.POND.now > -1.5 ? smooth(24, 9, Math.hypot(P.x - W.POND.x, P.z - W.POND.z)) : 0);
   cullSectors(cam.position.x, cam.position.z, far ? 2 : q0.view, q0.detail, Math.atan2(rig.look.x - rig.pos.x, rig.look.z - rig.pos.z), far); if (view.skip) return; gl.info.reset(); view.n = (view.n || 0) + 1; gl.shadowMap.autoUpdate = q0.shadowEvery === 1 || far || rig.cut || view.n % q0.shadowEvery === 0; if (dt < 0.001) gl.shadowMap.autoUpdate = true; cam.updateMatrixWorld(); const q = PROFILES[level];
   if (q.reflect) { fr.setFromProjectionMatrix(fm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); if (fr.intersectsSphere(ps)) world.water.reflect(gl, scene, cam, q, hide); } post.render(scene, cam); view.info = { ...gl.info.render };
@@ -298,9 +317,9 @@ function place() { if (!S.pos || !S.visits) return; const h = W.groundAt(S.pos[0
 place(); if (/swiftshader|llvmpipe|software/i.test(gpu)) $('note').textContent = 'Цей браузер малює гру без відеокарти, тому вона буде повільною. Спробуй відкрити її у Firefox.';
 setQuality(level); addEventListener('resize', resize); performance.measure('світ', 'build');
 soundUi(() => ({ ...moves.report(input), ...Load.stats })); applyState(); Load.progress(0.55); await Load.breathe(); bunny.root.visible = bunny.cape.visible = contact.visible = spark.visible = treeBeam.m.visible = orbBeam.m.visible = true; await Load.warm(gl, scene, () => { cam.updateMatrixWorld(); gl.setRenderTarget(post.main); gl.render(scene, cam); }, (k) => Load.progress(0.55 + k * 0.43)); treeBeam.m.visible = orbBeam.m.visible = toys.root.visible = false; view(0.001); Load.progress(1); await Load.breathe(); Load.done(); $('mute').textContent = S.mute ? 'Увімкнути звук' : 'Вимкнути звук'; $('start').textContent = S.visits ? 'Повернутися' : 'Прокинутися'; $('start').disabled = $('walk').disabled = false; document.body.className = 'ready';
-addEventListener('visibilitychange', () => { if (document.hidden) { if (mode !== 'title') persist(); A.pause(true); } else if (!paused()) A.pause(false); }); addEventListener('pagehide', () => { if (mode !== 'title') persist(); });
+addEventListener('visibilitychange', () => { if (document.hidden) { voice.stop(); if (mode !== 'title') persist(); A.pause(true); } else if (!paused()) A.pause(false); }); addEventListener('pagehide', () => { if (mode !== 'title') persist(); });
 requestAnimationFrame((n) => { last = n; frame(n); });
 // Для автоматичних перевірок: покроковий світ без очікування реального часу.
-window.__lumi = { warmed: Load.stats, toys: { BELLS, PUDDLES, DANDELIONS, LOTUSES, OWLS, root: toys.root }, chapter: { ...Ch, story, fest, factory, puffs }, get s() { return { mode, walking, eveT, wake, S, P, t, near: near.kind, duet, dawn, rest, level, res, ms: frame.ms, n: frame.n, camYaw: rig.yaw, guide, beams: [treeBeam.on.value, orbBeam.on.value] }; }, W, rig, bunny, world, post, act, note, begin, evening, contact, setQuality: (l) => { choice = l; setQuality(l); }, hold: (v) => { frame.hold = v; }, run: (sec, inp) => { sim.fake = inp; for (let i = 0; i < Math.round(sec * 60); i++) { tickSim(); if (run2.view && i % 2) { view.skip = true; view(1 / 30); view.skip = false; } } sim.fake = null; }, live: (v) => { run2.view = v; }, draw: (n = 90) => { view.skip = true; for (let i = 0; i < n; i++) view(0.05); view.skip = false; view(0.0009); }, shot: () => view(0.0001), tp: (x, z, y) => { const h = W.groundAt(x, z, y).h; Object.assign(P, { x, y: h, z, vx: 0, vy: 0, vz: 0, grounded: true, gliding: false, prep: 0 }); rig.cut = true; }, cam: (y, p, d) => { rig.yaw = y; if (p !== undefined) rig.pitch = p; if (d) rig.dist = d; input.drag = 99; }, info: () => view.info, gpu };
+window.__lumi = { voice, Mission, crown, warmed: Load.stats, toys: { BELLS, PUDDLES, DANDELIONS, LOTUSES, OWLS, root: toys.root }, chapter: { ...Ch, story, fest, factory, puffs }, get s() { return { mode, walking, eveT, wake, S, P, t, near: near.kind, duet, dawn, rest, level, res, ms: frame.ms, n: frame.n, camYaw: rig.yaw, guide, beams: [treeBeam.on.value, orbBeam.on.value] }; }, W, rig, bunny, world, post, act, note, begin, evening, contact, setQuality: (l) => { choice = l; setQuality(l); }, hold: (v) => { frame.hold = v; }, run: (sec, inp) => { sim.fake = inp; for (let i = 0; i < Math.round(sec * 60); i++) { tickSim(); if (run2.view && i % 2) { view.skip = true; view(1 / 30); view.skip = false; } } sim.fake = null; }, live: (v) => { run2.view = v; }, draw: (n = 90) => { view.skip = true; for (let i = 0; i < n; i++) view(0.05); view.skip = false; view(0.0009); }, shot: () => view(0.0001), tp: (x, z, y) => { const h = W.groundAt(x, z, y).h; Object.assign(P, { x, y: h, z, vx: 0, vy: 0, vz: 0, grounded: true, gliding: false, prep: 0 }); rig.cut = true; }, cam: (y, p, d) => { rig.yaw = y; if (p !== undefined) rig.pitch = p; if (d) rig.dist = d; input.drag = 99; }, info: () => view.info, gpu };
 const run2 = { view: false };
 if (new URLSearchParams(location.search).has('bench')) import('./bench.js');

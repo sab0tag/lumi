@@ -183,3 +183,36 @@ test('міміка мешканців: сон, пробудження, сміх,
     go({ dist: 4, yaw: 0.8 }, 2); assert.ok(m.pose.lookX > 0.4, 'дивиться на Лумі');
   }
 });
+
+import { createVoice, pick, spoken, lineId, CAST } from '../web/js/voice.js';
+import { voiceLines } from '../tools/voice-script.js';
+test('голос: лише український, перевага — голосам пристрою', () => {
+  const v = (name, lang, localService = true) => ({ name, lang, localService, voiceURI: name }); assert.equal(pick([]), null); assert.equal(pick(null), null); assert.equal(pick([v('Milena', 'ru-RU'), v('Samantha', 'en-US')]), null);
+  assert.equal(pick([v('Milena', 'ru-RU'), v('Net', 'uk-UA', false), v('Lesya', 'uk_UA')]).name, 'Lesya'); assert.equal(pick([v('Lesya', 'uk-UA'), v('Lesya (Enhanced)', 'uk-UA')]).name, 'Lesya (Enhanced)'); assert.equal(pick([v('Net', 'uk', false)]).name, 'Net');
+});
+test('текст для вуха: без клавіш, з числами словами', () => {
+  assert.equal(spoken('', 'WASD — рух, пробіл — стрибок.'), ''); assert.equal(spoken('Рося', 'обнюхує твою лапку.'), 'Рося обнюхує твою лапку.'); assert.equal(spoken('Крила', 'Тримай пробіл.'), 'Крила. Тримай пробіл.'); assert.equal(spoken('', ''), '');
+  for (const F of Ch.FRIENDS) { assert.ok(CAST[F.name], F.name); for (const n of [0, 1, 2]) assert.match(spoken('', F.find(n)), /(нуль|один|два) з трьох/); for (const x of [F.ask, F.remind, F.thanks, F.meet, F.back]) assert.ok(spoken('', x) && !/[\u00a0—]/.test(spoken('', x))); }
+});
+test('голос: починає, замовкає, не зависає й не заважає там, де його немає', () => {
+  let T = 0, cancels = 0; const said = [], changes = []; class Say { constructor(t) { this.text = t; } } const synth = { getVoices: () => [{ name: 'Lesya', lang: 'uk-UA', localService: true, voiceURI: '' }], speak: (u) => said.push(u), cancel: () => { cancels++; } };
+  const V = createVoice({ synth, Say, now: () => T, on: true, change: (v) => changes.push(v.busy) }); assert.ok(V.ready && !V.busy);
+  assert.ok(V.read('Рося', 'Привіт', 'Рося')); assert.equal(said[0].text, 'Привіт'); assert.equal(said[0].pitch, CAST['Рося'][0]); assert.ok(V.busy && V.who === 'Рося'); said[0].onstart(); said[0].onend(); assert.ok(!V.busy && V.who === '');
+  V.read('', 'Перша'); V.read('', 'Друга'); assert.equal(cancels, 1); said[1].onend(); assert.ok(V.busy, 'стара репліка не обриває нову'); said[2].onstart(); T += 60000; assert.ok(!V.busy, 'кінець без повідомлення');
+  V.read('', 'Слово'); V.mute(true); assert.ok(!V.busy && !V.read('', 'Тиша')); V.mute(false); V.toggle(); assert.ok(!V.read('', 'Ні')); V.toggle(); assert.ok(!V.read('', 'WASD'));
+  for (let i = 0; i < 2; i++) { assert.ok(V.read('', 'Мовчить')); T += 5000; assert.ok(!V.busy); } assert.ok(!V.can, 'голос, що двічі не почався, вимикаємо'); assert.equal(changes.at(-1), false);
+  for (const o of [{ synth: null, Say: null }, { synth: { getVoices: () => { throw Error('ні'); } }, Say }, { synth: { getVoices: () => [] }, Say }]) { const N = createVoice({ ...o, on: true }); N.prime(); assert.ok(!N.can && !N.read('', 'Привіт') && !N.busy); N.stop(); }
+});
+import * as Mission from '../web/js/mission.js';
+test('записані репліки: свій код у кожної, запис важливіший за голос пристрою', () => {
+  const rows = voiceLines(), ids = rows.map((r) => r.id); assert.equal(new Set(ids).size, ids.length); assert.ok(rows.length >= 30); for (const r of rows) assert.equal(r.id, lineId(r.who, r.text)); assert.notEqual(lineId('Рося', 'Так'), lineId('Клен', 'Так'));
+  const L = [], stops = []; const V = createVoice({ synth: null, Say: null, now: () => 0, play: (url, began, ended) => { L.push({ url, began, ended }); return () => stops.push(url); } }), F = Ch.FRIENDS[0]; V.use({ [lineId('Рося', spoken('', F.ask))]: 'a.mp3', [lineId('', spoken('', F.find(1)))]: 'g.mp3' });
+  assert.ok(V.has('Рося', F.ask, 'Рося') && V.has('', F.find(1)) && !V.has('', F.find(2))); assert.ok(V.read('Рося', F.ask, 'Рося')); assert.ok(V.busy && V.who === 'Рося'); L[0].began(); L[0].ended(); assert.ok(!V.busy);
+  V.read('', F.find(1)); V.stop(); assert.deepEqual(stops, ['g.mp3']); assert.ok(!V.read('', F.find(2))); V.mute(true); assert.ok(!V.read('', F.find(1))); V.use(null); V.mute(false); assert.ok(!V.read('', F.find(1)));
+});
+test('мапу пройдено: історія окремо, знахідки окремо, свято лише раз', () => {
+  const S = sanitize(null), all = W.ORBS.map((_, i) => i); assert.ok(!Mission.storyDone(S) && !Mission.allFound(S)); S.stones = [0, 1, 2]; S.finale = true; assert.ok(!Mission.storyDone(S)); S.chapter.q = [2, 2, 2]; assert.ok(Mission.storyDone(S) && !Mission.allFound(S));
+  S.memories = [0, 1, 2]; S.orbs = all.slice(1); assert.ok(!Mission.allFound(S)); S.orbs = [...all.slice(1), 77]; assert.ok(!Mission.allFound(S), 'невідомий світлячок не рахується'); S.orbs = all; assert.ok(Mission.allFound(S)); assert.deepEqual(Mission.rows(S, Mission.VALLEY.extra).at(-1), { label: 'Світлячки', need: 32, have: 32, done: true });
+  S.full = true; assert.equal(sanitize(JSON.parse(JSON.stringify(S))).full, true); assert.equal(sanitize({ ...S, orbs: [] }).full, false); assert.equal(sanitize({ ...S, full: 'так' }).full, false);
+  const M = Object.fromEntries(['stones', 'finale', 'memories', 'orbs'].map((k) => [k, S[k]])); assert.ok(!Mission.allFound({ ...sanitize(null), ...M }), 'без друзів історію не завершено');
+});
