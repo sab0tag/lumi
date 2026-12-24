@@ -108,3 +108,9 @@ test('до світлячків на одиночних острівцях мо�
     assert.ok(ok, `світлячок ${i} недосяжний`);
   }
 });
+
+import { walkState } from '../web/js/save.js';
+test('прогулянка: світ завжди прокинувся, а пам\'ятає вона лише квіти й друзів', () => {
+  for (const raw of [null, 'x', { v: 1, stones: [], orbs: [1, 2], memories: [], pos: [1, 2, 3], blossoms: [[1, 2, 3]], bonds: { Мох: 2 }, mute: true, visits: 4 }]) { const s = walkState(raw); assert.deepEqual([s.stones, s.finale, s.memories, s.orbs, s.pos], [[0, 1, 2], true, [0, 1, 2], [], null]); }
+  const s = walkState({ v: 1, blossoms: [[1, 2, 3]], bonds: { Мох: 2 }, mute: true }); assert.deepEqual([s.blossoms, s.bonds, s.mute], [[[1, 2, 3]], { Мох: 2 }, true]);
+});
