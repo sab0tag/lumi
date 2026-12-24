@@ -34,6 +34,9 @@ SH={
  'finale':(1,"L.begin();L.hold(true);const S=L.s.S;S.finale=false;Object.assign(L.s.rest[3],{r:0,to:0});L.tp(0,-0.5);L.run(12);L.act();L.run(5.5);L.s.duet.d.filled.fill(true);L.s.duet.end=L.s.t;L.run(10);L.draw()"),
  'treebeam':(1,"L.begin();L.hold(true);L.s.S.finale=false;Object.assign(L.s.rest[3],{r:0,to:0});L.tp(-38,-92);L.run(9);L.cam(Math.atan2(38,84),.02,7);L.draw()"),
  'orbbeam':(1,"L.begin();L.hold(true);L.s.S.finale=true;Object.assign(L.s.rest[3],{r:330,to:330});L.s.S.memories=[0,1,2];L.s.S.orbs=L.W.ORBS.map((_,i)=>i).filter(i=>![27,28,29].includes(i));L.tp(36,38);L.run(9);L.cam(Math.atan2(26,26),.1,7);L.draw()"),
+ 'bells':(0,"L.hold(true);document.getElementById('walk').click();L.run(8);const b=L.toys.BELLS;L.tp(b[2].x,b[2].z);L.cam(Math.atan2(b[7].x-b[2].x,b[7].z-b[2].z)+.35,.16,5);L.run(.12);L.draw(20)"),
+ 'fluff':(0,"L.hold(true);document.getElementById('walk').click();L.run(8);const f=L.toys.DANDELIONS[0];L.tp(f.x-2.2,f.z);L.cam(Math.PI/2,.14,4.5);L.run(.45,{my:-1});L.run(.5);L.draw(20)"),
+ 'puddle':(0,"L.hold(true);document.getElementById('walk').click();L.run(8);const q=L.toys.PUDDLES[0];L.tp(q.x,q.z-.3);L.cam(2.6,.32,5);L.run(.3);L.s.P.y+=.9;L.s.P.grounded=false;L.run(.42);L.draw(4)"),
  'walk':(0,"L.hold(true);document.getElementById('walk').click();L.run(8);L.tp(0,40);L.cam(Math.PI,.14,6);L.run(1);L.draw()"),
  'asleep':(0,"L.hold(true);document.getElementById('walk').click();L.run(5);L.evening();L.live(true);L.run(9);L.rig.yaw=L.s.P.yaw+Math.PI;L.rig.dist=3.2;L.rig.pitch=-.05;L.run(1.5);L.shot()"),
  'bedtime':(0,"L.hold(true);document.getElementById('walk').click();L.run(5);L.evening();L.live(true);L.run(9);L.shot()"),
@@ -63,10 +66,11 @@ Object.assign(L.s.P,{y:L.s.P.y+6,grounded:false,airT:1});let up=L.s.P.y;for(let 
 L.tp(W.STONES[0].x+2,W.STONES[0].z+2);L.run(.1);ok('камінь відгукується сам',L.world.stones[0].pulse>.5&&!L.s.duet);
 const c=W.CREATURES[3];L.tp(c.x+1,c.z);L.run(3);ok('звірятко радіє без кнопки',Object.keys(L.s.S.bonds).length>0);
 L.tp(0,40);L.run(2,{my:-1});ok('під лапками ростуть квіти',L.s.S.blossoms.length>0);
+const T=L.toys,b=T.BELLS[0],f=T.DANDELIONS[0],q=T.PUDDLES[0];L.tp(b.x,b.z);L.run(.1);ok('дзвоник гойдається',b.ring>.8);L.tp(f.x,f.z);L.run(.1);ok('кульбаба розлітається',f.full===0);L.tp(q.x,q.z);L.run(.1);ok('калюжа хлюпає',q.in);
 Object.assign(L.s.P,{x:0,z:95,y:5,grounded:false});L.run(7);ok('падіння м\\'яко повертає',L.s.P.grounded&&L.s.mode==='play');
 $('menuB').click();ok('у меню є «Час спати», немає стирання',!gone('sleep')&&gone('wipe'));$('sleep').click();L.run(8);ok('вечір: Лумі засинає, світ темніє',L.s.mode==='evening'&&L.s.wake>.95&&L.s.dawn<.35);L.run(7);
 ok('повернулись на заставку',L.s.mode==='title'&&!L.s.walking&&document.body.className==='ready');ok('пригода не змінилась',localStorage['lumi.v1']===before);ok('квіти прогулянки збережено',JSON.parse(localStorage['lumi.walk.v1']).blossoms.length>0);
-$('start').click();L.run(1);ok('пригода продовжується зі свого місця',!L.s.walking&&L.s.S.stones.length===1&&L.s.S.orbs.length===2&&L.s.P.maxBeats===2&&!gone('top')&&L.s.dawn<.3);return o}"""
+$('start').click();L.run(1);ok('у пригоді іграшок немає',!T.root.visible);ok('пригода продовжується зі свого місця',!L.s.walking&&L.s.S.stones.length===1&&L.s.S.orbs.length===2&&L.s.P.maxBeats===2&&!gone('top')&&L.s.dawn<.3);return o}"""
 with sync_playwright() as p:
     b=p.firefox.launch(executable_path=ff,headless=True,timeout=25000)
     def page(full):
