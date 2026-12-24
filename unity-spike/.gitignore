@@ -1,0 +1,10 @@
+Library/
+Temp/
+Logs/
+obj/
+bin/
+UserSettings/
+Builds/
+*.csproj
+*.sln
+!tools/parity/parity.csproj

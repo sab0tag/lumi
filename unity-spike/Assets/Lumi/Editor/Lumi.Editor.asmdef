@@ -1,0 +1,1 @@
+{"name":"Lumi.Editor","rootNamespace":"Lumi.EditorTools","references":["Lumi.Core","Lumi.Game","Unity.RenderPipelines.Core.Runtime","Unity.RenderPipelines.Universal.Runtime","Unity.InputSystem"],"includePlatforms":["Editor"]}
