@@ -148,3 +148,25 @@ test('лотос розкривається поруч і стуляється, 
   const f = LOTUSES[0]; assert.equal(sec(near(f, 1.5), 3).filter((e) => e.o === f).length, 1); assert.equal(f.open, 1); sec(near(f, 3.5), 1); assert.equal(f.open, 1); sec(near(f, 30), 1.2); assert.equal(f.open, 0);
   const b = OWLS[0]; assert.equal(sec(near(b, 2), TOYS.owlRest - 1).filter((e) => e.o === b).length, 1); assert.equal(sec(near(b, 2), 1.5).filter((e) => e.o === b).length, 1); assert.ok(b.y > W.terrain(b.x, b.z) + 0.4); resetToys();
 });
+
+import * as Ch from '../web/js/chapter.js';
+const fresh = (o = {}) => ({ ...sanitize(null), ...o });
+test('перший розділ: мешканці прокидаються по черзі, Дерево не чекає на прохання', () => {
+  const S = fresh(); assert.equal(Ch.active(S), -1); assert.equal(Ch.talk(S, 0), null);
+  S.stones = [0]; assert.equal(Ch.active(S), 0); assert.equal(Ch.talk(S, 0).what, 'ask'); assert.equal(Ch.talk(S, 0).what, 'remind'); assert.equal(Ch.take(S, 0, 1), 1); assert.equal(Ch.take(S, 0, 1), 1);
+  S.stones = [0, 1, 2]; assert.equal(Ch.active(S), -1); S.finale = true; assert.equal(Ch.active(S), 0); assert.ok(!Ch.awake(S, 2));
+  for (const i of [0, 1, 2]) { if (i) Ch.talk(S, i); [0, 1, 2].forEach((k) => Ch.take(S, i, k)); assert.match(Ch.goal(S, i), /Росі|Сплюші|Кленові/); const r = Ch.talk(S, i); assert.equal(r.what, 'thanks'); assert.equal(r.end, i === 2); }
+  assert.ok(Ch.done(S)); assert.equal(Ch.active(S), -1); assert.equal(Ch.talk(S, 2), null);
+});
+test('розділ переживає збереження: старе, повне й пошкоджене', () => {
+  const S = fresh({ stones: [0] }); Ch.talk(S, 0); Ch.take(S, 0, 2); assert.deepEqual(sanitize(JSON.parse(JSON.stringify(S))).chapter, S.chapter);
+  for (const c of [undefined, null, 5, {}, { q: 'x', got: 1 }, { q: [7, -1, null], got: [[9], 3, null] }]) assert.deepEqual(sanitize({ v: 1, chapter: c }).chapter, Ch.blankChapter());
+  assert.deepEqual(sanitize({ v: 1, chapter: { q: [2, 1, 0], got: [[], [1, 1, 8], [0]] } }).chapter, { q: [2, 1, 0], got: [[0, 1, 2], [1], []] });
+});
+test('до мешканців і їхніх речей можна дістатися з тими крилами, що вже є', () => {
+  const at = (x, z, b) => { const p = createPlayer(); return Object.assign(p, { x, z, y: W.groundAt(x, z).h, grounded: true, maxBeats: b, beats: b }); }, [ro, sp, kl] = Ch.FRIENDS;
+  for (const o of [...ro.items, ...kl.items, sp.at, Ch.PLAZA]) assert.ok(Number.isFinite(W.terrain(o.x, o.z)) && !W.SOLIDS.some((s) => o.y < s.top && o.y > s.y0 && Math.hypot(s.x - o.x, s.z - o.z) < W.girth(s, o.y) + 0.3), JSON.stringify(o));
+  for (const o of ro.items) assert.ok(goTo(at(-22, 24, beats(1)), { x: o.x, z: o.z }, 1, { r: 1.6, max: 30, air: true }), 'крапля');
+  const U = W.UPDRAFTS[0], T = sp.items[0], p = at(U.x, U.z, beats(2)); let ok = false; for (let i = 0; i < 1200 && !ok; i++) { { const x = U.x - p.x, z = U.z - p.z, l = Math.hypot(x, z) || 1; stepPlayer(p, { ...idle, x: x / l, z: z / l, jump: i === 5, hold: i > 5 }, dt, 2); }; ok = Math.hypot(p.x - T.x, p.z - T.z) < sp.reach && Math.abs(p.y + 0.7 - T.y) < 2.2; } assert.ok(ok, 'пір\'їна в потоці');
+  for (const o of sp.items.slice(1)) { const r = goTo(at(sp.at.x, sp.at.z, beats(2)), { x: o.x, z: o.z, y: o.y - 1.2 }, 2, { r: 1.7, max: 60, air: true }); assert.ok(r && !r.falls, `пір'їна на грибі ${o.x}`); }
+});
