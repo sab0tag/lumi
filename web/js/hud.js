@@ -12,7 +12,7 @@ export function counts(orbs, orbMax, mem) { $('orbs').textContent = `${orbs} / $
 export function action(label) { if (label === lastAct) return; lastAct = label; $('act').hidden = !label; $('actL').textContent = label || ''; }
 export function finale(on) { $('finale').className = on ? 'on' : ''; }
 
-const cv = $('ring'), g = cv.getContext('2d');
+const cv = $('ring'), g = cv?.getContext('2d');
 export function duetOpen(on) { $('duet').className = on ? 'on' : ''; }
 export function duetDraw(d, t, flash, status) {
   const dpr = Math.min(devicePixelRatio || 1, 2), s = cv.clientWidth; if (!s) return; if (cv.width !== (s * dpr | 0)) cv.width = cv.height = s * dpr | 0;
@@ -41,7 +41,7 @@ export function createInput(el, cb) {
   const up = (e) => { if (joy?.id === e.pointerId) { joy = null; jx = jy = 0; $('joy').style.opacity = 0; $('joy').firstElementChild.style.transform = ''; } if (cam?.id === e.pointerId) cam = null; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   el.addEventListener('wheel', (e) => { e.preventDefault(); I.zoom += e.deltaY * 0.005; }, { passive: false }); el.addEventListener('contextmenu', (e) => e.preventDefault());
   const jb = $('jump'); jb.addEventListener('pointerdown', (e) => { e.preventDefault(); jp = th = true; }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) jb.addEventListener(n, () => { th = false; });
-  $('act').addEventListener('click', () => cb.act()); [0, 1, 2].forEach((i) => $('n' + i).addEventListener('pointerdown', (e) => { e.preventDefault(); cb.note(i); }));
+  $('act')?.addEventListener('click', () => cb.act()); [0, 1, 2].forEach((i) => $('n' + i)?.addEventListener('pointerdown', (e) => { e.preventDefault(); cb.note(i); }));
   I.read = () => { const h = (a, b) => (k.has(a) || k.has(b) ? 1 : 0); I.mx = jx + h('KeyD', 'ArrowRight') - h('KeyA', 'ArrowLeft'); I.my = jy + h('KeyS', 'ArrowDown') - h('KeyW', 'ArrowUp'); I.hold = th || k.has('Space'); I.sprint = k.has('ShiftLeft') || k.has('ShiftRight') || Math.hypot(jx, jy) > 0.97; I.jump = jp; jp = false; return I; };
   I.clear = () => { k.clear(); jp = th = false; }; return I;
 }

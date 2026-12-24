@@ -29,9 +29,11 @@ cd web && python3 -m http.server 8123
 - `gfx.js`, `post.js`, `lighting.js`, `quality.js`: матеріали, обробка кадру, світло, профілі якості
 - `scenery.js`, `nature.js`, `water.js`, `environment.js`: світ і його реакції на гравця
 - `bunny.js`, `camera.js`, `audio.js`, `hud.js`, `main.js`: герой, камера, звук, інтерфейс, цикл
-- Моделі збираються у два окремі кроки: `node tools/build-assets.js [bunny|nature|tree|house]` пише оригінали в `assets-src/`, `npm run pack` стискає їх gltfpack у `web/assets/` і звіряє з оригіналами. Переглянути: `models.html`
+- Моделі збираються у два окремі кроки: `node tools/build-assets.js [bunny|nature|tree|house]` (для ділянки 1.2 — `node tools/build-proto.js`, потім `npm run heights`) пише оригінали в `assets-src/`, `npm run pack` стискає їх gltfpack у `web/assets/` і звіряє з оригіналами. Переглянути: `models.html`
 
 Графіка: Меню → Авто, Низька, Середня, Висока. Стан версії 1.1 і заміри: [docs/audit-1.1.md](docs/audit-1.1.md). Відео, порівняння з версією 1, P95 і браузери: [docs/review-1.1.md](docs/review-1.1.md).
+
+Контрольна ділянка 1.2 (`web/lab.html`, окремо від гри): [docs/1.2/phase-2-slice.md](docs/1.2/phase-2-slice.md). Перегляд на телефоні та замір: [docs/preview.md](docs/preview.md).
 
 Перевірка сторонніх технологій (фізика, ефекти, стиснення моделей): [docs/tech-spike.md](docs/tech-spike.md).
 
@@ -45,6 +47,7 @@ python3 tests/browser.py story /tmp/out    # уся історія в брауз
 python3 tests/browser.py shots /tmp/out desktop high   # або phone; low, medium, high
 python3 tools/device-check.py              # адреса для ноутбука чи телефона в тій самій мережі: гра і замір із P95
 python3 tools/device-check.py firefox      # той самий замір тут, без вікна
+python3 tools/evidence.py all /tmp/ev      # докази для незалежного рев'ю: знімки, до/після, відео, замір
 ```
 
 ## Чого тут немає

@@ -9,7 +9,12 @@ ff=sorted(glob.glob(os.path.expanduser('~/Library/Caches/ms-playwright/firefox-*
 with sync_playwright() as p:
     b=p.firefox.launch(executable_path=ff,headless=True); g=b.new_page(viewport={'width':1280,'height':720}); g.on('pageerror',lambda e:bad.append(str(e)[:400])); g.on('console',lambda m:(m.type=='error' or 'ERROR' in m.text) and bad.append(m.text[:700]))
     g.goto(f"http://127.0.0.1:{s.server_port}/lab.html?clean&q={os.environ.get('Q','high')}{os.environ.get('ARGS','')}")
-    try: g.wait_for_function('window.__lab',timeout=40000)
+    try:
+        for _ in range(80):
+            if bad: raise RuntimeError
+            if g.evaluate('!!window.__lab'): break
+            g.wait_for_timeout(500)
+        else: raise RuntimeError
     except Exception as e: print('не запустилось',bad[:3]); b.close(); sys.exit(1)
     for k in L:
         c,l,a=k.split(':'); g.evaluate("([c,l,a])=>{const L=__lab;L.hold(true);L.state.act=a;L.shot(c);L.setLight(l);L.run(2.2);L.draw()}",[c,l,a]); g.wait_for_timeout(250); g.screenshot(path=f'{out}/{c}-{l}-{a}.jpg',type='jpeg',quality=90)

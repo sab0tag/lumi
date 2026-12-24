@@ -13,6 +13,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), SRC = join(ROOT, 'assets-src'), OUT = join(ROOT, 'web/assets');
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--')), NAMES = readdirSync(SRC).filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -4)).filter((f) => !only.length || only.includes(f)); // без назв — усі моделі
+const LOD = ['proto-cliff', 'proto-island', 'proto-house', 'proto-oak', 'proto-trees', 'proto-rocks']; // спрощені моделі для далини, телефона й низької якості
 const LIMIT = { pos: 0.1, normal: 3, color: 0.006 }; // % від розміру моделі, градуси, частка яскравості
 
 /** gltfpack викидає невідомі атрибути, тому _C (колір і затінення) на час пакування стає COLOR_0. */
@@ -25,7 +26,9 @@ function renameColor(src) {
 }
 async function pack(tmp, f) {
   const i = join(tmp, f + '.glb'); writeFileSync(i, renameColor(readFileSync(join(SRC, f + '.glb'))));
-  await promisify(execFile)(process.execPath, [join(ROOT, 'node_modules/gltfpack/cli.js'), '-i', i, '-o', join(OUT, f + '.glb'), '-kn', '-km', ...(['bunny', 'proto-hero'].includes(f) ? ['-vpf'] : ['-vp', '14']), '-cc']);
+  const run = (...a) => promisify(execFile)(process.execPath, [join(ROOT, 'node_modules/gltfpack/cli.js'), '-i', i, ...a]);
+  if (LOD.includes(f)) await run('-o', join(OUT, f + '-lo.glb'), '-kn', '-km', '-si', '0.22', '-se', '0.03', '-vp', '14', '-cc');
+  await run('-o', join(OUT, f + '.glb'), '-kn', '-km', ...(['bunny', 'proto-hero'].includes(f) ? ['-vpf'] : ['-vp', '14']), '-cc');
 }
 async function meshes(file) {
   const b = readFileSync(file), g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), ''), out = {};
@@ -64,6 +67,11 @@ for (const f of NAMES) {
   for (const k in A) { if (!B[k]) { console.error(`${f}: немає сітки ${k}`); bad++; continue; } ta += A[k].tris; tb += B[k].tris; const r = compare(A[k], B[k]); for (const x in w) { w[x] = Math.max(w[x], r[x]); if (!(r[x] <= LIMIT[x])) { console.error(`${f}/${k}: ${x} = ${r[x]}, межа ${LIMIT[x]}`); bad++; } } }
   if (tb > ta || tb < ta * 0.999) { // вироджені трикутники (площа нуль) зникають
     console.error(`${f}: трикутників ${ta} → ${tb}`); bad++; }
+  if (LOD.includes(f)) { // кожна вершина спрощеної моделі має збігатися з вершиною оригіналу
+    const L = await meshes(join(OUT, f + '-lo.glb')); let tl = 0;
+    for (const k in A) { if (!L[k]) { console.error(`${f}-lo: немає сітки ${k}`); bad++; continue; } tl += L[k].tris; const r = compare(L[k], A[k]); for (const x in w) if (!(r[x] <= LIMIT[x])) { console.error(`${f}-lo/${k}: ${x} = ${r[x]}`); bad++; } }
+    if (tl > ta * 0.45) { console.error(`${f}-lo: ${ta} → ${tl} трикутників, замало спрощено`); bad++; } console.log(`${f}-lo: ${ta} → ${tl} трикутників, ${kb(readFileSync(join(OUT, f + '-lo.glb')).length)} КБ`);
+  }
   const x = readFileSync(s), y = readFileSync(o), z = [x.length, y.length, brotliCompressSync(x).length, brotliCompressSync(y).length]; z.forEach((v, i) => { sum[i] += v; });
   rows.push({ модель: f, сіток: Object.keys(A).length, трикутників: `${ta} → ${tb}`, 'КБ': `${kb(z[0])} → ${kb(z[1])}`, 'КБ з brotli': `${kb(z[2])} → ${kb(z[3])}`, 'зсув, % розміру': +w.pos.toFixed(3), 'нормаль p99, °': +w.normal.toFixed(2), 'колір p99': +w.color.toFixed(4) });
 }

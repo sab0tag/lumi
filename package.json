@@ -3,8 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/logic.test.js",
+    "test": "node --test tests/logic.test.js tests/slice.test.js",
     "models": "node tools/build-assets.js && npm run pack",
+    "heights": "node tools/build-heights.js",
     "pack": "node tools/pack-assets.js",
     "pack:check": "node tools/pack-assets.js --check"
   },
