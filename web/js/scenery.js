@@ -94,6 +94,11 @@ function motes(root) {
     #include <colorspace_fragment>
     }` })); m.frustumCulled = false; root.add(m); return m;
 }
+/** Стовп світла-дороговказ: видно здалеку, вгорі розчиняється. */
+export function createBeam(r, h, color, power) {
+  const on = { value: 0 }, m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24, 1, true).translate(0, h / 2, 0), shader({ side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uOn: on, uC: { value: new THREE.Color(color) }, uPow: { value: power } }, vertexShader: 'varying vec2 u;varying vec3 n,e;void main(){u=uv;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;e=-p.xyz;gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform float uTime,uOn,uPow;uniform vec3 uC;varying vec2 u;varying vec3 n,e;void main(){float f=abs(dot(normalize(n.xz),normalize(e.xz)));float a=f*f*(1.-u.y)*smoothstep(0.,.02,u.y)*(.85+.15*sin(uTime*1.7-u.y*18.));gl_FragColor=vec4(uC*a*uPow*uOn,1.);}' }));
+  m.visible = false; return { m, on };
+}
 export function buildScenery(scene, G) {
   const root = new THREE.Group(); scene.add(root); buildMaps();
   sky(root); root.add(ground());
