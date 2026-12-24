@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as W from './world.js';
-import { RESTORE, LIGHT, MEMORY, MOVE, GUIDE } from './config.js';
+import { RESTORE, LIGHT, MEMORY, MOVE, GUIDE, WALK } from './config.js';
 import { createPlayer, stepPlayer } from './player.js';
 import { Duet, SONGS } from './resonance.js';
 import * as Save from './save.js';
@@ -35,7 +35,7 @@ function showQuality() { for (const b of document.querySelectorAll('#gfx button'
 for (const b of document.querySelectorAll('#gfx button')) b.onclick = () => { choice = b.dataset.q; saveChoice(choice); res = 1; ups = 0; setQuality(choice === 'auto' ? guess(gpu, H.touch) : choice); };
 
 // ---------- стан ----------
-let S = Save.load(), P = createPlayer(), t = 0, mode = 'title', duet = null, finaleT = -1, wake = 0, saveT = 0, hintT = 0, savedOk = true, dawn = 0;
+let S = Save.load(), P = createPlayer(), t = 0, mode = 'title', duet = null, finaleT = -1, wake = 0, saveT = 0, hintT = 0, savedOk = true, dawn = 0, walking = false, eveT = -1;
 const flash = {}, near = { kind: null }, rest = [0, 1, 2, 3].map(() => ({ r: 0, to: 0, wave: 0, sec: 6 })), hints = new Set();
 const awakened = () => S.stones.length, count = () => awakened() + (S.finale ? 1 : 0);
 const puffs = W.CREATURES.map((c, i) => { const m = createPuff(i); scene.add(m); return { ...c, i, m, hx: c.x, hz: c.z, yaw: i * 2, hop: 0, tx: c.x, tz: c.z, wait: i, joy: 0, awake: 0 }; });
@@ -62,7 +62,7 @@ function plantStep() {
 }
 function lifeAt(x, z) { let l = 0; for (const r of U.uRest.value) if (r.w > 0.1) l = Math.max(l, 1 - smooth(r.w - 6, r.w, Math.hypot(x - r.x, z - r.y))); return l; }
 
-function maxBeats() { return awakened() === 0 ? 0 : LIGHT.firstBeats + (awakened() - 1) * LIGHT.beatsPerStone + Math.floor(S.orbs.length / LIGHT.orbsPerBeat); }
+function maxBeats() { return walking ? WALK.wings : awakened() === 0 ? 0 : LIGHT.firstBeats + (awakened() - 1) * LIGHT.beatsPerStone + Math.floor(S.orbs.length / LIGHT.orbsPerBeat); }
 function applyState() { // миттєво відтворити збережений світ
   Object.assign(guide, { orb: -1, left: 0, gaze: 0, text: '', textT: 0 }); treeBeam.on.value = orbBeam.on.value = 0;
   W.STONES.forEach((s, i) => { const on = S.stones.includes(i); Object.assign(rest[i], { r: on ? RESTORE.stoneRadius : 0, to: on ? RESTORE.stoneRadius : 0, wave: 0 }); U.uRest.value[i].set(s.x, s.z, 0, 0); });
@@ -71,8 +71,8 @@ function applyState() { // миттєво відтворити збережен�
   W.POND.now = S.stones.includes(0) ? W.POND.level : -4; P.maxBeats = P.beats = maxBeats(); drawBlossoms(); puffs.forEach((q) => { q.awake = 0; }); H.counts(S.orbs.length, W.ORBS.length, S.memories.length);
 }
 // світло змінюється останнім: коли хвиля вже повернула колір, траву, воду й мешканців
-const done = (i) => rest[i].to > 0 && rest[i].r > rest[i].to * (i === 3 ? 0.28 : 0.8), dawnGoal = () => (done(3) ? 1 : [0, 1, 2].filter(done).length * 0.17);
-function persist() { S.pos = [P.safe.x, P.safe.y, P.safe.z].map((v) => +v.toFixed(2)); const ok = Save.store(S); if (!ok && savedOk) H.say('Світ не зможе запам\'ятати', 'Браузер не дозволяє зберігати дані, тож прогрес зникне після закриття.', 6); savedOk = ok; }
+const done = (i) => rest[i].to > 0 && rest[i].r > rest[i].to * (i === 3 ? 0.28 : 0.8), dawnGoal = () => (eveT >= 0 ? 0.1 : done(3) ? 1 : [0, 1, 2].filter(done).length * 0.17);
+function persist() { S.pos = [P.safe.x, P.safe.y, P.safe.z].map((v) => +v.toFixed(2)); const ok = Save.store(S, walking ? 'walk' : 'story'); if (!ok && savedOk) H.say('Світ не зможе запам\'ятати', 'Браузер не дозволяє зберігати дані, тож прогрес зникне після закриття.', 6); savedOk = ok; }
 
 // ---------- сценарій ----------
 const target = () => { if (S.finale) { const i = S.memories.length < 3 ? [0, 1, 2].find((k) => !S.memories.includes(k)) : -1; return i >= 0 ? W.MEMORIES[i] : W.ORBS[guide.orb] || null; } if (awakened() === 3) return { x: W.TREE.x, z: W.TREE.z + 5, y: W.TREE.y + 1 }; if (awakened() === 0 && !S.memories.includes(0)) return W.MEMORIES[0]; return W.STONES[[0, 1, 2].find((i) => !S.stones.includes(i))]; };
@@ -83,7 +83,7 @@ function startDuet(i) { duet = { d: new Duet(i === 3 ? 'tree' : W.STONES[i].id, 
 function stopDuet() { duet = null; mode = 'play'; H.duetOpen(false); }
 function guideStep(dt) {
   // світлячки: лише після фіналу, коли їх лишилося кілька
-  const left = missing(W.ORBS, S.orbs), i = S.finale && mode === 'play' ? nextOrb(W.ORBS, left, P, guide.orb) : -1; guide.left = left.length; guide.textT -= dt;
+  const left = missing(W.ORBS, S.orbs), i = S.finale && !walking && mode === 'play' ? nextOrb(W.ORBS, left, P, guide.orb) : -1; guide.left = left.length; guide.textT -= dt;
   if (i !== guide.orb) { guide.orb = i; guide.textT = 0; orbBeam.on.value = 0; if (i >= 0) { const o = W.ORBS[i]; orbBeam.m.position.set(o.x, o.y, o.z); once('orbs', 'Останні світлячки', 'Тонкий промінь світла стоїть над найближчим.', 6); } }
   if (i >= 0 && guide.textT <= 0) { guide.textT = GUIDE.textEvery; guide.text = orbGoal(left.length, W.ORBS[i], P); }
   for (const [b, on] of [[orbBeam, i >= 0], [treeBeam, awakened() === 3 && !S.finale]]) { b.on.value = damp(b.on.value, on ? 1 : 0, 1.2, dt); b.m.visible = b.on.value > 0.01; }
@@ -99,6 +99,20 @@ function awaken(i) {
   else { S.stones.push(i); Object.assign(rest[i], { r: 0, to: RESTORE.stoneRadius, wave: 1, sec: RESTORE.seconds }); P.maxBeats = P.beats = maxBeats(); const all = awakened() === 3; if (all) guide.gaze = GUIDE.gazeDelay + GUIDE.gaze; H.say(W.STONES[i].name + ' прокинувся', all ? 'Усі три голоси зібрані. Повертайся до Великого Дерева, до стовпа світла: воно поверне колір усьому світу.' : [`Озеро згадало воду, а ти — крила. ${T1.flap}`, 'Вітер згадав дорогу вгору: шукай світлі потоки на півночі.', 'Зоря згадала свою пісню. Тепер Велике Дерево почує тебе.'][i], all ? 10 : 8); }
   persist();
 }
+/** Прогулянка: світ відгукується сам, без кнопок і написів. */
+const quiet = new Map();
+function walkTouch(dt) {
+  if (P.y < WALK.ceiling) P.beats = P.maxBeats; for (const [k, v] of quiet) if (v > dt) quiet.set(k, v - dt); else quiet.delete(k); if (mode !== 'play') return;
+  for (const q of puffs) if (!quiet.has(q) && q.awake > 0.8 && Math.hypot(q.m.position.x - P.x, q.m.position.z - P.z) < 2.6 && Math.abs(q.m.position.y - P.y) < 2) { quiet.set(q, WALK.rest); q.joy = 2.6; S.bonds[q.name] = (S.bonds[q.name] || 0) + 1; A.sfx.chirp(); burst(q.m.position.x, q.m.position.y + 1, q.m.position.z, 16, '#ff9fc4', 1.8, 1, 1.2); }
+  [...W.STONES, W.TREE].forEach((s, i) => { if (quiet.has(s) || Math.hypot(s.x - P.x, s.z - P.z) > WALK.touch + (i === 3 ? 4 : 0) || Math.abs(s.y - P.y) > 5) return; quiet.set(s, WALK.rest); world.stones[i].pulse = 1; SONGS[i === 3 ? 'tree' : s.id].notes.forEach((m, k) => { A.bell(m, 0.2, k * 0.22, 3); A.bell(m + 12, 0.06, k * 0.22 + 0.05); }); burst(s.x, s.y + 2, s.z, 40, world.stones[i].color, 5, -1.2, 1.8); });
+}
+/** Вечір: світ темнішає, Лумі вже вдома, вкладається спати, а гра повертається на заставку. */
+function evening() { if (!walking || mode !== 'play') return; menu(false); mode = 'evening'; eveT = 0; input.clear(); $('veil').className = 'on'; }
+function eveningStep(dt) {
+  const was = eveT, E = WALK.evening, at = (s) => was < s && eveT >= s; eveT += dt;
+  if (at(E.home)) { const h = W.HOUSES[0], a = Math.atan2(W.SPAWN.x - h.x, W.SPAWN.z - h.z), x = h.x + Math.sin(a) * (h.r + 3.2), z = h.z + Math.cos(a) * (h.r + 3.2); Object.assign(P, { x, y: W.groundAt(x, z).h, z, vx: 0, vy: 0, vz: 0, grounded: true, gliding: false, swimming: false, yaw: a }); dawn = 0.35; rig.yaw = a + Math.PI - 0.5; rig.pitch = 0.16; rig.cut = true; $('veil').className = ''; WALK.lullaby.forEach((m, k) => A.bell(m, 0.13, 1 + k * 0.85, 3.5)); }
+  if (eveT > E.lie) wake = Math.min(1, wake + dt / 4); if (at(E.dark)) $('veil').className = 'on'; if (eveT > E.end) toTitle();
+}
 function act() {
   if (mode !== 'play' || !near.kind) return; if (near.kind === 'stone') return startDuet(near.i); if (near.kind === 'tree') return startDuet(3);
   if (near.kind === 'puff') { const q = near.q; q.joy = 2.6; S.bonds[q.name] = (S.bonds[q.name] || 0) + 1; const n = S.bonds[q.name]; A.sfx.chirp(); burst(q.m.position.x, q.m.position.y + 1, q.m.position.z, 16, '#ff9fc4', 1.8, 1, 1.2); H.say(q.name, n === 1 ? 'обнюхує твою лапку. Ви тепер знайомі.' : n < 4 ? 'пам\'ятає тебе й підстрибує від радощів.' : 'притуляється, наче ви дружите ціле життя.', 3.5, true); persist(); }
@@ -111,15 +125,19 @@ const menu = (on) => { $('menu').className = on ? 'on' : ''; $('wipeQ').hidden =
 const paused = () => $('menu').className === 'on';
 const setMute = () => { S.mute = !S.mute; A.mute(S.mute); $('mute').textContent = S.mute ? 'Увімкнути звук' : 'Вимкнути звук'; if (mode !== 'title') persist(); };
 const moves = new MoveLog(), input = createInput(canvas, { playing: () => mode !== 'title', act, note, mute: setMute, escape: () => { if (mode === 'title') return; if (paused()) menu(false); else if (mode === 'duet') stopDuet(); else menu(true); } });
-$('menuB').onclick = () => menu(!paused()); $('resume').onclick = () => menu(false); $('mute').onclick = setMute; $('leave').onclick = () => { if (mode === 'duet') stopDuet(); }; $('wipe').onclick = () => { $('wipeQ').hidden = false; }; $('wipeN').onclick = () => { $('wipeQ').hidden = true; };
+$('sleep').onclick = evening; $('menuB').onclick = () => menu(!paused()); $('resume').onclick = () => menu(false); $('mute').onclick = setMute; $('leave').onclick = () => { if (mode === 'duet') stopDuet(); }; $('wipe').onclick = () => { $('wipeQ').hidden = false; }; $('wipeN').onclick = () => { $('wipeQ').hidden = true; };
 $('wipeY').onclick = () => { const m = S.mute; S = Save.wipe(); S.mute = m; P = createPlayer(); hints.clear(); duet = null; H.duetOpen(false); born.length = 0; applyState(); menu(false); begin(); };
+/** Вибір режиму до початку гри: кожен має власне збереження, звук спільний. */
+function enter(walk) { const m = S.mute; walking = walk; S = Save.load(walk ? 'walk' : 'story'); S.mute = m; P = createPlayer(); if (!walk) place(); hints.clear(); quiet.clear(); born.length = 0; wake = 0; eveT = -1; H.say('', '', 0, true); applyState(); }
+function toTitle() { persist(); enter(false); input.clear(); mode = 'title'; document.body.className = 'ready'; $('veil').className = ''; A.pause(true); $('start').textContent = S.visits ? 'Повернутися' : 'Прокинутися'; $('walk').focus(); }
 function begin() {
+  if (walking) { S.visits++; A.start(S.mute); mode = 'play'; document.body.className = 'playing walk'; wake = 1; rig.yaw = P.yaw; rig.pitch = 0.2; rig.cut = true; persist(); canvas.focus?.(); return; }
   const back = S.visits > 0; S.visits++; A.start(S.mute); mode = 'play'; document.body.className = 'playing'; wake = back ? 0 : 1; rig.yaw = P.yaw; rig.pitch = 0.2; rig.cut = true;
   if (back) { const n = S.blossoms.length; H.say('Світ пам\'ятає тебе', n ? `На твоїх стежках цвіте квітів: ${n}. За цей час вони підросли.` : 'Іскра чекала на тебе.', 6); hints.add('move'); }
   else { H.say('Долина Пробудження', 'Колись тут співали зорі. Тепер усе спить, а ти чомусь — ні.', 6); H.say('', T1.move, 7); hints.add('move'); }
   persist(); canvas.focus?.();
 }
-$('start').onclick = begin;
+$('start').onclick = begin; $('walk').onclick = () => { enter(true); begin(); };
 
 // ---------- кроки світу ----------
 function sim(dt) {
@@ -127,7 +145,7 @@ function sim(dt) {
   const I = input.read(); if (sim.fake) Object.assign(I, sim.fake); const free = mode === 'play' && wake < 0.6;
   const sy = Math.sin(rig.yaw), cy = Math.cos(rig.yaw), fw = -I.my, rt = I.mx; const ev = stepPlayer(P, free ? { x: sy * fw - cy * rt, z: cy * fw + sy * rt, jump: I.jump, hold: I.hold, sprint: I.sprint, dive: I.dive } : { x: 0, z: 0, jump: false, hold: !P.grounded, sprint: false }, dt, awakened());
   moves.step(P, ev, dt); for (const e of ev) react(e); touchWorld(dt);
-  if (wake > 0) wake = Math.max(0, wake - dt / 3.4);
+  if (wake > 0 && eveT < 0) wake = Math.max(0, wake - dt / 3.4);
   // пам'ять розходиться хвилею
   rest.forEach((r, i) => { if (r.r < r.to) { r.r = Math.min(r.to, r.r + (r.to / r.sec) * dt * (0.55 + 0.9 * (1 - r.r / r.to))); } r.wave = damp(r.wave, r.r < r.to ? 1 : 0, 1.4, dt); U.uRest.value[i].z = r.wave; U.uRest.value[i].w = r.r; });
   dawn = damp(dawn, dawnGoal(), 0.35, dt); U.uDawn.value = dawn; if (!S.stones.includes(0)) W.POND.now = -4; else if (rest[0].r > rest[0].to * 0.5) W.POND.now = Math.min(W.POND.level, W.POND.now + dt * 0.75); world.water.setLevel(W.POND.now); world.pads.position.y = W.POND.now;
@@ -135,6 +153,7 @@ function sim(dt) {
   world.stones.forEach((s, i) => { const on = i === 3 ? S.finale : S.stones.includes(i), ready = i === 3 ? awakened() === 3 : true; s.on = damp(s.on, on ? 1 : 0, 1.5, dt); s.pulse = damp(s.pulse, 0, 3, dt); s.light.material.opacity = (ready ? 0.22 + 0.1 * Math.sin(t * 1.8) : 0) + s.on * 0.3 + s.pulse * 0.5; s.light.scale.setScalar((i === 3 ? 16 : 6) * (1 + s.pulse * 0.4)); if (s.glyphs) s.glyphs.material.opacity = 0.4 + s.on * 0.5 + s.pulse * 0.4; s.orbit.forEach((m, k) => { const a = t * (0.5 + s.on * 0.4) + k * 2.09, R = 1.5; m.position.set(Math.cos(a) * R, lerp(0.15, 1.6 + Math.sin(t * 1.3 + k * 2) * 0.35, 0.25 + s.on * 0.75), Math.sin(a) * R); m.rotation.set(t * 0.6 + k, t * 0.8, 0); }); });
   for (const m of W.MUSHROOMS) if (m.sq > 0) { m.sq = Math.max(0, m.sq - dt * 0.95); const q = Math.sin(m.sq * 17) * m.sq * m.sq * 0.34; m.mesh.scale.set(m.r * (1 + q * 0.5), m.r * (1 - q), m.r * (1 + q * 0.5)); }
   if (mode === 'title') return;
+  if (walking) { walkTouch(dt); if (eveT >= 0) { eveningStep(dt); if (mode === 'title') return; } }
   // дует
   if (duet) { const d = duet.d; for (const e of d.update(t)) { flash[e.i] = 1; world.stones[duet.i].pulse = 0.8; if (e.who === 's') A.spirit(e.midi); else A.bell(e.midi, 0.13); burst(spark.position.x, spark.position.y, spark.position.z, 4, H.NOTE[e.note], 1.6, 0.6); } if (!duet.end) { const l = d.loop(t); if (l >= 1 && duet.st === 'Слухай Іскру…') duet.st = H.touch ? 'Тепер ти: торкайся своїх нот у такт' : 'Тепер ти: клавіші 1, 2, 3 у такт'; if (d.assist(t)) duet.st = 'Іскра допомагає: підійде будь-яка нота в такт'; } for (const k in flash) flash[k] = Math.max(0, flash[k] - dt * 2.4); H.duetDraw(d, t, flash, duet.st); if (duet.end && t > duet.end) { const i = duet.i; stopDuet(); awaken(i); } }
   // фінал
@@ -145,7 +164,7 @@ function sim(dt) {
   plantStep(); for (let k = born.length - 1; k >= 0; k--) { const b = born[k]; b.a += dt * 1.6; const q = Math.min(1, b.a); putBlossom(b.i, 1 - (1 - q) ** 3 + Math.sin(q * 3.14) * 0.25); if (q >= 1) born.splice(k, 1); bm.instanceMatrix.needsUpdate = true; }
   // що поруч
   near.kind = null; let label = '';
-  if (mode === 'play' && P.grounded) {
+  if (mode === 'play' && P.grounded && !walking) {
     W.STONES.forEach((s, i) => { if (!S.stones.includes(i) && Math.hypot(s.x - P.x, s.z - P.z) < 3.4 && Math.abs(s.y - P.y) < 3) { near.kind = 'stone'; near.i = i; label = 'Заспівати з каменем'; } });
     if (awakened() === 3 && !S.finale && Math.hypot(W.TREE.x - P.x, W.TREE.z - P.z) < 8.5) { near.kind = 'tree'; label = 'Заспівати з Деревом'; }
     if (!near.kind) for (const q of puffs) if (q.awake > 0.8 && q.joy <= 0 && Math.hypot(q.m.position.x - P.x, q.m.position.z - P.z) < 1.9 && Math.abs(q.m.position.y - P.y) < 1.5) { near.kind = 'puff'; near.q = q; label = `Погладити: ${q.name}`; }
@@ -216,13 +235,13 @@ function adapt(raw) {
   if (slow > 1.6) { slow = good = 0; if (res > 0.8) { res = Math.max(0.75, res - 0.13); resize(); } else if (i > 0) { res = 1; setQuality(LEVELS[i - 1]); } else if (res > 0.62) { res = 0.62; resize(); } }
   if (good > 14 && ups < 3 && res < 1) { good = 0; ups++; res = Math.min(1, res + 0.13); resize(); }
 }
-if (S.pos && S.visits) { const h = W.groundAt(S.pos[0], S.pos[2], S.pos[1] + 1).h; if (Number.isFinite(h)) { Object.assign(P, { x: S.pos[0], y: h, z: S.pos[2], safe: { x: S.pos[0], y: h, z: S.pos[2] } }); P.yaw = Math.atan2(-P.x, W.TREE.z - P.z); } }
-if (/swiftshader|llvmpipe|software/i.test(gpu)) $('note').textContent = 'Цей браузер малює гру без відеокарти, тому вона буде повільною. Спробуй відкрити її у Firefox.';
+function place() { if (!S.pos || !S.visits) return; const h = W.groundAt(S.pos[0], S.pos[2], S.pos[1] + 1).h; if (Number.isFinite(h)) { Object.assign(P, { x: S.pos[0], y: h, z: S.pos[2], safe: { x: S.pos[0], y: h, z: S.pos[2] } }); P.yaw = Math.atan2(-P.x, W.TREE.z - P.z); } }
+place(); if (/swiftshader|llvmpipe|software/i.test(gpu)) $('note').textContent = 'Цей браузер малює гру без відеокарти, тому вона буде повільною. Спробуй відкрити її у Firefox.';
 setQuality(level); addEventListener('resize', resize); performance.measure('світ', 'build');
-soundUi(() => ({ ...moves.report(input), ...Load.stats })); applyState(); Load.progress(0.55); await Load.breathe(); bunny.root.visible = bunny.cape.visible = contact.visible = spark.visible = treeBeam.m.visible = orbBeam.m.visible = true; await Load.warm(gl, scene, () => { cam.updateMatrixWorld(); gl.setRenderTarget(post.main); gl.render(scene, cam); }, (k) => Load.progress(0.55 + k * 0.43)); treeBeam.m.visible = orbBeam.m.visible = false; view(0.001); Load.progress(1); await Load.breathe(); Load.done(); $('mute').textContent = S.mute ? 'Увімкнути звук' : 'Вимкнути звук'; $('start').textContent = S.visits ? 'Повернутися' : 'Прокинутися'; $('start').disabled = false; document.body.className = 'ready';
+soundUi(() => ({ ...moves.report(input), ...Load.stats })); applyState(); Load.progress(0.55); await Load.breathe(); bunny.root.visible = bunny.cape.visible = contact.visible = spark.visible = treeBeam.m.visible = orbBeam.m.visible = true; await Load.warm(gl, scene, () => { cam.updateMatrixWorld(); gl.setRenderTarget(post.main); gl.render(scene, cam); }, (k) => Load.progress(0.55 + k * 0.43)); treeBeam.m.visible = orbBeam.m.visible = false; view(0.001); Load.progress(1); await Load.breathe(); Load.done(); $('mute').textContent = S.mute ? 'Увімкнути звук' : 'Вимкнути звук'; $('start').textContent = S.visits ? 'Повернутися' : 'Прокинутися'; $('start').disabled = $('walk').disabled = false; document.body.className = 'ready';
 addEventListener('visibilitychange', () => { if (document.hidden) { if (mode !== 'title') persist(); A.pause(true); } else if (!paused()) A.pause(false); }); addEventListener('pagehide', () => { if (mode !== 'title') persist(); });
 requestAnimationFrame((n) => { last = n; frame(n); });
 // Для автоматичних перевірок: покроковий світ без очікування реального часу.
-window.__lumi = { warmed: Load.stats, get s() { return { mode, S, P, t, near: near.kind, duet, dawn, rest, level, res, ms: frame.ms, n: frame.n, camYaw: rig.yaw, guide, beams: [treeBeam.on.value, orbBeam.on.value] }; }, W, rig, bunny, world, post, act, note, begin, contact, setQuality: (l) => { choice = l; setQuality(l); }, hold: (v) => { frame.hold = v; }, run: (sec, inp) => { sim.fake = inp; for (let i = 0; i < Math.round(sec * 60); i++) { tickSim(); if (run2.view && i % 2) { view.skip = true; view(1 / 30); view.skip = false; } } sim.fake = null; }, live: (v) => { run2.view = v; }, draw: (n = 90) => { view.skip = true; for (let i = 0; i < n; i++) view(0.05); view.skip = false; view(0.0009); }, shot: () => view(0.0001), tp: (x, z, y) => { const h = W.groundAt(x, z, y).h; Object.assign(P, { x, y: h, z, vx: 0, vy: 0, vz: 0, grounded: true, gliding: false, prep: 0 }); rig.cut = true; }, cam: (y, p, d) => { rig.yaw = y; if (p !== undefined) rig.pitch = p; if (d) rig.dist = d; input.drag = 99; }, info: () => view.info, gpu };
+window.__lumi = { warmed: Load.stats, get s() { return { mode, walking, eveT, wake, S, P, t, near: near.kind, duet, dawn, rest, level, res, ms: frame.ms, n: frame.n, camYaw: rig.yaw, guide, beams: [treeBeam.on.value, orbBeam.on.value] }; }, W, rig, bunny, world, post, act, note, begin, evening, contact, setQuality: (l) => { choice = l; setQuality(l); }, hold: (v) => { frame.hold = v; }, run: (sec, inp) => { sim.fake = inp; for (let i = 0; i < Math.round(sec * 60); i++) { tickSim(); if (run2.view && i % 2) { view.skip = true; view(1 / 30); view.skip = false; } } sim.fake = null; }, live: (v) => { run2.view = v; }, draw: (n = 90) => { view.skip = true; for (let i = 0; i < n; i++) view(0.05); view.skip = false; view(0.0009); }, shot: () => view(0.0001), tp: (x, z, y) => { const h = W.groundAt(x, z, y).h; Object.assign(P, { x, y: h, z, vx: 0, vy: 0, vz: 0, grounded: true, gliding: false, prep: 0 }); rig.cut = true; }, cam: (y, p, d) => { rig.yaw = y; if (p !== undefined) rig.pitch = p; if (d) rig.dist = d; input.drag = 99; }, info: () => view.info, gpu };
 const run2 = { view: false };
 if (new URLSearchParams(location.search).has('bench')) import('./bench.js');

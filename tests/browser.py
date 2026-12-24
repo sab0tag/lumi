@@ -1,5 +1,5 @@
 """Перевірка в браузері на справжньому GPU (Firefox без вікна).
-python3 tests/browser.py story|shots|perf <тека> [desktop|phone] [low|medium|high] [знімки...]"""
+python3 tests/browser.py story|walk|shots|perf <тека> [desktop|phone] [low|medium|high] [знімки...]"""
 import sys,http.server,threading,functools,os,glob,time
 from playwright.sync_api import sync_playwright
 what,out=sys.argv[1:3]; rest=sys.argv[3:]; os.makedirs(out,exist_ok=True); phone='phone' in rest; Q3=('low','medium','high'); prof=next((r for r in rest if r in Q3),None); only=[r for r in rest if r not in('phone','desktop')+Q3]
@@ -34,6 +34,9 @@ SH={
  'finale':(1,"L.begin();L.hold(true);const S=L.s.S;S.finale=false;Object.assign(L.s.rest[3],{r:0,to:0});L.tp(0,-0.5);L.run(12);L.act();L.run(5.5);L.s.duet.d.filled.fill(true);L.s.duet.end=L.s.t;L.run(10);L.draw()"),
  'treebeam':(1,"L.begin();L.hold(true);L.s.S.finale=false;Object.assign(L.s.rest[3],{r:0,to:0});L.tp(-38,-92);L.run(9);L.cam(Math.atan2(38,84),.02,7);L.draw()"),
  'orbbeam':(1,"L.begin();L.hold(true);L.s.S.finale=true;Object.assign(L.s.rest[3],{r:330,to:330});L.s.S.memories=[0,1,2];L.s.S.orbs=L.W.ORBS.map((_,i)=>i).filter(i=>![27,28,29].includes(i));L.tp(36,38);L.run(9);L.cam(Math.atan2(26,26),.1,7);L.draw()"),
+ 'walk':(0,"L.hold(true);document.getElementById('walk').click();L.run(8);L.tp(0,40);L.cam(Math.PI,.14,6);L.run(1);L.draw()"),
+ 'asleep':(0,"L.hold(true);document.getElementById('walk').click();L.run(5);L.evening();L.live(true);L.run(9);L.rig.yaw=L.s.P.yaw+Math.PI;L.rig.dist=3.2;L.rig.pitch=-.05;L.run(1.5);L.shot()"),
+ 'bedtime':(0,"L.hold(true);document.getElementById('walk').click();L.run(5);L.evening();L.live(true);L.run(9);L.shot()"),
  'menu':(0,"L.begin();L.run(1);document.getElementById('menuB').click()"),
 }
 STORY="""()=>{const L=__lumi,W=L.W,o=[],ok=(n,c)=>o.push((c?'ok   ':'FAIL ')+n);
@@ -52,6 +55,17 @@ const c=W.CREATURES[3];L.tp(c.x+1,c.z);L.run(.5);let pet=false;for(let i=0;i<20&
 ok('світлячки без підказки, поки їх багато',L.s.guide.orb===-1&&L.s.beams[1]<.01);L.s.S.memories=[0,1,2];L.s.S.orbs=W.ORBS.map((_,i)=>i).filter(i=>![27,28,29].includes(i));L.tp(60,60);L.run(4);ok('промінь над найближчим світлячком',L.s.guide.orb===29&&L.s.beams[1]>.9);ok('ціль: '+document.getElementById('goal').textContent,document.getElementById('goal').textContent.startsWith('Залишилося 3 світлячки'));
 L.tp(W.ORBS[29].x,W.ORBS[29].z);L.run(2);ok('зібрано, Іскра веде до наступного',L.s.S.orbs.includes(29)&&L.s.guide.orb===27);
 L.tp(0,40);L.run(9);L.draw();return o}"""
+WALK="""()=>{const L=__lumi,W=L.W,o=[],ok=(n,c)=>o.push((c?'ok   ':'FAIL ')+n),$=i=>document.getElementById(i),gone=i=>getComputedStyle($(i)).display==='none';
+L.hold(true);localStorage['lumi.v1']='{"v":1,"stones":[0],"finale":false,"memories":[0],"orbs":[1,2],"blossoms":[],"bonds":{},"visits":3,"pos":null,"mute":true}';const before=localStorage['lumi.v1'];
+$('walk').click();L.run(5);ok('прогулянка почалась',L.s.mode==='play'&&L.s.walking);ok('світ одразу кольоровий',L.s.dawn>.95&&L.s.rest[3].r===330);ok('на екрані немає завдань, лічильників і тексту',['top','say','act','wings'].every(gone));
+Object.assign(L.s.P,{y:L.s.P.y+6,grounded:false,airT:1});let up=L.s.P.y;for(let i=0;i<12;i++){L.run(.25,{jump:true,hold:true});L.run(.05,{jump:false,hold:true})}ok('крила не закінчуються: +'+(L.s.P.y-up).toFixed(0)+' м',L.s.P.y-up>8);let hi=0;for(let i=0;i<160;i++){L.run(.05,{jump:i%4===0,hold:true});hi=Math.max(hi,L.s.P.y)}ok('але є стеля: '+hi.toFixed(0)+' м',hi<70);
+L.tp(W.STONES[0].x+2,W.STONES[0].z+2);L.run(.1);ok('камінь відгукується сам',L.world.stones[0].pulse>.5&&!L.s.duet);
+const c=W.CREATURES[3];L.tp(c.x+1,c.z);L.run(3);ok('звірятко радіє без кнопки',Object.keys(L.s.S.bonds).length>0);
+L.tp(0,40);L.run(2,{my:-1});ok('під лапками ростуть квіти',L.s.S.blossoms.length>0);
+Object.assign(L.s.P,{x:0,z:95,y:5,grounded:false});L.run(7);ok('падіння м\\'яко повертає',L.s.P.grounded&&L.s.mode==='play');
+$('menuB').click();ok('у меню є «Час спати», немає стирання',!gone('sleep')&&gone('wipe'));$('sleep').click();L.run(8);ok('вечір: Лумі засинає, світ темніє',L.s.mode==='evening'&&L.s.wake>.95&&L.s.dawn<.35);L.run(7);
+ok('повернулись на заставку',L.s.mode==='title'&&!L.s.walking&&document.body.className==='ready');ok('пригода не змінилась',localStorage['lumi.v1']===before);ok('квіти прогулянки збережено',JSON.parse(localStorage['lumi.walk.v1']).blossoms.length>0);
+$('start').click();L.run(1);ok('пригода продовжується зі свого місця',!L.s.walking&&L.s.S.stones.length===1&&L.s.S.orbs.length===2&&L.s.P.maxBeats===2&&!gone('top')&&L.s.dawn<.3);return o}"""
 with sync_playwright() as p:
     b=p.firefox.launch(executable_path=ff,headless=True,timeout=25000)
     def page(full):
@@ -70,6 +84,9 @@ with sync_playwright() as p:
         g=page(0);r=g.evaluate(STORY);print('\n'.join(r));g.reload();g.wait_for_function('window.__lumi');s=g.evaluate("()=>{const s=__lumi.s;return [s.S.stones.length,s.S.finale,s.S.blossoms.length,s.dawn,document.getElementById('start').textContent,s.S.visits]}")
         print('ok  ' if s[0]==3 and s[1] and s[2]>2 and s[3]==1 else 'FAIL','після перезавантаження світ пам\'ятає:',s)
         if any('FAIL' in x for x in r): bad.append('story')
+    if what=='walk':
+        r=page(0).evaluate(WALK);print('\n'.join(r))
+        if any('FAIL' in x for x in r): bad.append('walk')
     if what=='perf': # живий біг і політ; число — середній і 95-й процентиль тривалості кадру
         M="""async(sec)=>{const a=[];let l=performance.now();await new Promise(r=>{const e=l+sec*1000;const f=n=>{a.push(n-l);l=n;n<e?requestAnimationFrame(f):r()};requestAnimationFrame(f)});a.shift();a.sort((x,y)=>x-y);const s=__lumi.s,m=a.reduce((x,y)=>x+y,0)/a.length;return `${m.toFixed(1)} мс (${(1000/m).toFixed(0)} к/с), p95 ${a[a.length*.95|0].toFixed(1)}, профіль ${s.level}×${s.res.toFixed(2)}, трик. ${(__lumi.info().triangles/1000|0)}k, виклики ${__lumi.info().calls}`}"""
         for q in ([prof] if prof else Q3):
