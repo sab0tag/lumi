@@ -1,4 +1,5 @@
 // Головний персонаж, компаньйон Іскра та пухнасті жителі долини. Герой — скелетна модель із хутром, пружними вухами й тканинною накидкою.
+import { cadence, touches, bounce, createFoot, placeFoot } from './gait.js';
 import * as THREE from 'three';
 import { mat, paintSmooth, merge, limb, halo, canvasTex } from './gfx.js';
 import { damp, clamp } from './world.js';
@@ -97,7 +98,7 @@ export function createBunny(gltf, v2 = null) {
   const gh = halo(v2 ? '#cdb4ff' : '#8fdcff', 0.5, 0.4); gh.position.set(0, v2 ? 0.575 : 0.735, 0.27); col.add(gh);
   root.traverse((o) => { if (o.isMesh && o !== fur) { o.castShadow = o.receiveShadow = true; } });
   const cape = new Cape(!!v2); cape.sc = SC; const aura = halo('#ffe3b0', 3, 0); aura.position.y = 0.7; root.add(aura);
-  const st = { ph: 0, wing: 0, sq: 0, sv: 0, lean: 0, roll: 0, t: 0, y: null, play: 0, tuck: 0, up: 0, blink: 2, look: 0, lookY: 0, foot: 0, dive: 0, air: 0, steps: 0, prone: 0 }, ears = ['L', 'R'].map((q) => ({ b: [1, 2, 3].map((k) => B['ear' + q + k]), s: q === 'L' ? -1 : 1, a: [0, 1, 2].map(() => ({ x: 0, z: 0, vx: 0, vz: 0 })) })), V = new THREE.Vector3(), M = new THREE.Matrix4(), sph = (v2 ? [0, 1, 2, 3, 4, 5, 6, 7] : [0, 1, 2, 3]).map(() => ({ x: 0, y: 0, z: 0, r: 0 })), prev = new THREE.Vector3();
+  const st = { ph: 0, wing: 0, sq: 0, sv: 0, lean: 0, roll: 0, t: 0, y: null, play: 0, tuck: 0, up: 0, blink: 2, look: 0, lookY: 0, foot: 0, dive: 0, air: 0, steps: 0, prone: 0, gait: 0, feet: [createFoot(-1), createFoot(1)] }, feet = st.feet, IM = new THREE.Matrix4(), V2 = new THREE.Vector3(), ears = ['L', 'R'].map((q) => ({ b: [1, 2, 3].map((k) => B['ear' + q + k]), s: q === 'L' ? -1 : 1, a: [0, 1, 2].map(() => ({ x: 0, z: 0, vx: 0, vz: 0 })) })), V = new THREE.Vector3(), M = new THREE.Matrix4(), sph = (v2 ? [0, 1, 2, 3, 4, 5, 6, 7] : [0, 1, 2, 3]).map(() => ({ x: 0, y: 0, z: 0, r: 0 })), prev = new THREE.Vector3();
   const rot = (k, x, y = 0, z = 0) => B[k].rotation.set(x, y, z);
 
   /** mode: {play, sleep 0..1, look: точка уваги}. Повертає кількість кроків за кадр. */
@@ -107,8 +108,8 @@ export function createBunny(gltf, v2 = null) {
     st.wing = damp(st.wing, p.gliding || (p.inDraft && air) || p.flapT < 0.42 ? 1 : 0, p.gliding ? 8 : 6, dt); if (st.wing < 0.004) st.wing = 0; st.play = damp(st.play, mode.play ? 1 : 0, 6, dt); st.air = damp(st.air, air ? 1 : 0, 14, dt); st.dive = damp(st.dive, p.diving ? 1 : 0, 5, dt); st.prone = damp(st.prone, p.gliding && !p.inDraft ? 1 : p.gliding ? 0.55 : 0, 5, dt);
     const flap = p.flapT < 0.5 ? Math.sin(p.flapT / 0.5 * Math.PI) : 0;
     // крок
-    if (p.grounded && sp > 0.35) { const was = Math.floor(st.ph / Math.PI); st.ph += dt * (3.6 + sp * 1.42); steps = Math.floor(st.ph / Math.PI) - was; } else if (!air) st.ph = Math.round(st.ph / Math.PI) * Math.PI;
-    const hop = p.grounded ? Math.abs(Math.sin(st.ph)) * clamp(sp / 3) : 0, sw = Math.sin(st.ph) * rn * (1 - st.air), cw = Math.cos(st.ph) * rn * (1 - st.air);
+    if (p.grounded && sp > 0.35) { const was = st.ph; st.ph += dt * Math.PI * 2 * cadence(sp).f; steps = touches(was, st.ph); } else if (!air) st.ph = Math.round(st.ph / Math.PI) * Math.PI;
+    const walk = p.grounded && sp > 0.35 && !p.swimming; st.gait = damp(st.gait, walk ? 1 : 0, walk ? 16 : 12, dt); const gw = st.gait * (1 - st.air), hop = p.grounded ? bounce(st.ph, cadence(sp).duty) * clamp(sp / 3) : 0, sw = Math.sin(st.ph) * rn * (1 - st.air), cw = Math.cos(st.ph) * rn * (1 - st.air);
     // пружне стискання: присід, поштовх, удар об землю
     const goal = p.prep > 0 ? 0.3 : air && !p.gliding ? clamp(-Math.abs(p.vy) * 0.013, -0.13, 0) : p.recover > 0 ? 0.14 : -hop * 0.035; if (p.landT < dt * 1.5 && p.landV > 2) st.sv += Math.min(p.landV, 16) * 0.26; const n = Math.max(1, Math.ceil(dt / 0.008)); for (let i = 0; i < n; i++) { const h = dt / n; st.sv += ((goal - st.sq) * 330 - st.sv * 21) * h; st.sq = clamp(st.sq + st.sv * h, -0.22, 0.42); }
     st.lean = damp(st.lean, p.swimming ? 0.5 : air ? clamp(sp * 0.02 - p.vy * 0.012, -0.12, 0.3) : run * 0.17 + clamp(aF * 0.011, -0.24, 0.22), 9, dt); st.roll = damp(st.roll, p.gliding ? p.bank : clamp(p.bank * 0.9 - aR * 0.003, -0.3, 0.3), 9, dt);
@@ -122,8 +123,11 @@ export function createBunny(gltf, v2 = null) {
     const tuck = st.air * (1 - pr), rise = clamp(p.vy / 9, -1, 1); ['L', 'R'].forEach((q, i) => { const s = i ? 1 : -1, w = s * sw, wc = s * cw;
       rot('arm' + q, (w * 0.95 - rn * 0.15) * (1 - g1) - tuck * (0.35 + Math.max(0, rise) * 0.9) * (1 - g1) - st.play * (1.35 + Math.sin(t * 5 + i * 1.5) * 0.35) - sl * 0.4, 0, s * (-0.42 * (1 - g1) * (1 - tuck * 0.9) + g1 * (0.62 - flap * 1.25) + tuck * 0.35 * (1 - g1) + st.play * 0.1));
       rot('fore' + q, -(0.35 + rn * 0.55) * (1 - g1) - st.play * 0.4, 0, s * g1 * (0.32 - flap * 0.3));
-      const kick = pr * (0.75 + Math.sin(t * 3 + i * 2) * 0.06); rot('leg' + q, -w * 1.02 + (tuck * (rise > 0 ? 0.62 * rise : 0.75 * rise)) + kick + (p.swimming ? Math.sin(t * 9 + i * 3.14) * 0.6 : 0) - sl * 0.9 - (p.prep > 0 ? 0.25 : 0), 0, s * (0.03 + sl * 0.12)); rot('foot' + q, clamp(w * 0.75 - Math.max(0, -wc) * 0.3, -0.7, 0.9) + tuck * (rise > 0 ? 0.55 : -0.3) + kick * 0.7 + sl * 0.7, 0, 0);
-      B['leg' + q].position.copy(base['leg' + q]); B['leg' + q].position.y += Math.max(0, wc) * 0.055 * (1 - st.air) + st.sq * 0.18; });
+      const kick = pr * (0.75 + Math.sin(t * 3 + i * 2) * 0.06); rot('leg' + q, -w * 1.02 + (tuck * (rise > 0 ? 0.62 * rise : 0.75 * rise)) + kick + (p.swimming ? Math.sin(t * 9 + i * 3.14) * 0.6 : 0) - sl * 0.9 - (p.prep > 0 ? 0.25 : 0), 0, s * (0.03 + sl * 0.12)); const F = feet[i], G = F.t = placeFoot(F, p, sp, st.ph, jump || !walk); rot('foot' + q, clamp(w * 0.75 - Math.max(0, -wc) * 0.3, -0.7, 0.9) + tuck * (rise > 0 ? 0.55 : -0.3) + kick * 0.7 + sl * 0.7, 0, 0);
+      B['leg' + q].position.copy(base['leg' + q]); B['leg' + q].position.y += Math.max(0, wc) * 0.055 * (1 - st.air) + st.sq * 0.18;
+      if (gw > 0.01) { const th = -Math.asin(clamp((G.rx * fs + G.rz * fc) / 0.5, -0.9, 0.9)), L = B['leg' + q].rotation, K = B['foot' + q].rotation; L.x += (th - L.x) * gw; K.x += (-th - pitch - sF * 0.58 + G.swing * 0.55 - K.x) * gw; } });
+    // лапа на опорі стоїть у точці світу: зсуваємо стегно рівно на різницю
+    if (gw > 0.01) { root.updateMatrixWorld(true); IM.copy(B.hips.matrixWorld).invert(); ['L', 'R'].forEach((q, i) => { const G = feet[i].t, foot = V.setFromMatrixPosition(B['foot' + q].matrixWorld), to = V2.set(G.hx + G.rx, p.y + p.tiltX * (G.hx + G.rx - p.x) + p.tiltZ * (G.hz + G.rz - p.z) + 0.1 * SC + G.lift, G.hz + G.rz); to.lerp(foot, 1 - gw).applyMatrix4(IM).sub(foot.applyMatrix4(IM)); B['leg' + q].position.add(to); }); }
     rot('tail', Math.sin(t * 11) * 0.12 * rn, Math.sin(t * 8) * (0.12 + st.play * 0.4) * (rn + st.play), 0);
     // вуха: пружини, що відчувають прискорення й зустрічний вітер
     const wind = clamp(sp * 0.05, 0, 0.95) * (1 - pr * 0.35), vyw = clamp(p.vy * 0.045, -0.75, 0.6) * (1 - pr); for (const e of ears) { let px = -0.06 - wind * 0.55 - vyw * 0.42 - sl * 0.95 + (Math.sin(t * 0.9 + e.s * 2) > 0.985 ? 0.3 : 0) - st.play * 0.1, pz = -e.s * (0.03 + sl * 0.5 + Math.max(0, -vyw) * -0.12) + clamp(aR * 0.008, -0.3, 0.3); e.a.forEach((a, k) => { const K = [150, 95, 70][k], C = [11, 8, 6.2][k], tx = (k ? (e.a[k - 1].x * 0.42 - wind * 0.3 - (e.s > 0 && k === 1 ? 0.12 * (1 - rn) : 0)) : px) + (k ? Math.sin(t * (13 + k) + e.s) * 0.05 * wind : 0), tz = k ? e.a[k - 1].z * 0.4 : pz; for (let i = 0; i < n; i++) { const h = dt / n; a.vx += ((tx - a.x) * K - a.vx * C - clamp(aF, -30, 30) * 0.55 * (k + 1) * 0.4 + clamp(st.sv, -4, 4) * 1.1) * h; a.vz += ((tz - a.z) * K - a.vz * C) * h; a.x = clamp(a.x + a.vx * h, -1.25, 0.7); a.z = clamp(a.z + a.vz * h, -0.7, 0.7); } e.b[k].rotation.set(a.x, 0, a.z); }); }
