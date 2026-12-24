@@ -205,7 +205,7 @@ function begin() {
   if (walking) { S.visits++; A.start(S.mute); mode = 'play'; document.body.className = 'playing walk'; wake = 1; rig.yaw = P.yaw; rig.pitch = 0.2; rig.cut = true; persist(); canvas.focus?.(); return; }
   const back = S.visits > 0; S.visits++; A.start(S.mute); mode = 'play'; document.body.className = 'playing'; wake = back ? 0 : 1; rig.yaw = P.yaw; rig.pitch = 0.2; rig.cut = true;
   if (back) { const n = S.blossoms.length; H.say('Світ пам\'ятає тебе', n ? `На твоїх стежках цвіте квітів: ${n}. За цей час вони підросли.` : 'Іскра чекала на тебе.', 6); hints.add('move'); }
-  else { H.say('Долина Пробудження', 'Колись тут співали зорі. Тепер усе спить, а ти чомусь — ні.', 6); H.say('', T1.move, 7); hints.add('move'); }
+  else { H.say(W.INTRO.title, W.INTRO.text, 6); H.say('', T1.move, 7); hints.add('move'); }
   persist(); canvas.focus?.();
 }
 $('start').onclick = begin; $('walk').onclick = () => { enter(true); begin(); };
