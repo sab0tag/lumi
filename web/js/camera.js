@@ -5,7 +5,7 @@ const { damp, clamp, smooth, lerp } = W, wrap = (a) => Math.atan2(Math.sin(a), M
 export class CameraRig {
   constructor(cam, calm, world = W) { this.W = world; this.cam = cam; this.calm = calm; this.yaw = Math.PI; this.pitch = 0.2; this.dist = 6.4; this.look = new THREE.Vector3(); this.pos = new THREE.Vector3(0, 20, 80); this.cut = true; this.roll = 0; this.fov = 0; this.dip = 0; this.dipV = 0; this.d = 6; this.up = 0; this.foc = 0; this.lead = new THREE.Vector3(); this.fp = { x: 0, y: 0, z: 0 }; }
   land(v) { this.dipV -= Math.min(v, 18) * 0.09; }
-  blocked(x, y, z) { return y < this.W.groundAt(x, z, y + 1.5).h + 0.35 || this.W.SOLIDS.some((s) => s.r > 0.6 && y < s.top && y > s.y0 && Math.hypot(x - s.x, z - s.z) < s.r + 0.25); }
+  blocked(x, y, z) { return y < this.W.groundAt(x, z, y + 1.5).h + 0.35 || this.W.SOLIDS.some((s) => s.r > 0.6 && y < s.top && y > s.y0 && Math.hypot(x - s.x, z - s.z) < W.girth(s, y) + 0.25); }
   title(t) { const a = 0.35 + Math.sin(t * 0.06) * 0.35; this.pos.set(Math.sin(a) * 50, 10.5 + Math.sin(t * 0.1) * 1.5, Math.cos(a) * 58); this.look.set(0, 11, -8); }
   finale(dt, k) { const q = smooth(0, 13, k), a = 0.5 + q * 1.5, r = 24 + q * 44, e = 1 - Math.exp(-1.6 * dt); this.pos.lerp(new THREE.Vector3(Math.sin(a) * r, 7 + q * 22, W.TREE.z + Math.cos(a) * r), e); const g = W.groundAt(this.pos.x, this.pos.z, this.pos.y + 2).h; if (this.pos.y < g + 0.6) this.pos.y = g + 0.6; this.look.lerp(new THREE.Vector3(0, 15, W.TREE.z), 1 - Math.exp(-2.5 * dt)); }
   /** p — персонаж; o: {input, duet, wake, focus} */

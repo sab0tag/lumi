@@ -68,3 +68,17 @@ test('політ: поворот через крен, біля землі зни
 test('на великий валун можна застрибнути, крізь нього не пройти', () => {
   const r = W.ROCKS.filter((o) => o.s > 0.6 && o.s < 1.2)[0], h = W.groundAt(r.x, r.z); assert.equal(h.kind, 'rock'); const p = createPlayer(); Object.assign(p, { x: r.x + 3, z: r.z, y: W.terrain(r.x + 3, r.z) }); run(p, 1.5, () => ({ x: -1 }), 0); assert.ok(Math.hypot(p.x - r.x, p.z - r.z) > 0.72 * r.s, 'не всередині'); Object.assign(p, { x: r.x, z: r.z, y: h.h + 2, vx: 0, vz: 0, grounded: false }); run(p, 1, () => ({}), 0); assert.equal(p.surf, 'rock');
 });
+// ---------- острови: на кожен, який видно, можна сісти ----------
+const ALL = [...W.ISLETS.map((o) => o), ...W.FAR.map((o) => ({ ...o, r: o.s }))];
+const drop = (o, k, a) => { const p = createPlayer(), x = o.x + Math.cos(a) * o.r * k, z = o.z + Math.sin(a) * o.r * k; Object.assign(p, { x, z, y: W.groundAt(x, z).h + 5, grounded: false, airT: 1 }); return p; }; // деякі острови на обрії перетинаються, тож рахуємо від найвищої поверхні
+test('герой сідає на кожен острів, зокрема на ті, що на обрії', () => {
+  for (const o of ALL) for (const k of [0, 0.4, 0.75]) for (const a of [0.3, 2.4, 4.5]) { const p = drop(o, k, a), ev = run(p, 3, () => ({}), 3); assert.ok(p.grounded && !ev.includes('caught') && Math.hypot(p.x - o.x, p.z - o.z) < o.r, `острів ${o.x.toFixed(0)},${o.z.toFixed(0)} k=${k}: y=${p.y.toFixed(1)}`); }
+});
+test('з острова на обрії можна злетіти знову, а після падіння герой удома', () => {
+  for (const o of W.FAR) { const p = createPlayer(), home = { ...p.safe }; p.maxBeats = 7; Object.assign(p, { x: o.x, z: o.z, y: o.y + 9, grounded: false, airT: 1 }); run(p, 3, () => ({}), 3); assert.equal(p.beats, 7); assert.deepEqual(p.safe, home);
+    const up = p.y; run(p, 0.5, (q, i) => ({ jump: i === 0 || i === 20 }), 3); assert.ok(p.y > up + 1); Object.assign(p, { x: o.x + o.s * 3, y: -29, vy: -5, grounded: false }); const ev = run(p, 5, () => ({}), 3); assert.ok(ev.includes('caught') && Math.hypot(p.x, p.z) < 70); }
+});
+test('крізь скелясту частину острова не пролетіти', () => {
+  for (const o of ALL) for (const a of [0, 1.6, 3.9]) { const p = createPlayer(), c = Math.cos(a), s = Math.sin(a); Object.assign(p, { x: o.x + c * (o.r + 5), z: o.z + s * (o.r + 5), y: o.y - 0.5, yaw: Math.atan2(-c, -s), vx: -c * 10, vz: -s * 10, air: 10, grounded: false, gliding: true, airT: 1 });
+    for (let i = 0; i < 180; i++) { stepPlayer(p, { ...idle, x: -c, z: -s, hold: true }, dt, 0); for (const b of ALL) { const q = W.SOLIDS.find((v) => v.taper && v.x === b.x && v.z === b.z), d = Math.hypot(p.x - b.x, p.z - b.z); assert.ok(!(p.y > q.y0 && p.y < q.top) || d > W.girth(q, p.y) - 0.3, `усередині острова ${b.x.toFixed(0)},${b.z.toFixed(0)}`); } } }
+});

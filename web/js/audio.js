@@ -8,16 +8,17 @@ const CH = [[38, 57, 62, 66, 69], [35, 54, 59, 62, 69], [43, 55, 59, 62, 66], [4
 let want = false, bad = false, builds = 0, gestures = 0, checking = 0, tap = null, silent = null, tell = () => {}; const log = [], t0 = performance.now();
 const note = (s) => { log.push(`${((performance.now() - t0) / 1000).toFixed(1)} с  ${s}`); if (log.length > 40) log.shift(); tell(); };
 const live = () => ac?.state === 'running' && !muted;
-/** Беззвучний перемикач: категорія playback грає і з ним. Старі iOS її не мають, там допомагає тихий <audio>. */
+/** Беззвучний перемикач глушить Web Audio. Категорія playback мала б грати й з ним, але на iPhone у Chrome її не вистачило (перевірено на телефоні), тому поруч завжди крутиться тихий <audio>. */
 function session() {
-  try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; return; } } catch (e) { note('audioSession: ' + e.message); }
-  if (!silent && /iPhone|iPad|iPod/.test(navigator.userAgent)) { const n = 800, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer), w = (o, q) => [...q].forEach((c, k) => { b[o + k] = c.charCodeAt(0); }); w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); silent = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); silent.loop = true; silent.setAttribute('playsinline', ''); }
+  try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; } } catch (e) { note('audioSession: ' + e.message); }
+  if (!silent && /iPhone|iPad|iPod/.test(navigator.userAgent)) { const n = 8000, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer), w = (o, q) => [...q].forEach((c, k) => { b[o + k] = c.charCodeAt(0); }); w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); silent = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); silent.loop = true; silent.setAttribute('playsinline', ''); silent.disableRemotePlayback = true; }
 }
+const hush = () => { if (silent?.paused && want && !document.hidden) silent.play().then(() => { if (!want || document.hidden) silent.pause(); }).catch((e) => { if (e.name !== 'AbortError') note('тихий <audio>: ' + e.message); }); };
 function drop() { const old = ac; ac = null; bad = false; if (old) { old.onstatechange = null; old.close().catch(() => {}); } }
 /** gesture — виклик зсередини дотику чи клавіші; лише тоді iOS дозволяє почати звук. */
 function wake(why, gesture = false) {
   if (!want || document.hidden) return; if (gesture && bad) { note('контекст завис, збираю новий'); drop(); } if (!ac) build(); if (!ac) return;
-  if (gesture) { silent?.play().catch((e) => note('тихий <audio>: ' + e.message)); try { const o = ac.createBufferSource(); o.buffer = ac.createBuffer(1, 1, ac.sampleRate); o.connect(ac.destination); o.start(); } catch (e) { note('розблокування: ' + e.message); } }
+  if (gesture) { hush(); try { const o = ac.createBufferSource(); o.buffer = ac.createBuffer(1, 1, ac.sampleRate); o.connect(ac.destination); o.start(); } catch (e) { note('розблокування: ' + e.message); } }
   if (ac.state !== 'running') { note(`resume: ${why}, стан ${ac.state}`); ac.resume().catch((e) => note('resume відхилено: ' + e.message)); } verify(gesture);
 }
 /** Стану «running» не віримо: дивимось, чи справді йде час контексту. */
@@ -29,7 +30,7 @@ function verify(gesture) {
   }, 1000);
 }
 function listen() {
-  if (tap) return; tap = (e) => { gestures++; if (want && (bad || ac?.state !== 'running')) wake(e.type, true); };
+  if (tap) return; tap = (e) => { gestures++; hush(); if (want && (bad || ac?.state !== 'running')) wake(e.type, true); };
   for (const n of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(n, tap, { capture: true, passive: true });
   document.addEventListener('visibilitychange', () => note(document.hidden ? 'сторінку сховано' : 'сторінка знову на екрані')); addEventListener('pageshow', (e) => { if (e.persisted) wake('pageshow'); }); addEventListener('focus', () => wake('focus'));
 }

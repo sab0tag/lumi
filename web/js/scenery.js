@@ -38,9 +38,8 @@ function islets(root) {
   }
   const m = new THREE.Mesh(merge(geos), mat({ std: true, detail: 'rock' })); m.receiveShadow = true; root.add(m);
   // далекі острови на обрії
-  const r = rng(5), far = [];
-  for (let i = 0; i < 16; i++) { const a = r() * 6.283, d = 150 + r() * 130, s = 5 + r() * 13; far.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, y: -8 + r() * 62, s, a }); }
-  const one = merge([paintSmooth(new THREE.SphereGeometry(1, 14, 5, 0, 6.2832, 0, Math.PI / 2).scale(1, 0.22, 1), '#6fb457'), underside(() => 1, () => 0, 1.9, 24, 9, 3)]), lv = []; for (const o of far) for (let k = 0; k < 4; k++) blob(lv, r, o.x + Math.cos(k * 1.9 + o.a) * 0.45 * o.s, o.y + 0.42 * o.s, o.z + Math.sin(k * 1.9 + o.a) * 0.45 * o.s, (0.24 + k * 0.04) * o.s, 26, 0.3 * o.s, ...[['#2c5a26', '#93b84a'], ['#a8456f', '#ffc2d4'], ['#2c5a26', '#93b84a'], ['#a8601c', '#f7cb62']][(k + (o.a * 3 | 0)) % 4]);
+  const r = rng(5), far = W.FAR; for (let i = 0; i < far.length * 4; i++) r(); // ті самі випадкові числа, що й раніше: листя не змінюється
+  const one = merge([paintSmooth(new THREE.SphereGeometry(1, 28, 8, 0, 6.2832, 0, Math.PI / 2).scale(1, W.FAR_CAP, 1), '#6fb457'), underside(() => 1, () => 0, 1.9, 28, 9, 3)]), lv = []; for (const o of far) for (let k = 0; k < 4; k++) blob(lv, r, o.x + Math.cos(k * 1.9 + o.a) * 0.45 * o.s, o.y + 0.42 * o.s, o.z + Math.sin(k * 1.9 + o.a) * 0.45 * o.s, (0.24 + k * 0.04) * o.s, 26, 0.3 * o.s, ...[['#2c5a26', '#93b84a'], ['#a8456f', '#ffc2d4'], ['#2c5a26', '#93b84a'], ['#a8601c', '#f7cb62']][(k + (o.a * 3 | 0)) % 4]);
   leafCloud(root, lv, { grow: 0.8, size: 400 });
   root.add(instanced(one, mat(), far, (o, d) => { d.position.set(o.x, o.y, o.z); d.scale.setScalar(o.s); d.rotation.y = o.a; }));
 }

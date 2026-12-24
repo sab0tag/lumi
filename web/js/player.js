@@ -78,7 +78,7 @@ export function stepPlayer(p, input, dt, awakened, W = VALLEY) {
   if (!tryMove(dx, dz)) { const a = tryMove(dx, 0), b = tryMove(0, dz); if (!a) p.vx *= 0.5; if (!b) p.vz *= 0.5; }
   for (const s of SOLIDS) {
     if (p.y > s.top || p.y < s.y0) continue;
-    const ox = p.x - s.x, oz = p.z - s.z, d = Math.hypot(ox, oz), min = s.r + 0.42;
+    const ox = p.x - s.x, oz = p.z - s.z, d = Math.hypot(ox, oz), min = VALLEY.girth(s, p.y) + 0.42;
     if (d < min) { const q = d || 1, nx = ox / q, nz = oz / q, into = p.vx * nx + p.vz * nz; p.x = s.x + nx * min; p.z = s.z + nz * min; if (into < 0) { p.vx -= nx * into; p.vz -= nz * into; if (p.gliding) p.air = Math.max(5, p.air + into * 0.5); if (into < -5) ev.push('bump'); } }
   }
 
@@ -103,7 +103,7 @@ export function stepPlayer(p, input, dt, awakened, W = VALLEY) {
     p.tiltX = damp(p.tiltX, tx, 12, dt); p.tiltZ = damp(p.tiltZ, tz, 12, dt);
     p.groundT += dt; p.airT = 0; p.gliding = false;
     if (p.groundT > M.rechargeDelay && !p.sliding) p.beats = p.maxBeats;
-    if (g.kind === 'grass' && !p.sliding) { const r = Math.hypot(p.vx, p.vz) * 0.25 + 1; if (Number.isFinite(groundAt(p.x + Math.sin(p.yaw) * r, p.z + Math.cos(p.yaw) * r, p.y + 2).h)) p.safe = { x: p.x, y: p.y, z: p.z }; }
+    if (g.kind === 'grass' && !g.far && !p.sliding) { const r = Math.hypot(p.vx, p.vz) * 0.25 + 1; if (Number.isFinite(groundAt(p.x + Math.sin(p.yaw) * r, p.z + Math.cos(p.yaw) * r, p.y + 2).h)) p.safe = { x: p.x, y: p.y, z: p.z }; }
   } else { p.airT += dt; p.tiltX = damp(p.tiltX, 0, 5, dt); p.tiltZ = damp(p.tiltZ, 0, 5, dt); }
   p.ax = damp(p.ax, (p.vx - ox0) / dt, 12, dt); p.az = damp(p.az, (p.vz - oz0) / dt, 12, dt);
   if (p.y < M.voidY) { Object.assign(p, { x: p.safe.x, y: p.safe.y + 9, z: p.safe.z, vx: 0, vy: -1, vz: 0, grounded: false, gliding: false, prep: 0, airT: 1 }); p.beats = p.maxBeats; ev.push('caught'); }

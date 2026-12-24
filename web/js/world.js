@@ -57,6 +57,9 @@ export const ISLETS = [
   { x: 72, z: -72, y: 24, r: 6 }, { x: 30, z: -96, y: 11, r: 5.5 }, { x: 62, z: 64, y: 6, r: 6.5 },
 ];
 const isletTop = (o, d) => o.y + 0.7 * (1 - (d / o.r) ** 2);
+/** Острови на обрії. З повними крилами до них можна долетіти, тож на них можна й стояти. Місцем повернення вони не стають: звідти додому не завжди дістатися. */
+export const FAR = (() => { const r = rng(5), o = []; for (let i = 0; i < 16; i++) { const a = r() * 6.283, d = 150 + r() * 130, s = 5 + r() * 13; o.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, y: -8 + r() * 62, s, a }); } return o; })();
+export const FAR_CAP = 0.22; // висота верху відносно радіуса
 export const STONES = [
   { id: 'water', x: -17, z: 22, name: 'Камінь Води' },
   { id: 'wind', x: 41, z: -27, name: 'Камінь Вітру' },
@@ -78,6 +81,7 @@ const BOULDERS = []; // валуни, на які можна застрибну�
 /** Найвища поверхня, на яку можна стати з висоти y. */
 export function groundAt(x, z, y = 999) {
   let h = terrain(x, z), kind = 'grass';
+  if (x * x + z * z > 16000) { for (const o of FAR) { const d = D(x, z, o) / o.s; if (d < 0.98) { const t = o.y + FAR_CAP * o.s * Math.sqrt(1 - d * d); if (t <= y + 0.6 && t > h) h = t; } } return { h, kind, far: h > -Infinity }; }
   for (const o of ISLETS) { const d = D(x, z, o); if (d < o.r) { const t = isletTop(o, d); if (t <= y + 0.6 && t > h) h = t; } }
   for (const m of MUSHROOMS) { const d = D(x, z, m); if (d < m.r) { const t = m.y + 0.5 * m.r * (1 - (d / m.r) ** 2); if (t <= y + 0.6 && t > h) { h = t; kind = 'cap'; } } }
   for (const o of BOULDERS) { const d = D(x, z, o); if (d < o.r) { const t = o.top - (d / o.r) ** 2 * o.dome; if (t <= y + 0.6 && t > h) { h = t; kind = 'rock'; } } }
@@ -126,7 +130,12 @@ export const SOLIDS = [
   ...STONES.map((s) => ({ x: s.x, z: s.z, r: 0.95, y0: s.y - 1, top: s.y + 3 })),
   ...HOUSES.map((h) => ({ x: h.x, z: h.z, r: h.r * 0.95, y0: -9, top: terrainRaw(h.x, h.z) + h.r * 2.4 })),
   ...MUSHROOMS.map((m) => ({ x: m.x, z: m.z, r: m.r * 0.24, y0: -9, top: m.y - 0.6 })),
+  // скеляста нижня частина островів звужується донизу
+  ...ISLETS.map((o) => ({ x: o.x, z: o.z, r: o.r * 0.95, y0: o.y - o.r * 1.5, top: o.y - 0.3, taper: true })),
+  ...FAR.map((o) => ({ x: o.x, z: o.z, r: o.s * 0.95, y0: o.y - o.s * 1.7, top: o.y - 0.3, taper: true })),
 ];
+/** Радіус перешкоди на висоті y. */
+export const girth = (s, y) => (s.taper ? s.r * clamp((y - s.y0) / (s.top - s.y0)) ** 0.62 : s.r);
 
 // ---------- демо-ділянка 1.1: від місця пробудження до озера й хатинок ----------
 export const SLICE = { x: -5, z: 32, r: 33 };

@@ -29,8 +29,15 @@ def run(p,name):
     g.evaluate("()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));A.pause(false)}"); g.wait_for_timeout(1300); v=peak(); ok('після повернення звучить',D()['status']=='on' and v>.001,(D(),v))
     g.evaluate("()=>{all.at(-1).suspend()}"); g.wait_for_timeout(400); tap(); g.wait_for_timeout(1000); ok('системне переривання: дотик відновлює',D()['status']=='on',D())
     g.evaluate("()=>{const c=all.at(-1);Object.defineProperty(c,'currentTime',{get:()=>5,configurable:true});c.suspend()}"); g.wait_for_timeout(300); tap(); g.wait_for_timeout(3200); ok('завислий контекст помічено',D()['status']=='wait' and g.is_visible('#sound'),D()); g.click('#sound'); g.wait_for_timeout(1300); d=D(); v=peak(); ok('новий контекст звучить',d['status']=='on' and d['builds']==2 and v>.001,(d,v)); ok('помилок немає',not errs,errs); b.close()
+def iphone(p):
+    """Під виглядом iPhone: поруч зі звуком крутиться тиха доріжка, у тлі стоїть, після повернення й дотику знову йде."""
+    x=sorted(glob.glob(os.path.expanduser('~/Library/Caches/ms-playwright/firefox-*/firefox/Nightly.app/Contents/MacOS/firefox'))); b=p.firefox.launch(**({} if os.path.exists(p.firefox.executable_path) else {'executable_path':x[-1]}))
+    g=b.new_context(user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 CriOS/159.0 Mobile/15E148 Safari/604.1').new_page(); g.add_init_script("navigator.audioSession={type:'auto'}"); g.goto(f'http://127.0.0.1:{s.server_port}/t.html'); g.wait_for_function('window.ok'); F=lambda:g.evaluate('A.diagnostics()'); print('-- iPhone (вигляд)')
+    g.mouse.click(100,100); g.wait_for_timeout(1500); d=F(); ok('категорія playback',d['session']=='playback',d); ok('тиха доріжка грає',d['fallback']=='грає',d)
+    g.evaluate("()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});A.pause(true)}"); g.wait_for_timeout(400); ok('у тлі доріжка стоїть',F()['fallback']=='на паузі',F())
+    g.evaluate("()=>{delete document.hidden;A.pause(false)}"); g.mouse.click(100,100); g.wait_for_timeout(1500); ok('після повернення доріжка знову грає',F()['fallback']=='грає',F()); b.close()
 with sync_playwright() as p:
-    for n in sys.argv[1:] or ['chromium','webkit','firefox']:
-        try: run(p,n)
+    for n in sys.argv[1:] or ['chromium','webkit','firefox','iphone']:
+        try: iphone(p) if n=='iphone' else run(p,n)
         except Exception as e: fails+=1; print('FAIL',n,str(e)[:300])
 sys.exit(bool(fails))
