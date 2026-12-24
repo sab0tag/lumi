@@ -13,6 +13,7 @@ import { Lighting } from './lighting.js';
 import { CameraRig } from './camera.js';
 import { PROFILES, readChoice, saveChoice, guess } from './quality.js';
 import { createBunny, createPuff, createSpark } from './bunny.js';
+import { soundUi } from './sound-ui.js';
 import * as A from './audio.js';
 import * as H from './hud.js';
 const { damp, clamp, smooth, lerp } = W, $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -198,7 +199,7 @@ function adapt(raw) {
 if (S.pos && S.visits) { const h = W.groundAt(S.pos[0], S.pos[2], S.pos[1] + 1).h; if (Number.isFinite(h)) { Object.assign(P, { x: S.pos[0], y: h, z: S.pos[2], safe: { x: S.pos[0], y: h, z: S.pos[2] } }); P.yaw = Math.atan2(-P.x, W.TREE.z - P.z); } }
 if (/swiftshader|llvmpipe|software/i.test(gpu)) $('note').textContent = 'Цей браузер малює гру без відеокарти, тому вона буде повільною. Спробуй відкрити її у Firefox.';
 setQuality(level); addEventListener('resize', resize); performance.measure('світ', 'build');
-applyState(); $('mute').textContent = S.mute ? 'Увімкнути звук' : 'Вимкнути звук'; $('start').textContent = S.visits ? 'Повернутися' : 'Прокинутися'; $('start').disabled = false; document.body.className = 'ready';
+soundUi(); applyState(); $('mute').textContent = S.mute ? 'Увімкнути звук' : 'Вимкнути звук'; $('start').textContent = S.visits ? 'Повернутися' : 'Прокинутися'; $('start').disabled = false; document.body.className = 'ready';
 addEventListener('visibilitychange', () => { if (document.hidden) { if (mode !== 'title') persist(); A.pause(true); } else if (!paused()) A.pause(false); }); addEventListener('pagehide', () => { if (mode !== 'title') persist(); });
 requestAnimationFrame((n) => { last = n; frame(n); });
 // Для автоматичних перевірок: покроковий світ без очікування реального часу.

@@ -7,6 +7,7 @@ import { createBunny } from './bunny.js';
 import { Mirror } from './water.js';
 import * as SW from './slice-world.js';
 import { createPlay, ROUTES } from './slice-play.js';
+import { soundUi } from './sound-ui.js';
 import { Adaptive } from './adaptive.js';
 import { device, exporter, gpuName, refresh, stats, table, toLocal } from './report.js';
 import { Post } from './post.js';
@@ -193,7 +194,7 @@ let last = 0; function frame(n) {
   requestAnimationFrame(frame); const raw = n - last; if (fps < 60 && raw < 1000 / fps - 5) return; last = n; if (hold) return; ms.push(raw); if (ms.length > 6000) ms.shift(); tick(Math.min(0.05, raw / 1000)); draw();
   const s = adapt?.push(raw); if (s) { res = s.res; fps = s.fps; if (s.level !== state.q) setQ(s.level); else resize(); }
 }
-setAuto(state.auto); setLight(state.light); setQ(state.q); shot(SHOTS[Q.get('shot')] ? Q.get('shot') : 'valley'); addEventListener('resize', () => { resize(); if (!play.on) shot(state.shot); }); $('load').remove(); $('ui').hidden = Q.has('clean'); $('hint').hidden = Q.has('clean') || Q.has('bench'); $('jump').hidden = Q.has('clean'); if (Q.has('play')) mode('play'); paintUi(); tick(0.016); draw(); requestAnimationFrame((n) => { last = n; frame(n); });
+setAuto(state.auto); setLight(state.light); setQ(state.q); shot(SHOTS[Q.get('shot')] ? Q.get('shot') : 'valley'); addEventListener('resize', () => { resize(); if (!play.on) shot(state.shot); }); $('load').remove(); $('ui').hidden = Q.has('clean'); $('hint').hidden = Q.has('clean') || Q.has('bench'); $('jump').hidden = Q.has('clean'); if (!Q.has('clean') && !Q.has('bench')) soundUi(); if (Q.has('play')) mode('play'); paintUi(); tick(0.016); draw(); requestAnimationFrame((n) => { last = n; frame(n); });
 document.addEventListener('visibilitychange', () => { if (play.on) play.pause(document.hidden); });
 window.__lab = { state, view, P, shot, setLight, setQ, play, mode, ROUTES, rows: () => adapt?.log, hold: (v) => { hold = v; }, act: ACT.act, run: (s) => { for (let i = 0; i < Math.round(s * 60); i++) tick(1 / 60); }, draw, info: () => ({ ...gl.info.render }), adapt: () => ({ res, fps, level: state.q, log: adapt?.log ?? [] }) };
 // Замір ділянки: lab.html?bench. Сталі ракурси, біг, політ, потім «Авто» з контролером якості.
