@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as W from '../web/js/forest-world.js';
-import { Echo, ECHO, createForest, hear } from '../web/js/forest.js';
+import { Echo, ECHO, createForest, forestState, voicesHome, hear } from '../web/js/forest.js';
 import { createPlayer, stepPlayer } from '../web/js/player.js';
 const dt = 1 / 60, go = (p, x, z) => { const d = Math.hypot(x - p.x, z - p.z) || 1; return { x: (x - p.x) / d, z: (z - p.z) / d, jump: false, hold: false, sprint: false }; };
 test('ліс: усе стоїть на землі, пеньки вільні й не зливаються', () => {
@@ -33,4 +33,25 @@ test('голос чути гучніше зблизька й з правильн
   const p = { x: 0, z: 0 }; assert.ok(hear(p, Math.PI, { x: 5, z: 0 }).gain > hear(p, Math.PI, { x: 40, z: 0 }).gain * 3);
   // камера дивиться на −z (yaw = π), +x — праворуч
   assert.ok(hear(p, Math.PI, { x: 9, z: 0 }).pan > 0.6); assert.ok(hear(p, Math.PI, { x: -9, z: 0 }).pan < -0.6); assert.ok(Math.abs(hear(p, Math.PI, { x: 0, z: -9 }).pan) < 0.01);
+});
+
+import * as V from '../web/js/world.js';
+import { PLAZA } from '../web/js/chapter.js';
+import * as Mission from '../web/js/mission.js';
+import { sanitize } from '../web/js/save.js';
+test('ліс пам\'ятає пісні, а пошкоджене збереження безпечне', () => {
+  const F = createForest(), G = W.GLADES; G[0].song.forEach((n) => F.E[0].press(n)); F.E[1].press(0); F.E[2].misses = 2; const raw = JSON.parse(JSON.stringify(F.state({ x: 1.234, z: 5 }))), B = createForest(raw);
+  assert.equal(B.E[0].state, 'done'); assert.equal(B.E[1].k, 1); assert.ok(B.E[2].lit); assert.equal(B.next, 1); assert.deepEqual(raw.pos, [1.23, 5]); assert.deepEqual(B.state({ x: 1.234, z: 5 }), raw);
+  for (const bad of [null, 5, 'x', [], { v: 2 }, { v: 1 }, { v: 1, k: 'ab', misses: null, pos: [1] }, { v: 1, k: [NaN, -4, 1e9, 6], pos: ['a', 1] }]) { const S = forestState(bad); assert.ok(S.k.every((k, i) => Number.isInteger(k) && k >= 0 && k <= G[i].song.length)); assert.equal(S.pos, null); assert.equal(S.k[3], 0, 'Орган чекає на голоси'); createForest(bad); }
+  const all = forestState({ v: 1, k: G.map((g) => g.song.length) }); assert.equal(voicesHome(all), 3); assert.ok(Mission.storyDone(all, Mission.FOREST)); assert.equal(createForest(all).next, -1); assert.ok(!Mission.storyDone(forestState(null), Mission.FOREST));
+});
+test('брами: до них можна дійти, крізь них пройти, а після повернення не затягує назад', () => {
+  for (const [M, from] of [[V, PLAZA], [W, W.SPAWN]]) {
+    const g = M.GATE, f = g.front, p = createPlayer(M); Object.assign(p, { x: from.x, z: from.z, y: M.groundAt(from.x, from.z).h }); assert.ok(!V.inGate(g, { ...f, y: g.y }) && !V.inGate(g, p));
+    for (const s of M.SOLIDS) assert.ok(Math.hypot(s.x - f.x, s.z - f.z) > s.r + 0.6 || s.y0 > g.y + 3, 'місце повернення вільне'); let ok = false; const to = [f, g]; let i = 0;
+    for (let k = 0; k < 40 * 60 && !ok; k++) { if (i < 1 && Math.hypot(p.x - f.x, p.z - f.z) < 1) i = 1; stepPlayer(p, go(p, to[i].x, to[i].z), dt, 3, M); ok = V.inGate(g, p); } assert.ok(ok, 'дійшли до брами');
+  }
+});
+test('брама відчиняється лише після історії долини', () => {
+  const S = { v: 1, stones: [0, 1, 2], finale: true, forest: true, chapter: { q: [2, 2, 2], got: [[], [], []] } }; assert.equal(sanitize(S).forest, true); assert.equal(sanitize({ ...S, chapter: { q: [2, 2, 1], got: [[], [], []] } }).forest, false); assert.equal(sanitize({ v: 1 }).forest, false);
 });

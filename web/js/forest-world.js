@@ -1,5 +1,5 @@
 // Макет другої мапи: Ліс забутих голосів. Рельєф, галявини, пеньки, дерева. Чиста логіка, той самий вигляд, що й world.js.
-import { fbm, noise, smooth, lerp, clamp, rng } from './world.js';
+import { fbm, noise, smooth, lerp, clamp, rng, makeGate, gatePosts, inGate } from './world.js';
 const D = (x, z, o) => Math.hypot(x - o.x, z - o.z);
 export const POND = { x: 999, z: 999, r: 0, level: -9, now: -9 }, UPDRAFTS = [], SPAWN = { x: 0, z: 42 }, ORGAN = { x: 0, z: 0, r: 2.4 };
 export const STUMP = { r: 0.78, skirt: 1.35, h: 0.42 };
@@ -10,7 +10,7 @@ export const GLADES = [
   { id: 'deer', name: 'Олень', x: -12, z: -33, notes: [62, 66, 69, 74], song: [3, 1, 2, 0, 2], blind: true },
   { id: 'organ', name: 'Дерево-Орган', x: ORGAN.x, z: ORGAN.z, notes: [62, 66, 69, 74, 78], song: [0, 1, 2, 4, 3, 0], blind: false, organ: true },
 ];
-export const PATHS = [[[0, 46], [1, 28], [0, 9]], [[1, 28], [-12, 22], [-25, 14]], [[5, 7], [15, 2], [26, -4]], [[-6, 4], [-10, -14], [-12, -33]]];
+export const PATHS = [[[0, 50], [1, 28], [0, 9]], [[1, 28], [-12, 22], [-25, 14]], [[5, 7], [15, 2], [26, -4]], [[-6, 4], [-10, -14], [-12, -33]]];
 export const pathDist = (x, z) => { let b = 99; for (const p of PATHS) for (let i = 1; i < p.length; i++) { const [ax, az] = p[i - 1], [bx, bz] = p[i], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)); b = Math.min(b, Math.hypot(x - ax - dx * t, z - az - dz * t)); } return b; };
 export const edge = (a) => 53 + 3 * Math.sin(a * 3 + 2) + 1.5 * Math.sin(a * 8);
 export function terrainRaw(x, z) {
@@ -31,6 +31,8 @@ for (let k = 0; k < 9000 && TREES.length < 130; k++) {
   let g = 0; GLADES.forEach((q, i) => { if (i < 3 && D(x, z, q) < D(x, z, GLADES[g])) g = i; }); TREES.push({ x, z, s, y: terrainRaw(x, z), g, k: (r() * 3) | 0, a: r() * 6.283 });
 }
 export const SOLIDS = [{ x: ORGAN.x, z: ORGAN.z, r: ORGAN.r, y0: -9, top: 24 }, ...TREES.map((t) => ({ x: t.x, z: t.z, r: 0.34 * t.s, y0: t.y - 1, top: t.y + 3.4 * t.s })), ...SINGERS.slice(0, 3).map((s) => ({ x: s.x, z: s.z, r: 0.7, y0: s.y - 1, top: s.y + 1.6 }))];
+/** Брама додому, за спиною в того, хто щойно прийшов. */
+export const GATE = makeGate(0, 50, Math.PI, terrainRaw); SOLIDS.push(...gatePosts(GATE)); export { inGate };
 /** Пеньок має пологий моховий край: на нього можна просто зайти. */
 const topOf = (s, d) => s.y + STUMP.h * smooth(STUMP.skirt, STUMP.r, d);
 export function groundAt(x, z, y = 999) { let h = terrain(x, z), kind = 'grass'; for (const s of STUMPS) { const d = D(x, z, s); if (d < STUMP.skirt) { const t = topOf(s, d); if (t <= y + 0.6 && t > h) { h = t; if (d < STUMP.r) kind = 'rock'; } } } return { h, kind }; }

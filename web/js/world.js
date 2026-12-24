@@ -153,3 +153,11 @@ export function surfaceAt(x, z, y, kind) {
   const e = 0.5; if (Math.hypot(terrainRaw(x + e, z) - terrainRaw(x - e, z), terrainRaw(x, z + e) - terrainRaw(x, z - e)) > 1.15) return 'rock';
   if (D(x, z, POND) < POND.r + 2.2) return 'sand'; return pathDist(x, z) < 1.35 ? 'path' : 'grass';
 }
+
+// ---------- брама до наступної мапи: наприкінці вулиці, навпроти майдану ----------
+/** yaw — куди дивиться брама; front — де стає той, хто повернувся. */
+export const makeGate = (x, z, yaw, h, back = 8) => ({ x, z, yaw, y: h(x, z), front: { x: x + Math.sin(yaw) * back, z: z + Math.cos(yaw) * back } });
+export const gatePosts = (g) => [-1, 1].map((s) => ({ x: g.x + Math.cos(g.yaw) * s * 2.1, z: g.z - Math.sin(g.yaw) * s * 2.1, r: 0.55, y0: g.y - 2, top: g.y + 2.4 }));
+/** Чи переступив гравець поріг. */
+export const inGate = (g, p) => { const x = p.x - g.x, z = p.z - g.z, a = x * Math.cos(g.yaw) - z * Math.sin(g.yaw), d = x * Math.sin(g.yaw) + z * Math.cos(g.yaw); return Math.abs(a) < 1.6 && Math.abs(d) < 0.7 && Math.abs(p.y - g.y) < 2.6; };
+export const GATE = makeGate(36.6, 36.3, Math.atan2(18.5 - 36.6, 30.5 - 36.3), terrainRaw); SOLIDS.push(...gatePosts(GATE));
