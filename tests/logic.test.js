@@ -216,3 +216,9 @@ test('мапу пройдено: історія окремо, знахідки �
   S.full = true; assert.equal(sanitize(JSON.parse(JSON.stringify(S))).full, true); assert.equal(sanitize({ ...S, orbs: [] }).full, false); assert.equal(sanitize({ ...S, full: 'так' }).full, false);
   const M = Object.fromEntries(['stones', 'finale', 'memories', 'orbs'].map((k) => [k, S[k]])); assert.ok(!Mission.allFound({ ...sanitize(null), ...M }), 'без друзів історію не завершено');
 });
+
+import { plan, request } from '../tools/voice-make.js';
+test('запис реплік: по одній на роль, без повторів, ключа в запиті немає', () => {
+  const R = voiceLines(); assert.deepEqual(plan(R, { sample: true }).map((r) => r.who), ['Рося', 'Сплюша', 'Клен', '']); assert.equal(plan(R, { have: () => true }).length, 0); assert.deepEqual(plan(R, { have: () => true, only: [R[3].id] }), [R[3]]); assert.equal(plan(R).length, R.length);
+  for (const r of R) { const q = request(r, 'a/b'); assert.ok(q.url.includes('a%2Fb') && q.body.text.endsWith(r.text) && /^\[[a-z, ]+\] /.test(q.body.text) && q.body.language_code === 'uk'); assert.ok(q.body.seed >= 0 && q.body.seed < 4294967296 && !JSON.stringify(q).includes('key')); }
+});

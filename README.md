@@ -28,7 +28,8 @@ python3 tools/serve.py
 - `world.js`, `player.js`, `flight.js`, `resonance.js`, `save.js`: логіка без Three.js
 - Перший розділ: троє мешканців (Рося, Сплюша, Клен) просять про допомогу й змінюють долину; логіка в `chapter.js`, вигляд у `chapter-view.js`, опис у [docs/1.2/chapter-1.md](docs/1.2/chapter-1.md)
 - Коли мапу пройдено: критерії в `mission.js`; плани для всіх семи мап у [docs/1.2/maps.md](docs/1.2/maps.md)
-- Озвучення: `voice.js` програє записи з `assets/voice`; сценарій для запису: [docs/1.2/voice-script.md](docs/1.2/voice-script.md)
+- Озвучення: `voice.js` програє записи з `assets/voice`; сценарій для запису: [docs/1.2/voice-script.md](docs/1.2/voice-script.md); записує їх `tools/voice-make.js` (ElevenLabs, ключ лише у змінній середовища)
+- Макет другої мапи: `forest.html`, опис у [docs/1.2/forest-greybox.md](docs/1.2/forest-greybox.md)
 - Міміка мешканців, сов та Іскри: настрій у `friends.js`, рухомі частини в `rig.js`
 - Режими: пригода й «Просто гуляти» (для найменших: без завдань і тексту, окреме збереження `lumi.walk.v1`, числа в `WALK`)
 - Іграшки прогулянки: ряди дзвоників (кожен має свою ноту), кульбаби й калюжі; розстановка й дотики в `toys.js`, вигляд у `toys-view.js`, числа в `TOYS`
