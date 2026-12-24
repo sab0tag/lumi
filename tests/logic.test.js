@@ -126,3 +126,20 @@ test('лапа на опорі не ковзає: крок, біг, спринт
     assert.ok(slip < 1e-6, `${sp} м/с, ${fps} к/с: ${slip}`); assert.ok(held > 0); assert.ok(Math.abs(steps - cadence(sp).f * 8) <= 1, `кроків ${steps}`);
   }
 });
+
+import { BELLS, PUDDLES, DANDELIONS, stepToys, resetToys } from '../web/js/toys.js'; import { TOYS } from '../web/js/config.js';
+test('іграшки прогулянки стоять там, де до них можна дійти', () => {
+  assert.equal(BELLS.length, TOYS.rows.length * TOYS.scale.length); assert.equal(PUDDLES.length, TOYS.puddles); assert.equal(DANDELIONS.length, TOYS.patches * TOYS.perPatch);
+  for (const o of [...BELLS, ...PUDDLES, ...DANDELIONS]) {
+    const n = JSON.stringify([o.x, o.z].map((v) => +v.toFixed(1))); assert.ok(Math.abs(o.y - W.terrain(o.x, o.z)) < 0.01, `не на землі ${n}`); assert.ok(Math.hypot(o.x - W.POND.x, o.z - W.POND.z) > W.POND.r + 1, `у воді ${n}`);
+    assert.ok(!W.SOLIDS.some((s) => o.y < s.top && o.y > s.y0 && Math.hypot(s.x - o.x, s.z - o.z) < W.girth(s, o.y) + 0.2), `у перешкоді ${n}`);
+  }
+});
+test('іграшки відгукуються раз на дотик і відновлюються', () => {
+  resetToys(); const at = (o, m = {}) => ({ x: o.x, y: o.y, z: o.z, vx: 0, vz: 0, yaw: 0, grounded: true, gliding: false, landT: 9, landV: 0, ...m }), away = at({ x: 0, y: 90, z: 0 }), sec = (P, s) => { const ev = []; for (let i = 0; i < s * 60; i++) ev.push(...stepToys(P, dt)); return ev; };
+  const row = BELLS.filter((b) => b.row === 0), notes = []; for (let i = 0; i < row.length - 1; i++) for (let k = 0; k < 10; k++) { const a = row[i], b = row[i + 1], q = k / 10; notes.push(...stepToys(at({ x: a.x + (b.x - a.x) * q, y: a.y + (b.y - a.y) * q, z: a.z + (b.z - a.z) * q }, { vx: 1 }), dt).filter((e) => e.kind === 'bell').map((e) => e.o.note)); }
+  assert.deepEqual(notes, TOYS.scale); // пробіг уздовж ряду — кожна нота раз і по черзі
+  const b = BELLS[0]; sec(away, 1); assert.equal(sec(at(b), 2).filter((e) => e.o === b).length, 1); sec(away, 0.1); assert.equal(sec(at(b), 1).filter((e) => e.o === b).length, 1);
+  const f = DANDELIONS[0]; assert.equal(sec(at(f), 1).filter((e) => e.o === f).length, 1); assert.equal(f.full, 0); sec(away, TOYS.regrow + TOYS.grow + 0.2); assert.equal(f.full, 1);
+  const q = PUDDLES[0]; assert.equal(sec(at(q), 1).filter((e) => e.kind === 'splash').length, 1); sec(away, 0.1); const jump = stepToys(at(q, { landT: 0, landV: 9 }), dt).find((e) => e.kind === 'splash'); assert.ok(jump.k > 1); resetToys();
+});
