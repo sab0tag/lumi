@@ -230,3 +230,8 @@ test('кожна репліка має запис, зайвих немає', () 
   assert.deepEqual(fsv.readdirSync(D).filter((f) => f.endsWith('.mp3')).sort(), ids.map((i) => i + '.mp3')); for (const i of ids) assert.ok(fsv.statSync(new URL(i + '.mp3', D)).size > 8000, i);
   assert.equal(gain('  Integrated loudness:\n    I:         -23.3 LUFS\n'), 5.3); assert.equal(gain('    I:         -70.0 LUFS'), null); assert.equal(gain(''), null);
 });
+import * as Txt from '../web/js/texts.js';
+test('камені й брама озвучені для кожного порядку пробудження', () => {
+  const ids = new Set(voiceLines().map((r) => r.id)), said = (t, x) => assert.ok(ids.has(lineId('', spoken(t, x))), t + ' ' + x);
+  for (const i of [0, 1, 2]) for (const last of [false, true]) for (const touch of [false, true]) said(...Txt.stoneWoke(i, last, touch)); for (const g of [...Txt.STONE_GOAL, Txt.GATE_GOAL]) said('', g); said(...Txt.GATE_OPEN);
+});

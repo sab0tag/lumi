@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import { FRIENDS } from '../web/js/chapter.js';
 import { INTRO, MEMORIES } from '../web/js/world.js';
+import { stoneWoke, STONE_GOAL, GATE_GOAL, GATE_OPEN } from '../web/js/texts.js';
 import { spoken, lineId } from '../web/js/voice.js';
 const MOOD = { Рося: ['ніжно, трохи розгублено', 'лагідна підказка', 'щире здивування й радість'], Сплюша: ['жваво, по-дитячому, «угу» як совеня', 'пошепки, як таємницю', 'захват: уперше летить'], Клен: ['бадьоро, запрошує на свято', 'приязно, просто', 'тепло; після «заплющ очі» пауза'] };
 export function voiceLines() {
@@ -13,6 +14,10 @@ export function voiceLines() {
   add('', INTRO.title, INTRO.text, 'початок казки, тихо й таємничо'); out.at(-1).say = `${INTRO.title}. ${INTRO.text}`; // тире лишаємо: воно дає паузу перед «ні»
   for (const m of MEMORIES) add('', m.title, m.text, 'казка на ніч, повільно');
   add('', 'Світ пам\'ятає', 'Зорі почули твою пісню', 'урочисто й тихо'); add('', 'Долина прокинулась', 'Кінець першого розділу. Твоя доброта лишилася тут назавжди', 'тепло, з усмішкою'); add('', 'Долина згадала все', 'Світлячки оселилися в кроні Великого Дерева. Дякую, що нікого не забуто', 'вдячно, тихо');
+  // камінь може прокинутись і останнім, а підказка про крила різна для клавіш і дотику; тире лишаємо в записі заради паузи
+  const keep = (title, text, mood) => { add('', title, text, mood); if (/[—–]/.test(text)) out.at(-1).say = title ? `${title}. ${text}` : text; };
+  keep(...stoneWoke(0, false, false), 'диво щойно сталося'); keep(...stoneWoke(0, false, true), 'диво щойно сталося'); for (const i of [1, 2]) keep(...stoneWoke(i, false), 'диво щойно сталося'); for (const i of [0, 1, 2]) keep(...stoneWoke(i, true), 'урочисто, кличе вперед');
+  for (const g of STONE_GOAL) keep('', g, 'спокійно, запрошує'); keep('', GATE_GOAL, 'таємничо, запрошує'); keep(...GATE_OPEN, 'тепло, з усмішкою');
   return out;
 }
 if (process.argv[1]?.endsWith('voice-script.js')) {
