@@ -3,13 +3,14 @@
 // node tools/voice-script.js --collect  — знайти записи <код>.mp3 у web/assets/voice і скласти lines.json
 import fs from 'node:fs';
 import { FRIENDS } from '../web/js/chapter.js';
-import { MEMORIES } from '../web/js/world.js';
+import { INTRO, MEMORIES } from '../web/js/world.js';
 import { spoken, lineId } from '../web/js/voice.js';
 const MOOD = { Рося: ['ніжно, трохи розгублено', 'лагідна підказка', 'щире здивування й радість'], Сплюша: ['жваво, по-дитячому, «угу» як совеня', 'пошепки, як таємницю', 'захват: уперше летить'], Клен: ['бадьоро, запрошує на свято', 'приязно, просто', 'тепло; після «заплющ очі» пауза'] };
 export function voiceLines() {
   const out = [], add = (who, title, text, mood) => { const t = spoken(who ? '' : title, text); out.push({ id: lineId(who, t), who, text: t, mood }); };
   for (const F of FRIENDS) [F.ask, F.remind, F.thanks].forEach((x, i) => add(F.name, '', x, MOOD[F.name][i]));
   for (const F of FRIENDS) { add('', '', F.meet, 'спокійно, запрошує'); for (const n of [0, 1, 2]) add('', '', F.find(n), 'спокійно, підбадьорює'); add('', '', F.back, 'радісно'); }
+  add('', INTRO.title, INTRO.text, 'початок казки, тихо й таємничо'); out.at(-1).say = `${INTRO.title}. ${INTRO.text}`; // тире лишаємо: воно дає паузу перед «ні»
   for (const m of MEMORIES) add('', m.title, m.text, 'казка на ніч, повільно');
   add('', 'Світ пам\'ятає', 'Зорі почули твою пісню', 'урочисто й тихо'); add('', 'Долина прокинулась', 'Кінець першого розділу. Твоя доброта лишилася тут назавжди', 'тепло, з усмішкою'); add('', 'Долина згадала все', 'Світлячки оселилися в кроні Великого Дерева. Дякую, що нікого не забуто', 'вдячно, тихо');
   return out;

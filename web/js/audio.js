@@ -56,11 +56,16 @@ function build() {
 }
 let quiet = false; const loud = () => (muted ? 0 : quiet ? 0.3 : 0.75);
 export function mute(m) { muted = m; if (ac) master.gain.setTargetAtTime(loud(), ac.currentTime, 0.05); }
+const CLIP_SLACK = 1500; // мс понад довжину запису
 /** Записана репліка: повз загальну гучність, бо музика в цей час відступає. Повертає, як її спинити. */
 export function clip(url, began, ended) {
-  let src = null, off = false; const over = () => { if (!off) { off = true; ended(); } };
-  fetch(url).then((r) => { if (!r.ok) throw Error(`${r.status}`); return r.arrayBuffer(); }).then((b) => ac.decodeAudioData(b)).then((b) => { if (off) return; src = ac.createBufferSource(); src.buffer = b; src.connect(ac.destination); src.onended = over; src.start(); began(); }).catch((e) => { note('репліка: ' + e.message); over(); });
-  return () => { off = true; try { src?.stop(); } catch { /* уже скінчилася */ } };
+  let src = null, off = false, watch = 0; const halt = () => { off = true; clearInterval(watch); try { src?.stop(); } catch { /* уже скінчилася */ } }, over = () => { if (!off) { halt(); ended(); } };
+  fetch(url).then((r) => { if (!r.ok) throw Error(`${r.status}`); return r.arrayBuffer(); }).then((b) => ac.decodeAudioData(b)).then((b) => {
+    if (off) return; const c = ac, from = c.currentTime; let since = 0; src = c.createBufferSource(); src.buffer = b; src.connect(c.destination); src.onended = over; src.start();
+    // Контекст може зависнути або його зберуть заново, і тоді onended не прийде. Почалася — коли пішов час; не скінчилася вчасно — відпускаємо.
+    watch = setInterval(() => { if (c !== ac) return over(); if (!since) { if (c.currentTime > from) { since = performance.now(); began(); } } else if (performance.now() - since > b.duration * 1000 + CLIP_SLACK) { note('репліка зависла'); over(); } }, 60);
+  }).catch((e) => { note('репліка: ' + e.message); over(); });
+  return halt;
 }
 /** Поки хтось говорить, музика й вітер відступають. */
 export function duck(on) { if (on === quiet) return; quiet = on; if (ac) master.gain.setTargetAtTime(loud(), ac.currentTime, on ? 0.12 : 0.5); }
