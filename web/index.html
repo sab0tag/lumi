@@ -40,8 +40,9 @@ h1,h2,#sayT{font-family:Philosopher,Georgia,serif;margin:0;font-weight:700}
 <div id="menu" role="dialog" aria-label="Меню"><div><h2>Перепочинок</h2><dl><dt class="k">WASD, стрілки</dt><dd class="k">рух, з Shift — швидше, у польоті — піке</dd><dt class="k">Миша, коліщатко</dt><dd class="k">огляд і відстань</dd><dt class="k">Пробіл</dt><dd class="k">стрибок; у повітрі — помах; тримати — ширяти</dd><dt class="k">E</dt><dd class="k">взаємодія</dd><dt class="k">1, 2, 3</dt><dd class="k">ноти, грають будь-де</dd><div class="t"><dt>Ліва половина</dt><dd>рух</dd><dt>Права половина</dt><dd>огляд</dd><dt>Крила</dt><dd>стрибок; у повітрі — помах; тримати — ширяти; тримати й потягнути вниз — піке</dd></div></dl>
 <div id="gfx"><span>Графіка</span><button data-q="auto">Авто</button><button data-q="low">Низька</button><button data-q="medium">Середня</button><button data-q="high">Висока</button><small id="gfxN"></small></div>
 <button id="resume">Продовжити</button><button id="mute">Вимкнути звук</button><button id="wipe">Почати спочатку</button><div id="wipeQ" hidden><p>Світ забуде тебе: камені заснуть, квіти на стежках зникнуть.</p><button id="wipeY">Так, забути все</button><button id="wipeN">Ні</button></div></div></div>
+<script type="module" src="js/loader.js"></script>
 <script type="module">
 addEventListener('error',e=>fail(e.message));addEventListener('unhandledrejection',e=>fail(e.reason));
-function fail(m){if(document.body.className)return;document.getElementById('sub').textContent='Долина не змогла прокинутися на цьому пристрої. Потрібен браузер із WebGL 2 і доступ до мережі; на старих Mac зазвичай працює Firefox.';document.getElementById('start').textContent='Не вдалося завантажити';console.error(m)}
+function fail(m){if(document.body.className)return;document.getElementById('ld')?.remove();document.getElementById('sub').textContent='Долина не змогла прокинутися на цьому пристрої. Потрібен браузер із WebGL 2 і доступ до мережі; на старих Mac зазвичай працює Firefox.';document.getElementById('start').textContent='Не вдалося завантажити';console.error(m)}
 import('./js/main.js').catch(fail);
 </script></body></html>
