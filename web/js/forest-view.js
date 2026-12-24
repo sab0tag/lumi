@@ -34,7 +34,7 @@ export function buildForest(scene) {
   // коло, що розходиться від голосу: видно те, що чути
   const rings = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.visible = false; scene.add(m); return { m, t: 9 }; }); let ri = 0;
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 46, 16, 1, true).translate(0, 23, 0), new THREE.MeshBasicMaterial({ color: '#ffe2a0', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })); beam.visible = false; scene.add(beam);
-  return { organ, stumps, beasts, bubbles, beam, shaking: new Map(),
+  return { warm() { beam.visible = true; for (const s of stumps) s.h.visible = true; }, organ, stumps, beasts, bubbles, beam, shaking: new Map(),
     flash(s, k = 1) { s.f = Math.max(s.f, k); }, hop(i) { if (beasts[i]) beasts[i].hop = 0.4; }, shake(t) { this.shaking.set(t, 1); },
     ring(x, y, z, color = '#fff3c4', big = 9) { const r = rings[ri++ % rings.length]; r.t = 0; r.big = big; r.m.position.set(x, y + 0.25, z); r.m.material.color.set(color); },
     draw(F, cam, t, dt) {

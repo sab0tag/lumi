@@ -23,8 +23,10 @@ const KEYS = { story: KEY, walk: 'lumi.walk.v1' }; // прогулянка ма�
 export const walkState = (raw) => ({ ...sanitize(raw), stones: [0, 1, 2], finale: true, memories: [0, 1, 2], orbs: [], pos: null, chapter: blankChapter() });
 export const load = (kind = 'story') => { const f = kind === 'walk' ? walkState : sanitize; try { return f(JSON.parse(localStorage.getItem(KEYS[kind]))); } catch { return f(null); } };
 export const store = (s, kind = 'story') => { try { localStorage.setItem(KEYS[kind], JSON.stringify(s)); return true; } catch { return false; } };
-const FOREST = 'lumi.forest.v1'; // кожна мапа має своє збереження: старі не змінюються, коли додаємо нову
-export const loadForest = () => { try { return forestState(JSON.parse(localStorage.getItem(FOREST))); } catch { return forestState(null); } };
-export const storeForest = (s) => { try { localStorage.setItem(FOREST, JSON.stringify(s)); return true; } catch { return false; } };
-export const wipeForest = () => { try { localStorage.removeItem(FOREST); } catch { /* сховище недоступне */ } return forestState(null); };
-export const wipe = () => { wipeForest(); try { localStorage.removeItem(KEY); } catch { /* сховище недоступне */ } return blank(); };
+/** Кожна мапа має своє збереження lumi.<мапа>.v1: старі не змінюються, коли додаємо нову. */
+export const MAPS = ['forest', 'lake', 'village', 'isles']; const slot = (id) => `lumi.${id}.v1`;
+export const loadMap = (id, read) => { try { return read(JSON.parse(localStorage.getItem(slot(id)))); } catch { return read(null); } };
+export const storeMap = (id, s) => { try { localStorage.setItem(slot(id), JSON.stringify(s)); return true; } catch { return false; } };
+export const wipeMap = (id) => { try { localStorage.removeItem(slot(id)); } catch { /* сховище недоступне */ } };
+export const loadForest = () => loadMap('forest', forestState);
+export const wipe = () => { MAPS.forEach(wipeMap); try { localStorage.removeItem(KEY); } catch { /* сховище недоступне */ } return blank(); };

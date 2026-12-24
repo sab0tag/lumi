@@ -21,7 +21,7 @@ test('увесь ліс проходиться пішки, Орган чекає
     const O = W.STUMPS.filter((s) => s.g === 3)[2]; assert.ok(walk(O.x, O.z, 0.4, 20)); assert.equal(F.E[3].k, 0); const hub = () => walk(0, 10.5, 1.5, 30) || walk(-8, 6, 2, 20);
     for (const g of [...order, 3]) { hub(); const G = W.GLADES[g], cx = G.x, cz = G.organ ? G.z + 10 : G.z; if (g === 2) assert.ok(walk(-9, 5, 1.5, 20) && walk(-10, -14, 2, 20)); assert.ok(walk(cx, cz, 1.2, 40), `галявина ${G.name}`);
       for (const n of G.song) { const s = W.STUMPS.find((q) => q.g === g && q.k === n); assert.ok(walk(s.x, s.z, 0.35, 12), `${G.name}: пеньок ${n}`); assert.ok(walk(cx, cz, 0.8, 12)); } assert.equal(F.E[g].state, 'done', G.name); if (g === 2) assert.ok(walk(-10, -14, 2, 20) && walk(-9, 5, 1.5, 20)); }
-    assert.equal(done, 4); assert.equal(F.next, -1); assert.ok(calls > 2); assert.deepEqual(F.report().map((r) => r.misses), [0, 0, 0, 0]);
+    assert.equal(done, 4); assert.equal(F.next, -1); assert.ok(calls > 2); assert.deepEqual(F.report().map((r) => r[2]), [0, 0, 0, 0]);
   }
 });
 test('пробіг по чужому пеньку — гра, зупинка — відповідь', () => {
