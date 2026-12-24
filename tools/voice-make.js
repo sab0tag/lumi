@@ -4,9 +4,10 @@
 // ELEVENLABS_API_KEY=… node tools/voice-make.js --voices           — які голоси є в акаунті
 // ELEVENLABS_API_KEY=… node tools/voice-make.js --try              — по одній репліці на роль, щоб послухати
 // ELEVENLABS_API_KEY=… node tools/voice-make.js                    — усі, яких іще немає; --only=код,код — перезаписати вибрані
+// node tools/voice-make.js --level                                 — вирівняти гучність усіх записів (потрібен ffmpeg)
 // Голоси ролей: tools/voice-cast.json — { "Рося": "voice_id", "Сплюша": …, "Клен": …, "Оповідач": … }
 import fs from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,6 +38,13 @@ async function askKey() {
   const key = cleanKey(await secret('Встав ключ ElevenLabs і натисни Enter (на екрані нічого не з\'явиться): ')); if (!/^[\x21-\x7e]+$/.test(key)) { console.error('Ключ порожній або з зайвими символами, нічого не збережено'); process.exitCode = 1; return; }
   if (!(await check({ 'xi-api-key': key }))) { console.error('Не збережено.'); return; } fs.writeFileSync(HOME_ENV, `ELEVENLABS_API_KEY=${key}\n`, { mode: 0o600 }); fs.chmodSync(HOME_ENV, 0o600); console.log('Збережено в ~/.lumi.env');
 }
+/** Голоси різняться гучністю до 19 дБ: зводимо кожен запис до −18 LUFS, моно. Без ffmpeg лишаємо як є. */
+export const gain = (log, to = -18) => { const m = [...String(log).matchAll(/^\s+I:\s+(-?[\d.]+) LUFS/gm)].at(-1); return m && +m[1] > -60 ? Math.round((to - m[1]) * 100) / 100 : null; };
+function level(file) {
+  const m = spawnSync('ffmpeg', ['-hide_banner', '-i', file, '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' }); if (m.error) return '(немає ffmpeg, гучність не вирівняно)'; const g = gain(m.stderr); if (g === null) return '(гучність не виміряно)';
+  const tmp = file + '.tmp.mp3', q = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', file, '-af', `volume=${g}dB,alimiter=limit=0.84:level=false`, '-ac', '1', '-ar', '44100', '-b:a', '96k', tmp]); if (q.status !== 0) { fs.rmSync(tmp, { force: true }); return '(гучність не вирівняно)'; } fs.renameSync(tmp, file); return `${g > 0 ? '+' : ''}${g} дБ`;
+}
+if (process.argv[1]?.endsWith('voice-make.js') && process.argv.includes('--level')) { for (const f of fs.readdirSync(DIR)) if (f.endsWith('.mp3')) console.log(f, level(fileURLToPath(new URL(f, DIR)))); process.exit(); }
 async function main() {
   if (process.argv.includes('--key')) return askKey();
   const key = findKey(); if (!key) { console.error('Ключа немає: ні змінної ELEVENLABS_API_KEY, ні файлу ~/.lumi.env. Додати: node tools/voice-make.js --key'); process.exit(1); } const headers = { 'xi-api-key': key };
@@ -46,7 +54,11 @@ async function main() {
   const only = (process.argv.find((a) => a.startsWith('--only=')) ?? '').slice(7).split(',').filter(Boolean), rows = plan(voiceLines(), { have: (id) => fs.existsSync(new URL(id + '.mp3', DIR)), only, sample: process.argv.includes('--try') });
   const lost = [...new Set(rows.map((r) => r.who || 'Оповідач'))].filter((w) => !cast[w]); if (lost.length) { console.error('Немає голосу для:', lost.join(', ')); process.exit(1); }
   console.log(`Записую ${rows.length} реплік, символів: ${rows.reduce((a, r) => a + request(r, 'x').body.text.length, 0)}`);
-  for (const r of rows) { const { url, body } = request(r, cast[r.who || 'Оповідач']), q = await fetch(url, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); if (!q.ok) { console.error(`${r.id}: ${q.status} ${(await q.text()).slice(0, 300)}`); process.exitCode = 1; break; } fs.writeFileSync(new URL(r.id + '.mp3', DIR), Buffer.from(await q.arrayBuffer())); console.log('✓', r.id, r.who || 'Оповідач'); }
+  let stop = false; const queue = [...rows], one = async (r) => {
+    const { url, body } = request(r, cast[r.who || 'Оповідач']), q = await fetch(url, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!q.ok) { stop = true; console.error(`${r.id}: ${q.status} ${(await q.text()).slice(0, 300)}`); process.exitCode = 1; return; } const out = fileURLToPath(new URL(r.id + '.mp3', DIR)); fs.writeFileSync(out, Buffer.from(await q.arrayBuffer())); console.log('✓', r.id, r.who || 'Оповідач', level(out));
+  };
+  await Promise.all([0, 1].map(async () => { while (queue.length && !stop) await one(queue.shift()); }));
   execFileSync(process.execPath, [fileURLToPath(new URL('voice-script.js', import.meta.url)), '--collect'], { stdio: 'inherit' });
 }
 if (process.argv[1]?.endsWith('voice-make.js')) await main();
