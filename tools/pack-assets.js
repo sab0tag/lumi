@@ -1,6 +1,6 @@
 // npm run pack: assets-src/*.glb → web/assets/*.glb (gltfpack + meshopt), потім звірка кожної сітки з оригіналом.
 // Крок окремий: оригінали не змінюються, а якщо моделі відхилилися понад межу, команда завершується з помилкою. `--check` лише звіряє.
-import { readFileSync, writeFileSync, mkdtempSync, rmSync, mkdirSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync, mkdtempSync, rmSync, mkdirSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { brotliCompressSync } from 'node:zlib';
@@ -12,7 +12,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), SRC = join(ROOT, 'assets-src'), OUT = join(ROOT, 'web/assets');
-const NAMES = ['bunny', 'nature', 'tree', 'house'], LIMIT = { pos: 0.1, normal: 3, color: 0.006 }; // % від розміру моделі, градуси, частка яскравості
+const only = process.argv.slice(2).filter((a) => !a.startsWith('--')), NAMES = readdirSync(SRC).filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -4)).filter((f) => !only.length || only.includes(f)); // без назв — усі моделі
+const LIMIT = { pos: 0.1, normal: 3, color: 0.006 }; // % від розміру моделі, градуси, частка яскравості
 
 /** gltfpack викидає невідомі атрибути, тому _C (колір і затінення) на час пакування стає COLOR_0. */
 function renameColor(src) {
@@ -24,7 +25,7 @@ function renameColor(src) {
 }
 async function pack(tmp, f) {
   const i = join(tmp, f + '.glb'); writeFileSync(i, renameColor(readFileSync(join(SRC, f + '.glb'))));
-  await promisify(execFile)(process.execPath, [join(ROOT, 'node_modules/gltfpack/cli.js'), '-i', i, '-o', join(OUT, f + '.glb'), '-kn', '-km', ...(f === 'bunny' ? ['-vpf'] : ['-vp', '14']), '-cc']);
+  await promisify(execFile)(process.execPath, [join(ROOT, 'node_modules/gltfpack/cli.js'), '-i', i, '-o', join(OUT, f + '.glb'), '-kn', '-km', ...(['bunny', 'proto-hero'].includes(f) ? ['-vpf'] : ['-vp', '14']), '-cc']);
 }
 async function meshes(file) {
   const b = readFileSync(file), g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), ''), out = {};

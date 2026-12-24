@@ -5,7 +5,8 @@ const V = 'varying vec2 u;void main(){u=position.xy*.5+.5;gl_Position=vec4(posit
 const COMMON = `varying vec2 u;uniform sampler2D tC,tD;uniform vec2 px;uniform mat4 iP,iV;uniform vec2 nf;float lin(float d){return nf.x*nf.y/(nf.y-d*(nf.y-nf.x));}vec3 vp(vec2 q){float d=texture2D(tD,q).r;vec4 p=iP*vec4(vec3(q,d)*2.-1.,1.);return p.xyz/p.w;}float ign(vec2 p){return fract(52.98*fract(dot(p,vec2(.0671,.00584))));}\n`;
 const pass = (f, u, defines = {}) => new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: COMMON + f, uniforms: u, depthTest: false, depthWrite: false, defines });
 export class Post {
-  constructor(gl) {
+  /** grade — власна кольорокорекція замість ігрової (прототипи). */
+  constructor(gl, grade) {
     this.gl = gl; this.scene = new THREE.Scene(); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))); this.quad.frustumCulled = false; this.scene.add(this.quad);
     const s = this.s = { tC: { value: null }, tD: { value: null }, tB: { value: null }, tR: { value: null }, tA: { value: null }, px: { value: new THREE.Vector2() }, iP: { value: new THREE.Matrix4() }, iV: { value: new THREE.Matrix4() }, nf: { value: new THREE.Vector2() }, sun: { value: new THREE.Vector3() }, ray: { value: 0 }, rayC: { value: new THREE.Color() }, mist: { value: new THREE.Color() }, mistK: { value: 0.3 }, dir: { value: new THREE.Vector2() }, step: { value: 0 }, eye: { value: new THREE.Vector3() }, focus: { value: 0 }, uSun: U.uSun, uTime: U.uTime, uNoise: U.uNoise, uDawn: U.uDawn };
     this.bright = pass(`uniform vec3 sun;uniform float ray;void main(){vec3 c=vec3(0.);float sk=0.;for(int i=0;i<4;i++){vec2 q=u+(vec2(i&1,i>>1)-.5)*px*2.;vec3 k=min(texture2D(tC,q).rgb,vec3(4.));c+=k;sk+=step(.99999,texture2D(tD,q).r)*min(1.5,dot(k,vec3(.4)));}c*=.25;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.85,1.7,l),sk*.25*smoothstep(.75,.0,distance((u-sun.xy)*vec2(px.y/px.x,1.),vec2(0.))));}`, s);
@@ -27,8 +28,8 @@ export class Post {
       #ifdef BLOOM
         c+=texture2D(tB,u).rgb*.55;
       #endif
-      c*=mix(1.12,.98,uDawn);vec3 k=max(c-.55,0.);c=min(c,.55)+.45*(1.-exp(-k/.45));float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,1.07);c=mix(c*vec3(.93,.95,1.07),c*vec3(1.05,1.,.93),smoothstep(.0,.65,g));
-      vec2 q=(u-.5);c*=1.-dot(q,q)*.5;c=max(c,0.);c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));gl_FragColor=vec4(c+(ign(gl_FragCoord.xy)-.5)/255.,1.);}`, s);
+      ${grade ?? `c*=mix(1.12,.98,uDawn);vec3 k=max(c-.55,0.);c=min(c,.55)+.45*(1.-exp(-k/.45));float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,1.07);c=mix(c*vec3(.93,.95,1.07),c*vec3(1.05,1.,.93),smoothstep(.0,.65,g));
+      vec2 q=(u-.5);c*=1.-dot(q,q)*.5;`}c=max(c,0.);c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));gl_FragColor=vec4(c+(ign(gl_FragCoord.xy)-.5)/255.,1.);}`, s);
   }
   configure(q, w, h) {
     this.q = q; for (const k of ['main', 'A', 'B', 'C', 'R', 'R2', 'O', 'O2']) this[k]?.dispose(); const rt = (a, b, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, a | 0), Math.max(1, b | 0), { type: H, depthBuffer: false, ...o });
