@@ -40,9 +40,9 @@ export function createForest(saved = null) {
       // пробіг по пеньку — бавиться, зупинився — відповідає
       return out;
     },
+    get done() { return F.next < 0; }, get begun() { return E.some((e) => e.k); },
     /** Для дорослого, який спостерігає за грою дитини. */
-    report: () => GLADES.map((g, i) => ({ name: g.name, sec: Math.round(F.spent[i]), misses: E[i].misses, plays: E[i].plays, done: E[i].state === 'done' })),
+    report: () => GLADES.map((g, i) => [g.name + (E[i].state === 'done' ? ' ✓' : ''), Math.round(F.spent[i]), E[i].misses, E[i].plays]),
   }; return F;
 }
-/** Гучність і бік голосу, що кличе: yaw — куди дивиться камера. */
-export function hear(p, yaw, s) { const dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz) || 1, right = (-Math.cos(yaw) * dx + Math.sin(yaw) * dz) / d; return { gain: 0.03 + 0.2 / (1 + (d / 14) ** 2), pan: Math.max(-0.85, Math.min(0.85, right * 0.85)), d }; }
+export { hear } from './hear.js';
