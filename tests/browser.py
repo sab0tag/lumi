@@ -37,6 +37,8 @@ SH={
  'bells':(0,"L.hold(true);document.getElementById('walk').click();L.run(8);const b=L.toys.BELLS;L.tp(b[2].x,b[2].z);L.cam(Math.atan2(b[7].x-b[2].x,b[7].z-b[2].z)+.35,.16,5);L.run(.12);L.draw(20)"),
  'fluff':(0,"L.hold(true);document.getElementById('walk').click();L.run(8);const f=L.toys.DANDELIONS[0];L.tp(f.x-2.2,f.z);L.cam(Math.PI/2,.14,4.5);L.run(.45,{my:-1});L.run(.5);L.draw(20)"),
  'puddle':(0,"L.hold(true);document.getElementById('walk').click();L.run(8);const q=L.toys.PUDDLES[0];L.tp(q.x,q.z-.3);L.cam(2.6,.32,5);L.run(.3);L.s.P.y+=.9;L.s.P.grounded=false;L.run(.42);L.draw(4)"),
+ 'lotus':(0,"L.hold(true);document.getElementById('walk').click();L.run(8);const f=L.toys.LOTUSES[0],p=W.POND,a=Math.atan2(f.x-p.x,f.z-p.z);L.tp(f.x+Math.sin(a+1.4)*1.8,f.z+Math.cos(a+1.4)*1.8);L.run(1.4);L.cam(a+Math.PI-.1,.22,4.6);L.run(.1);L.draw(20)"),
+ 'owl':(0,"L.hold(true);document.getElementById('walk').click();L.run(8);const f=L.toys.OWLS[0];L.tp(f.x+1.9,f.z+1.2);L.cam(Math.atan2(-1.9,-1.2)+.5,.12,4.5);L.run(.35);L.draw(20)"),
  'walk':(0,"L.hold(true);document.getElementById('walk').click();L.run(8);L.tp(0,40);L.cam(Math.PI,.14,6);L.run(1);L.draw()"),
  'asleep':(0,"L.hold(true);document.getElementById('walk').click();L.run(5);L.evening();L.live(true);L.run(9);L.rig.yaw=L.s.P.yaw+Math.PI;L.rig.dist=3.2;L.rig.pitch=-.05;L.run(1.5);L.shot()"),
  'bedtime':(0,"L.hold(true);document.getElementById('walk').click();L.run(5);L.evening();L.live(true);L.run(9);L.shot()"),
@@ -66,7 +68,7 @@ Object.assign(L.s.P,{y:L.s.P.y+6,grounded:false,airT:1});let up=L.s.P.y;for(let 
 L.tp(W.STONES[0].x+2,W.STONES[0].z+2);L.run(.1);ok('камінь відгукується сам',L.world.stones[0].pulse>.5&&!L.s.duet);
 const c=W.CREATURES[3];L.tp(c.x+1,c.z);L.run(3);ok('звірятко радіє без кнопки',Object.keys(L.s.S.bonds).length>0);
 L.tp(0,40);L.run(2,{my:-1});ok('під лапками ростуть квіти',L.s.S.blossoms.length>0);
-const T=L.toys,b=T.BELLS[0],f=T.DANDELIONS[0],q=T.PUDDLES[0];L.tp(b.x,b.z);L.run(.1);ok('дзвоник гойдається',b.ring>.8);L.tp(f.x,f.z);L.run(.1);ok('кульбаба розлітається',f.full===0);L.tp(q.x,q.z);L.run(.1);ok('калюжа хлюпає',q.in);
+const T=L.toys,b=T.BELLS[0],f=T.DANDELIONS[0],q=T.PUDDLES[0];L.tp(b.x,b.z);L.run(.1);ok('дзвоник гойдається',b.ring>.8);L.tp(f.x,f.z);L.run(.1);ok('кульбаба розлітається',f.full===0);L.tp(q.x,q.z);L.run(.1);ok('калюжа хлюпає',q.in);const lo=T.LOTUSES[0],ow=T.OWLS[0];L.tp(lo.x+1.4,lo.z);L.run(1.5);ok('лотос розкривається',lo.open===1);L.tp(ow.x+2,ow.z);L.run(.2);ok('совеня радіє',ow.joy>1&&L.s.S.bonds['Совеня']===1);
 Object.assign(L.s.P,{x:0,z:95,y:5,grounded:false});L.run(7);ok('падіння м\\'яко повертає',L.s.P.grounded&&L.s.mode==='play');
 $('menuB').click();ok('у меню є «Час спати», немає стирання',!gone('sleep')&&gone('wipe'));$('sleep').click();L.run(8);ok('вечір: Лумі засинає, світ темніє',L.s.mode==='evening'&&L.s.wake>.95&&L.s.dawn<.35);L.run(7);
 ok('повернулись на заставку',L.s.mode==='title'&&!L.s.walking&&document.body.className==='ready');ok('пригода не змінилась',localStorage['lumi.v1']===before);ok('квіти прогулянки збережено',JSON.parse(localStorage['lumi.walk.v1']).blossoms.length>0);

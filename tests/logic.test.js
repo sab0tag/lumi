@@ -127,10 +127,10 @@ test('лапа на опорі не ковзає: крок, біг, спринт
   }
 });
 
-import { BELLS, PUDDLES, DANDELIONS, stepToys, resetToys } from '../web/js/toys.js'; import { TOYS } from '../web/js/config.js';
+import { BELLS, PUDDLES, DANDELIONS, LOTUSES, OWLS, stepToys, resetToys } from '../web/js/toys.js'; import { TOYS } from '../web/js/config.js';
 test('іграшки прогулянки стоять там, де до них можна дійти', () => {
   assert.equal(BELLS.length, TOYS.rows.length * TOYS.scale.length); assert.equal(PUDDLES.length, TOYS.puddles); assert.equal(DANDELIONS.length, TOYS.patches * TOYS.perPatch);
-  for (const o of [...BELLS, ...PUDDLES, ...DANDELIONS]) {
+  for (const o of [...BELLS, ...PUDDLES, ...DANDELIONS, ...LOTUSES]) {
     const n = JSON.stringify([o.x, o.z].map((v) => +v.toFixed(1))); assert.ok(Math.abs(o.y - W.terrain(o.x, o.z)) < 0.01, `не на землі ${n}`); assert.ok(Math.hypot(o.x - W.POND.x, o.z - W.POND.z) > W.POND.r + 1, `у воді ${n}`);
     assert.ok(!W.SOLIDS.some((s) => o.y < s.top && o.y > s.y0 && Math.hypot(s.x - o.x, s.z - o.z) < W.girth(s, o.y) + 0.2), `у перешкоді ${n}`);
   }
@@ -142,4 +142,9 @@ test('іграшки відгукуються раз на дотик і відн
   const b = BELLS[0]; sec(away, 1); assert.equal(sec(at(b), 2).filter((e) => e.o === b).length, 1); sec(away, 0.1); assert.equal(sec(at(b), 1).filter((e) => e.o === b).length, 1);
   const f = DANDELIONS[0]; assert.equal(sec(at(f), 1).filter((e) => e.o === f).length, 1); assert.equal(f.full, 0); sec(away, TOYS.regrow + TOYS.grow + 0.2); assert.equal(f.full, 1);
   const q = PUDDLES[0]; assert.equal(sec(at(q), 1).filter((e) => e.kind === 'splash').length, 1); sec(away, 0.1); const jump = stepToys(at(q, { landT: 0, landV: 9 }), dt).find((e) => e.kind === 'splash'); assert.ok(jump.k > 1); resetToys();
+});
+test('лотос розкривається поруч і стуляється, совеня радіє з паузою', () => {
+  resetToys(); assert.equal(LOTUSES.length, TOYS.lotuses); assert.equal(OWLS.length, TOYS.owls); const near = (o, d) => ({ x: o.x + d, y: o.y, z: o.z, vx: 0, vz: 0, yaw: 0, grounded: true, gliding: false, landT: 9, landV: 0 }), sec = (P, s) => { const ev = []; for (let i = 0; i < s * 60; i++) ev.push(...stepToys(P, dt)); return ev; };
+  const f = LOTUSES[0]; assert.equal(sec(near(f, 1.5), 3).filter((e) => e.o === f).length, 1); assert.equal(f.open, 1); sec(near(f, 3.5), 1); assert.equal(f.open, 1); sec(near(f, 30), 1.2); assert.equal(f.open, 0);
+  const b = OWLS[0]; assert.equal(sec(near(b, 2), TOYS.owlRest - 1).filter((e) => e.o === b).length, 1); assert.equal(sec(near(b, 2), 1.5).filter((e) => e.o === b).length, 1); assert.ok(b.y > W.terrain(b.x, b.z) + 0.4); resetToys();
 });
