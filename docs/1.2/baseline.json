@@ -1,0 +1,35 @@
+{
+ "slip": {
+  "крок": {
+   "speed": 2.73,
+   "percent": 91
+  },
+  "біг": {
+   "speed": 7.59,
+   "percent": 87
+  },
+  "спринт": {
+   "speed": 10.82,
+   "percent": 88
+  }
+ },
+ "frame": {
+  "low": {
+   "calls": 164,
+   "tris": 627762
+  },
+  "medium": {
+   "calls": 200,
+   "tris": 854503
+  },
+  "high": {
+   "calls": 205,
+   "tris": 1076195
+  }
+ },
+ "geometries": 146,
+ "materials": 91,
+ "geometryMB": 16.6,
+ "requests": 33,
+ "worldBuildMs": 1397
+}
