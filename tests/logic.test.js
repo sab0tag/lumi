@@ -170,3 +170,16 @@ test('до мешканців і їхніх речей можна дістати
   const U = W.UPDRAFTS[0], T = sp.items[0], p = at(U.x, U.z, beats(2)); let ok = false; for (let i = 0; i < 1200 && !ok; i++) { { const x = U.x - p.x, z = U.z - p.z, l = Math.hypot(x, z) || 1; stepPlayer(p, { ...idle, x: x / l, z: z / l, jump: i === 5, hold: i > 5 }, dt, 2); }; ok = Math.hypot(p.x - T.x, p.z - T.z) < sp.reach && Math.abs(p.y + 0.7 - T.y) < 2.2; } assert.ok(ok, 'пір\'їна в потоці');
   for (const o of sp.items.slice(1)) { const r = goTo(at(sp.at.x, sp.at.z, beats(2)), { x: o.x, z: o.z, y: o.y - 1.2 }, 2, { r: 1.7, max: 60, air: true }); assert.ok(r && !r.falls, `пір'їна на грибі ${o.x}`); }
 });
+
+import { createMood, stepMood, say as speak, TEMPER } from '../web/js/friends.js';
+test('міміка мешканців: сон, пробудження, сміх, моргання, махання й розмова', () => {
+  for (const c of W.CREATURES) assert.ok(TEMPER[c.name], c.name);
+  for (const [k, name] of Object.keys(TEMPER).entries()) for (const fps of [20, 60]) {
+    const m = createMood(name, k + 1), seen = {}, go = (c, sec) => { let words = 0; for (let i = 0; i < sec * fps; i++) { words += stepMood(m, { awake: 1, joy: 0, dist: 99, yaw: 0, up: 0, vy: 0, air: 0, go: false, calls: false, ...c }, 1 / fps); seen[m.act] = 1; for (const [n, v] of Object.entries(m.pose)) assert.ok(Number.isFinite(v) && Math.abs(v) < 4, `${name} ${n} ${v}`); } return words; };
+    go({ awake: 0 }, 2); assert.ok(m.pose.open < 0.05 && !m.pose.happy && m.pose.earLP > 0.9, 'спить'); go({}, 1); assert.ok(m.pose.mouth > 0.5, 'позіхає, прокинувшись');
+    let blinks = 0, was = 1; go({}, 2); for (let i = 0; i < 30 * fps; i++) { go({}, 1 / fps); if (m.pose.open < 0.3 && was >= 0.3) blinks++; was = m.pose.open; } assert.ok(blinks >= 4 && blinks < 40, `моргань ${blinks}`); assert.ok(TEMPER[name].likes.some((a) => seen[a]), 'має витівки');
+    go({ joy: 1 }, 1); assert.ok(m.pose.happy && m.pose.open < 0.1 && m.pose.pawL > 1.5, 'сміється'); go({}, 1); seen.wave = 0; let raised = 0; for (let i = 0; i < 12 * fps; i++) { go({ dist: 8, calls: true }, 1 / fps); raised = Math.max(raised, m.pose.pawR); } assert.ok(seen.wave && raised > 1.8, 'махає');
+    speak(m, 'Озеро повернулося! А мої краплі розкотилися.'); assert.ok(go({ dist: 2 }, 3) >= 5, 'говорить складами'); assert.equal(go({ dist: 2 }, 3), 0);
+    go({ dist: 4, yaw: 0.8 }, 2); assert.ok(m.pose.lookX > 0.4, 'дивиться на Лумі');
+  }
+});
