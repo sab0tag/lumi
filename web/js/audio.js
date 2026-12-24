@@ -65,9 +65,12 @@ export function clip(url, began, ended) {
 /** Поки хтось говорить, музика й вітер відступають. */
 export function duck(on) { if (on === quiet) return; quiet = on; if (ac) master.gain.setTargetAtTime(loud(), ac.currentTime, on ? 0.12 : 0.5); }
 export const pause = (p) => { if (!tap) return; want = !p; if (p) { silent?.pause(); ac?.suspend().catch(() => {}); tell(); } else wake('продовження', navigator.userActivation?.isActive ?? false); };
+let side = null;
+/** Усе, що зазвучить усередині play, чути з одного боку: pan від −1 (ліворуч) до 1. */
+export function from(pan, play) { if (!ac?.createStereoPanner) return play(); side = ac.createStereoPanner(); side.pan.value = pan; side.connect(master); try { play(); } finally { side = null; } }
 function tone(f, t, { type = 'sine', a = 0.005, d = 1.6, g = 0.2, to = null, wet = 0.6, cut = 0 }) {
   if (!live()) return; const o = ac.createOscillator(), e = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d * 0.7);
-  e.gain.setValueAtTime(0.0001, t); e.gain.exponentialRampToValueAtTime(g, t + a); e.gain.exponentialRampToValueAtTime(0.0001, t + a + d); let k = o; if (cut) { const l = ac.createBiquadFilter(); l.frequency.value = cut; o.connect(l); k = l; } k.connect(e); e.connect(master); if (wet) { const w = ac.createGain(); w.gain.value = wet; e.connect(w).connect(rev); } o.start(t); o.stop(t + a + d + 0.05);
+  e.gain.setValueAtTime(0.0001, t); e.gain.exponentialRampToValueAtTime(g, t + a); e.gain.exponentialRampToValueAtTime(0.0001, t + a + d); let k = o; if (cut) { const l = ac.createBiquadFilter(); l.frequency.value = cut; o.connect(l); k = l; } k.connect(e); e.connect(side ?? master); if (wet) { const w = ac.createGain(); w.gain.value = wet; e.connect(w).connect(rev); } o.start(t); o.stop(t + a + d + 0.05);
 }
 export function bell(m, g = 0.2, delay = 0, d = 2) { if (!ac) return; const t = ac.currentTime + delay, f = hz(m); tone(f, t, { g, d }); tone(f * 2.003, t, { g: g * 0.35, d: d * 0.6 }); tone(f * 5.4, t, { g: g * 0.07, d: 0.25 }); }
 export const spirit = (m) => { if (!ac) return; const t = ac.currentTime; tone(hz(m), t, { type: 'triangle', a: 0.04, d: 1.1, g: 0.17, wet: 1 }); tone(hz(m + 12), t, { a: 0.06, d: 0.9, g: 0.05, wet: 1 }); };

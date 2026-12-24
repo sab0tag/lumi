@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as W from '../web/js/forest-world.js';
+import { Echo, ECHO, createForest, hear } from '../web/js/forest.js';
+import { createPlayer, stepPlayer } from '../web/js/player.js';
+const dt = 1 / 60, go = (p, x, z) => { const d = Math.hypot(x - p.x, z - p.z) || 1; return { x: (x - p.x) / d, z: (z - p.z) / d, jump: false, hold: false, sprint: false }; };
+test('ліс: усе стоїть на землі, пеньки вільні й не зливаються', () => {
+  assert.ok(W.TREES.length > 90); for (const o of [...W.STUMPS, ...W.SINGERS, ...W.TREES, W.SPAWN]) assert.ok(Number.isFinite(W.terrain(o.x, o.z)));
+  W.STUMPS.forEach((s, i) => { for (const q of W.STUMPS.slice(i + 1)) assert.ok(Math.hypot(s.x - q.x, s.z - q.z) > 2 * W.STUMP.r + 0.4, `пеньки ${i}`); for (const o of W.SOLIDS) assert.ok(Math.hypot(s.x - o.x, s.z - o.z) > o.r + W.STUMP.r + 0.3, `перешкода біля пенька ${i}`); });
+  for (const g of W.GLADES) { assert.ok(g.song.every((n) => n < g.notes.length)); assert.ok(g.song.every((n, i) => n !== g.song[i - 1]), 'двічі поспіль на той самий пеньок не стати'); assert.deepEqual([...new Set(g.song)].length, g.notes.length); }
+});
+test('пісня: слухати, помилятися без втрат, отримати допомогу', () => {
+  const e = new Echo({ song: [3, 1, 2], blind: true }), run = (s) => { const o = []; for (let i = 0; i < s * 60; i++) { const q = e.step(dt, true); if (q) o.push(q); } return o; };
+  assert.equal(e.press(0), 'free'); assert.deepEqual(run(4).map((q) => q.note), [3, 1, 2]); assert.ok(!e.lit); assert.equal(e.state, 'wait'); assert.equal(e.press(0), 'miss'); assert.equal(e.press(0), 'free', 'під час співу помилок немає'); assert.equal(run(5).length, 3);
+  assert.equal(e.press(3), 'ok'); assert.equal(e.press(3), 'free'); assert.equal(e.press(0), 'miss'); assert.equal(e.k, 1, 'знайдене не губиться'); assert.ok(e.lit); assert.ok(run(5).every((q) => q.lit)); assert.equal(run(ECHO.again + 4).length, 3, 'нагадує сама');
+  e.step(dt, false); assert.equal(e.state, 'idle'); assert.equal(e.press(1), 'ok'); assert.equal(e.press(2), 'done'); assert.equal(e.step(dt, true), null); assert.equal(e.press(0), 'free');
+});
+test('увесь ліс проходиться пішки, Орган чекає на три голоси', () => {
+  for (const order of [[0, 1, 2], [2, 0, 1]]) {
+    const p = createPlayer(W), F = createForest(); let done = 0, calls = 0; const walk = (x, z, r, max) => { for (let i = 0; i < max * 60; i++) { if (Math.hypot(p.x - x, p.z - z) < r) return true; stepPlayer(p, go(p, x, z), dt, 0, W); for (const e of F.step(p, dt, W.STUMPS)) { if (e.how === 'done') done++; if (e.kind === 'call') calls++; } } return false; };
+    const O = W.STUMPS.filter((s) => s.g === 3)[2]; assert.ok(walk(O.x, O.z, 0.4, 20)); assert.equal(F.E[3].k, 0); const hub = () => walk(0, 10.5, 1.5, 30) || walk(-8, 6, 2, 20);
+    for (const g of [...order, 3]) { hub(); const G = W.GLADES[g], cx = G.x, cz = G.organ ? G.z + 10 : G.z; if (g === 2) assert.ok(walk(-9, 5, 1.5, 20) && walk(-10, -14, 2, 20)); assert.ok(walk(cx, cz, 1.2, 40), `галявина ${G.name}`);
+      for (const n of G.song) { const s = W.STUMPS.find((q) => q.g === g && q.k === n); assert.ok(walk(s.x, s.z, 0.35, 12), `${G.name}: пеньок ${n}`); assert.ok(walk(cx, cz, 0.8, 12)); } assert.equal(F.E[g].state, 'done', G.name); if (g === 2) assert.ok(walk(-10, -14, 2, 20) && walk(-9, 5, 1.5, 20)); }
+    assert.equal(done, 4); assert.equal(F.next, -1); assert.ok(calls > 2); assert.deepEqual(F.report().map((r) => r.misses), [0, 0, 0, 0]);
+  }
+});
+test('пробіг по чужому пеньку — гра, зупинка — відповідь', () => {
+  const F = createForest(), G = W.GLADES[0], at = (s, sec) => { const o = []; for (let i = 0; i < sec * 60; i++) o.push(...F.step({ x: s.x, z: s.z, grounded: true }, dt, W.STUMPS)); return o; }, S = W.STUMPS.filter((s) => s.g === 0); at(G, 5);
+  assert.deepEqual(at(S[2], 0.2).map((e) => e.how), ['free']); at(G, 0.2); assert.equal(F.E[0].misses, 0); assert.ok(at(S[2], 0.6).some((e) => e.kind === 'miss')); assert.equal(F.E[0].misses, 1); at(G, 5); at(S[0], 0.1); assert.equal(F.E[0].k, 1);
+  const right = (s) => Math.cos(Math.atan2(G.x, G.z)) * -(s.x - G.x) + Math.sin(Math.atan2(G.x, G.z)) * (s.z - G.z); assert.ok(right(S[0]) < right(S[2]), 'низька нота ліворуч');
+});
+test('голос чути гучніше зблизька й з правильного боку', () => {
+  const p = { x: 0, z: 0 }; assert.ok(hear(p, Math.PI, { x: 5, z: 0 }).gain > hear(p, Math.PI, { x: 40, z: 0 }).gain * 3);
+  // камера дивиться на −z (yaw = π), +x — праворуч
+  assert.ok(hear(p, Math.PI, { x: 9, z: 0 }).pan > 0.6); assert.ok(hear(p, Math.PI, { x: -9, z: 0 }).pan < -0.6); assert.ok(Math.abs(hear(p, Math.PI, { x: 0, z: -9 }).pan) < 0.01);
+});
