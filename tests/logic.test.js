@@ -217,10 +217,16 @@ test('мапу пройдено: історія окремо, знахідки �
   const M = Object.fromEntries(['stones', 'finale', 'memories', 'orbs'].map((k) => [k, S[k]])); assert.ok(!Mission.allFound({ ...sanitize(null), ...M }), 'без друзів історію не завершено');
 });
 
-import { plan, request, parseKey, cleanKey } from '../tools/voice-make.js';
+import { plan, request, parseKey, cleanKey, gain } from '../tools/voice-make.js';
 test('запис реплік: по одній на роль, без повторів, ключа в запиті немає', () => {
   const R = voiceLines(); assert.deepEqual(plan(R, { sample: true }).map((r) => r.who), ['Рося', 'Сплюша', 'Клен', '']); assert.equal(plan(R, { have: () => true }).length, 0); assert.deepEqual(plan(R, { have: () => true, only: [R[3].id] }), [R[3]]); assert.equal(plan(R).length, R.length);
   for (const r of R) { const q = request(r, 'a/b'); assert.ok(q.url.includes('a%2Fb') && q.body.text.endsWith(r.text) && /^\[[a-z, ]+\] /.test(q.body.text) && q.body.language_code === 'uk'); assert.ok(q.body.seed >= 0 && q.body.seed < 4294967296 && !JSON.stringify(q).includes('key')); }
 });
 test('ключ читається з файлу в будь-якому звичному записі', () => { for (const t of ['ELEVENLABS_API_KEY=sk_1', 'A=2\nexport ELEVENLABS_API_KEY="sk_1"\n', "ELEVENLABS_API_KEY = 'sk_1'"]) assert.equal(parseKey(t), 'sk_1'); for (const t of ['', null, 'OTHER=1', '#ELEVENLABS_API_KEY=x']) assert.equal(parseKey(t), ''); });
 test('вставлений ключ очищається від зайвого', () => { for (const t of ['sk_1', ' sk_1\n', '"sk_1"', '\x1b[200~sk_1\x1b[201~', 'export ELEVENLABS_API_KEY=sk_1']) assert.equal(cleanKey(t), 'sk_1'); assert.equal(cleanKey('  '), ''); });
+import fsv from 'node:fs';
+test('кожна репліка має запис, зайвих немає', () => {
+  const D = new URL('../web/assets/voice/', import.meta.url), map = JSON.parse(fsv.readFileSync(new URL('lines.json', D))), ids = voiceLines().map((r) => r.id).sort(); assert.deepEqual(Object.keys(map).sort(), ids);
+  assert.deepEqual(fsv.readdirSync(D).filter((f) => f.endsWith('.mp3')).sort(), ids.map((i) => i + '.mp3')); for (const i of ids) assert.ok(fsv.statSync(new URL(i + '.mp3', D)).size > 8000, i);
+  assert.equal(gain('  Integrated loudness:\n    I:         -23.3 LUFS\n'), 5.3); assert.equal(gain('    I:         -70.0 LUFS'), null); assert.equal(gain(''), null);
+});
