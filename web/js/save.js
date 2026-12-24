@@ -1,7 +1,8 @@
 // Living World Memory (особистий рівень): що світ пам'ятає про гравця.
 import { MEMORY } from './config.js';
+import { blankChapter, sanitizeChapter } from './chapter.js';
 const KEY = 'lumi.v1';
-const blank = () => ({ v: 1, stones: [], finale: false, memories: [], orbs: [], blossoms: [], bonds: {}, visits: 0, pos: null, mute: false });
+const blank = () => ({ v: 1, stones: [], finale: false, memories: [], orbs: [], blossoms: [], bonds: {}, visits: 0, pos: null, mute: false, chapter: blankChapter() });
 const ints = (a) => (Array.isArray(a) ? [...new Set(a.filter(Number.isInteger))] : []);
 /** Приводить будь-що прочитане зі сховища до безпечного стану. */
 export function sanitize(raw) {
@@ -10,13 +11,14 @@ export function sanitize(raw) {
   b.memories = ints(raw.memories).filter((i) => i >= 0 && i < 3); b.orbs = ints(raw.orbs).filter((i) => i >= 0 && i < 99);
   if (Array.isArray(raw.blossoms)) b.blossoms = raw.blossoms.filter((f) => Array.isArray(f) && f.length === 3 && f.every(Number.isFinite)).slice(-MEMORY.maxBlossoms);
   if (raw.bonds && typeof raw.bonds === 'object') for (const [k, n] of Object.entries(raw.bonds)) if (Number.isFinite(n)) b.bonds[k] = n;
+  b.chapter = sanitizeChapter(raw.chapter);
   b.visits = Number.isFinite(raw.visits) ? raw.visits : 0; b.mute = raw.mute === true;
   if (Array.isArray(raw.pos) && raw.pos.length === 3 && raw.pos.every(Number.isFinite)) b.pos = raw.pos;
   return b;
 }
 const KEYS = { story: KEY, walk: 'lumi.walk.v1' }; // прогулянка має своє сховище й не торкається пригоди
 /** Прогулянка для найменших: світ уже прокинувся, збирати й читати нічого не треба; пам'ятаємо лише квіти, друзів і звук. */
-export const walkState = (raw) => ({ ...sanitize(raw), stones: [0, 1, 2], finale: true, memories: [0, 1, 2], orbs: [], pos: null });
+export const walkState = (raw) => ({ ...sanitize(raw), stones: [0, 1, 2], finale: true, memories: [0, 1, 2], orbs: [], pos: null, chapter: blankChapter() });
 export const load = (kind = 'story') => { const f = kind === 'walk' ? walkState : sanitize; try { return f(JSON.parse(localStorage.getItem(KEYS[kind]))); } catch { return f(null); } };
 export const store = (s, kind = 'story') => { try { localStorage.setItem(KEYS[kind], JSON.stringify(s)); return true; } catch { return false; } };
 export const wipe = () => { try { localStorage.removeItem(KEY); } catch { /* сховище недоступне */ } return blank(); };

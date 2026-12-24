@@ -10,7 +10,7 @@ export function tick(dt) { sayT -= dt; if (sayT <= 0) { const q = queue.shift();
 export function wings(n, max) { const k = n + '/' + max; if (k === lastWings) return; lastWings = k; $('wings').innerHTML = Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join(''); $('jump').textContent = max ? 'Крила' : 'Стрибок'; $('wings').setAttribute('aria-label', `Помахи: ${n} з ${max}`); }
 export function counts(orbs, orbMax, mem) { $('orbs').textContent = `${orbs} / ${orbMax}`; $('mems').textContent = `${mem} / 3`; }
 export function action(label) { if (label === lastAct) return; lastAct = label; $('act').hidden = !label; $('actL').textContent = label || ''; }
-export function finale(on) { $('finale').className = on ? 'on' : ''; }
+export function finale(on, title, text) { if (title) { $('finale').children[0].textContent = title; $('finale').children[1].textContent = text; } $('finale').className = on ? 'on' : ''; }
 
 const cv = $('ring'), g = cv?.getContext('2d');
 export function duetOpen(on) { $('duet').className = on ? 'on' : ''; }
