@@ -5,10 +5,10 @@
 ## Запуск
 
 ```
-cd web && python3 -m http.server 8123
+python3 tools/serve.py
 ```
 
-Відкрити http://localhost:8123. Потрібні WebGL 2 і мережа (Three.js та шрифти вантажаться з CDN).
+Відкрити http://localhost:8123. Щоб грати з інших пристроїв у мережі, додай `--lan`. Звичайний `http.server` не підходить: після оновлення браузер може змішати старі модулі з новими, і гра не запуститься. Потрібні WebGL 2 і мережа (Three.js та шрифти вантажаться з CDN).
 
 На Mac з OpenCore Patcher (MacBookPro11,3, macOS 15) Chrome 159 і рушій Safari не дають WebGL від відеокарти. Там гра працює у Firefox.
 
