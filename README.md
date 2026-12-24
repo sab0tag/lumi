@@ -26,6 +26,7 @@ cd web && python3 -m http.server 8123
 
 - `config.js`: числа для налаштування руху, польоту, ритму й відновлення
 - `world.js`, `player.js`, `flight.js`, `resonance.js`, `save.js`: логіка без Three.js
+- `guide.js`: підказки, де останні світлячки (після фіналу, коли їх лишилося 5 або менше)
 - `gfx.js`, `post.js`, `lighting.js`, `quality.js`: матеріали, обробка кадру, світло, профілі якості
 - `scenery.js`, `nature.js`, `water.js`, `environment.js`: світ і його реакції на гравця
 - `bunny.js`, `camera.js`, `audio.js`, `hud.js`, `main.js`: герой, камера, звук, інтерфейс, цикл

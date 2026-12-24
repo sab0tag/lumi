@@ -23,3 +23,5 @@ export const DUET = { bpm: 88, beats: 8, window: 0.25, assistAfter: 4, assistWin
 export const RESTORE = { stoneRadius: 40, treeRadius: 330, seconds: 6, treeSeconds: 11 };
 export const LIGHT = { beatsPerStone: 1, firstBeats: 2, orbsPerBeat: 8 };
 export const MEMORY = { maxBlossoms: 500, spacing: 1.5 };
+// Дороговкази: з якої кількості світлячків підказувати, коли міняти ціль, що вважати «поруч» і «вище» (м); погляд на Дерево після третього каменя (с).
+export const GUIDE = { orbsLeft: 5, switchBy: 25, close: 10, level: 5, textEvery: 1.5, gazeDelay: 2, gaze: 4 };
