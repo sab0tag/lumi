@@ -1,4 +1,5 @@
 // Вигляд макета архіпелагу: прості форми замість моделей. Мета — перевірити політ, а не красу.
+import { crown, trunk } from './tree.js';
 import * as THREE from 'three';
 import { mat, halo, paint, paintSmooth, merge, limb, xf, shader } from './gfx.js';
 import * as W from './isles-world.js';
@@ -13,7 +14,7 @@ function isleGeo(o) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const a = C('#6fa552'), b = C('#a9c462'), rock = C('#b3a3a6'), deep = C('#6b6a92');
   return paintSmooth(g, (x, y, z, c) => { const d = o.y - 1.2 - y; if (d < 0) c.lerpColors(a, b, noise(x * 0.17 + 3, z * 0.17)); else c.lerpColors(rock, deep, smooth(0, o.r, d)).multiplyScalar(0.85 + noise(x * 0.5, y * 0.8 + z * 0.4) * 0.3); });
 }
-const treeGeo = (k) => { const t = ['#5f9d5c', '#e6b0c4'][k], h = ['#a4cf74', '#ffe0e8'][k]; return merge([paint(limb([[0, -0.5, 0], [0.1, 1, 0], [0, 2.4, 0]], 0.3, 0.14, 6, 7), '#7a5a48'), ...[[0, 3.3, 0, 1.3], [0.8, 2.8, 0.2, 0.9], [-0.7, 2.9, -0.3, 0.95]].map(([x, y, z, r]) => paintSmooth(new THREE.SphereGeometry(r, 14, 10).scale(1, 0.92, 1).translate(x, y, z), (a, y1, b, c) => c.set(t).lerp(C(h), smooth(2.2, 4.2, y1))))]); };
+const treeGeo = (k) => merge([trunk([[0, 0, 0], [0.1, 1, 0], [0, 2.8, 0]], 0.2, 0.11), k ? crown([0, 3.1, 0], [1.4, 1.3], '#e0a6bd', '#ffe4ea', { shape: (y) => 1 + 0.2 * smooth(0.3, -0.5, y), wave: 0.09, seed: 2 }) : crown([0, 3.2, 0], [1.15, 1.55], '#5f9d5c', '#b4d884', { shape: (y) => 1.12 - 0.36 * smooth(-0.35, 1, y), wave: 0.08, seed: 5 })]);
 const TINT = ['#5cc0f2', '#f58fb4', '#ffc44d'];
 const towerGeo = (c) => merge([paint(new THREE.CylinderGeometry(1.05, 1.65, 8, 12).translate(0, 4, 0), (x, y, z, k) => k.set('#fff6e6').lerp(C('#d9c6b4'), smooth(3, 0, y))), paint(new THREE.CylinderGeometry(1.3, 1.3, 0.35, 12).translate(0, 7.9, 0), c), paint(new THREE.ConeGeometry(1.45, 2, 12).translate(0, 9.1, 0), c), paint(new THREE.BoxGeometry(1, 1.8, 0.3).translate(0, 0.9, 1.55), '#8a6246'), paint(new THREE.CylinderGeometry(0.4, 0.4, 0.3, 10).rotateX(1.571).translate(0, 5, 1.3), '#7fb6d9')]);
 /** Крила вітряка: чотири лопаті з візерунком, щоб обертання було видно здалеку. */
