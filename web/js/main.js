@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as W from './world.js';
+import * as Txt from './texts.js';
 import { RESTORE, LIGHT, MEMORY, MOVE, GUIDE, WALK } from './config.js';
 import { createPlayer, stepPlayer } from './player.js';
 import { Duet, SONGS } from './resonance.js';
@@ -93,8 +94,8 @@ function persist() { const at = mode === 'leave' ? W.GATE.front : P.safe; S.pos 
 const gateOpen = () => !walking && fest.t < 0 && Mission.storyDone(S), doorway = () => gateOpen() && !S.forest && guide.orb < 0;
 const quest = () => (walking ? -1 : Ch.active(S)), friendAt = (i) => (i === 1 ? story.owl.position : puffs[Ch.FRIENDS[i].puff].m.position);
 const target = () => { const c = quest(); if (c >= 0) return S.chapter.q[c] === 1 && guide.item >= 0 ? Ch.FRIENDS[c].items[guide.item] : friendAt(c); if (doorway()) return W.GATE; if (S.finale) { const i = S.memories.length < 3 ? [0, 1, 2].find((k) => !S.memories.includes(k)) : -1; return i >= 0 ? W.MEMORIES[i] : W.ORBS[guide.orb] || null; } if (awakened() === 3) return { x: W.TREE.x, z: W.TREE.z + 5, y: W.TREE.y + 1 }; if (awakened() === 0 && !S.memories.includes(0)) return W.MEMORIES[0]; return W.STONES[[0, 1, 2].find((i) => !S.stones.includes(i))]; };
-function goalText() { if (fest.t >= 0) return 'Свято біля хатинок'; const c = quest(); if (c >= 0) return Ch.goal(S, c); if (doorway()) return 'Кам\'яна брама за хатинками прокинулась. Пройди крізь світло'; if (S.finale) return S.memories.length < 3 ? 'Світ прокинувся. Знайди останні спогади' : guide.orb >= 0 ? guide.text : 'Світ прокинувся. Гуляй, де ходиш — розквітає'; if (awakened() === 3) return Math.hypot(W.TREE.x - P.x, W.TREE.z - P.z) < 14 ? 'Заспівай із Великим Деревом' : 'Повернись до Великого Дерева в центрі долини — воно поверне колір усьому світу'; if (awakened() === 0) return S.memories.includes(0) ? 'Знайди Камінь Води біля сухого озера' : 'Іди за Іскрою'; return awakened() === 1 && !S.stones.includes(1) ? 'Камінь Вітру чекає на скелі, на сході' : !S.stones.includes(2) ? 'Камінь Зорі — на острівці за північним краєм' : 'Розбуди останній камінь'; }
-const T1 = H.touch ? { move: 'Веди лівим пальцем, правим оглядайся.', glide: 'Тримай кнопку крил у повітрі, щоб ширяти. Потягни її вниз — піке.', flap: 'Торкнися крил у повітрі, щоб змахнути ними.' } : { move: 'WASD — рух, миша з натиснутою кнопкою — огляд, пробіл — стрибок.', glide: 'Тримай пробіл у повітрі, щоб ширяти.', flap: 'Натисни пробіл у повітрі, щоб змахнути крилами. На землі сили повертаються.' };
+function goalText() { if (fest.t >= 0) return 'Свято біля хатинок'; const c = quest(); if (c >= 0) return Ch.goal(S, c); if (doorway()) return Txt.GATE_GOAL; if (S.finale) return S.memories.length < 3 ? 'Світ прокинувся. Знайди останні спогади' : guide.orb >= 0 ? guide.text : 'Світ прокинувся. Гуляй, де ходиш — розквітає'; if (awakened() === 3) return Math.hypot(W.TREE.x - P.x, W.TREE.z - P.z) < 14 ? 'Заспівай із Великим Деревом' : 'Повернись до Великого Дерева в центрі долини — воно поверне колір усьому світу'; if (awakened() === 0) return S.memories.includes(0) ? Txt.STONE_GOAL[0] : 'Іди за Іскрою'; return awakened() === 1 && !S.stones.includes(1) ? Txt.STONE_GOAL[1] : !S.stones.includes(2) ? Txt.STONE_GOAL[2] : 'Розбуди останній камінь'; }
+const T1 = H.touch ? { move: 'Веди лівим пальцем, правим оглядайся.', glide: 'Тримай кнопку крил у повітрі, щоб ширяти. Потягни її вниз — піке.', flap: Txt.FLAP.touch } : { move: 'WASD — рух, миша з натиснутою кнопкою — огляд, пробіл — стрибок.', glide: 'Тримай пробіл у повітрі, щоб ширяти.', flap: Txt.FLAP.keys };
 const once = (id, title, text, s) => { if (!hints.has(id)) { hints.add(id); H.say(title, text, s); } };
 function startDuet(i) { duet = { d: new Duet(i === 3 ? 'tree' : W.STONES[i].id, t), i, end: 0, st: 'Слухай Іскру…' }; mode = 'duet'; P.vx = P.vz = 0; const s = i === 3 ? W.TREE : W.STONES[i]; P.yaw = Math.atan2(s.x - P.x, s.z - P.z); H.duetOpen(true); H.action(''); H.say('', '', 0, true); }
 function stopDuet() { duet = null; mode = 'play'; H.duetOpen(false); }
@@ -114,7 +115,7 @@ function guideStep(dt) {
 function awaken(i) {
   const notes = SONGS[i === 3 ? 'tree' : W.STONES[i].id].notes; A.sfx.bloom(notes); const s = i === 3 ? { ...W.TREE, y: W.TREE.y + 4 } : W.STONES[i]; burst(s.x, s.y + 2, s.z, 120, world.stones[i].color, 9, -2, 2.4);
   if (i === 3) { S.finale = true; Object.assign(rest[3], { r: 0, to: RESTORE.treeRadius, wave: 1, sec: RESTORE.treeSeconds }); finaleT = 0; mode = 'finale'; }
-  else { S.stones.push(i); Object.assign(rest[i], { r: 0, to: RESTORE.stoneRadius, wave: 1, sec: RESTORE.seconds }); P.maxBeats = P.beats = maxBeats(); const all = awakened() === 3; if (all) guide.gaze = GUIDE.gazeDelay + GUIDE.gaze; H.say(W.STONES[i].name + ' прокинувся', all ? 'Усі три голоси зібрані. Повертайся до Великого Дерева, до стовпа світла: воно поверне колір усьому світу.' : [`Озеро згадало воду, а ти — крила. ${T1.flap}`, 'Вітер згадав дорогу вгору: шукай світлі потоки на півночі.', 'Зоря згадала свою пісню. Тепер Велике Дерево почує тебе.'][i], all ? 10 : 8); }
+  else { S.stones.push(i); Object.assign(rest[i], { r: 0, to: RESTORE.stoneRadius, wave: 1, sec: RESTORE.seconds }); P.maxBeats = P.beats = maxBeats(); const all = awakened() === 3; if (all) guide.gaze = GUIDE.gazeDelay + GUIDE.gaze; H.say(...Txt.stoneWoke(i, all, H.touch), all ? 10 : 8); }
   persist();
 }
 /** Прогулянка: світ відгукується сам, без кнопок і написів. */
@@ -157,7 +158,7 @@ function chapterStep(dt) {
   if (at(4.4)) { $('veil').className = ''; [62, 69, 74, 78, 81, 86].forEach((m, k) => A.bell(m, 0.16, 0.4 + k * 0.2, 3.5)); }
   if (fest.t > 4 && fest.t < 16 && Math.random() < dt * 5) { const o = Ch.FRIENDS[2].items[(Math.random() * 3) | 0]; burst(o.x, o.y + 3 + Math.random() * 3, o.z, 26, ['#ffd98a', '#ff9fc4', '#a8e0ff', '#d3b8ff'][(Math.random() * 4) | 0], 4, -1.6, 1.8); }
   if (at(6.5)) H.finale(true, 'Долина прокинулась', 'Кінець першого розділу. Твоя доброта лишилася тут назавжди'); if (at(13)) H.finale(false);
-  if (at(15)) { H.say('Долина тепер твоя', 'Гуляй скільки завгодно: друзі, лотоси й совенята нікуди не подінуться. А за хатинками прокинулась стара брама.', 8); fest.t = -1; }
+  if (at(15)) { H.say(...Txt.GATE_OPEN, 8); fest.t = -1; }
 }
 /** Мапу зібрано повністю: світлячки оселяються в кроні Дерева. Святкуємо один раз, гра триває. */
 let fullT = -1;
