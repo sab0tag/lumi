@@ -30,6 +30,7 @@ python3 tools/serve.py
 - Коли мапу пройдено: критерії в `mission.js`; плани для всіх семи мап у [docs/1.2/maps.md](docs/1.2/maps.md)
 - Озвучення: `voice.js` програє записи з `assets/voice`; сценарій для запису: [docs/1.2/voice-script.md](docs/1.2/voice-script.md); записує їх `tools/voice-make.js` (ElevenLabs, ключ у змінній середовища або в `~/.lumi.env`; додати: `node tools/voice-make.js --key`, перевірити: `--check`)
 - Нові мапи: спільна основа `map-shell.js`, як додати — [docs/1.2/map-kit.md](docs/1.2/map-kit.md)
+- Макет четвертої мапи: `map.html?m=village`, [docs/1.2/village-greybox.md](docs/1.2/village-greybox.md)
 - Макет третьої мапи: `map.html?m=lake`, [docs/1.2/lake-greybox.md](docs/1.2/lake-greybox.md)
 - Макет другої мапи: `forest.html`; після історії долини туди веде брама, поступ лісу зберігається окремо. Опис у [docs/1.2/forest-greybox.md](docs/1.2/forest-greybox.md)
 - Міміка мешканців, сов та Іскри: настрій у `friends.js`, рухомі частини в `rig.js`
