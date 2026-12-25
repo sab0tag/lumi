@@ -220,7 +220,7 @@ function begin() {
   else { H.say(W.INTRO.title, W.INTRO.text, 6); H.say('', T1.move, 7); hints.add('move'); }
   persist(); canvas.focus?.();
 }
-$('start').onclick = begin; $('walk').onclick = () => { enter(true); begin(); };
+$('world').onclick = $('worldM').onclick = () => { if (mode === 'leave') return; if (mode !== 'title') persist(); travel('atlas.html?at=valley'); }; $('start').onclick = begin; $('walk').onclick = () => { enter(true); begin(); };
 
 // ---------- кроки світу ----------
 function sim(dt) {
