@@ -5,6 +5,8 @@ import * as W from './isles-world.js';
 import { damp, smooth, noise, lerp } from './world.js';
 import { species } from './biome.js';
 import * as Lush from './lush.js';
+import { createBeast } from './beasts.js';
+import { millTower, sails } from './homes.js';
 const C = (c) => new THREE.Color(c), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const PLAIN = 'varying vec2 u;varying vec3 w;void main(){u=uv;vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}', HAZE = 'vec3 haze(vec3 c,float d){return mix(c,vec3(.8,.86,.95),1.-exp(-d*d*.000009));}';
 /** Верх і скелястий низ одного острова. */
@@ -16,9 +18,7 @@ function isleGeo(o) {
   return paintSmooth(g, (x, y, z, c) => { const d = o.y - 1.2 - y; if (d < 0) c.lerpColors(a, b, noise(x * 0.17 + 3, z * 0.17)); else c.lerpColors(rock, deep, smooth(0, o.r, d)).multiplyScalar(0.85 + noise(x * 0.5, y * 0.8 + z * 0.4) * 0.3); });
 }
 const TINT = ['#5cc0f2', '#f58fb4', '#ffc44d'];
-const towerGeo = (c) => merge([paint(new THREE.CylinderGeometry(1.05, 1.65, 8, 12).translate(0, 4, 0), (x, y, z, k) => k.set('#fff6e6').lerp(C('#d9c6b4'), smooth(3, 0, y))), paint(new THREE.CylinderGeometry(1.3, 1.3, 0.35, 12).translate(0, 7.9, 0), c), paint(new THREE.ConeGeometry(1.45, 2, 12).translate(0, 9.1, 0), c), paint(new THREE.BoxGeometry(1, 1.8, 0.3).translate(0, 0.9, 1.55), '#8a6246'), paint(new THREE.CylinderGeometry(0.4, 0.4, 0.3, 10).rotateX(1.571).translate(0, 5, 1.3), '#7fb6d9')]);
-/** Крила вітряка: чотири лопаті з візерунком, щоб обертання було видно здалеку. */
-const sailGeo = (c) => { const q = [paint(new THREE.CylinderGeometry(0.42, 0.42, 0.7, 12).rotateX(1.571), '#8a6246')]; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; q.push(paint(new THREE.BoxGeometry(0.18, 5.6, 0.18).translate(0, 2.9, 0).rotateZ(a), '#8a6246'), paint(new THREE.BoxGeometry(1.5, 1.9, 0.08).translate(0.8, 2.3, 0).rotateZ(a), i % 2 ? '#fffaf0' : c), paint(new THREE.BoxGeometry(1.5, 1.9, 0.08).translate(0.8, 4.3, 0).rotateZ(a), i % 2 ? c : '#fffaf0')); } return merge(q); };
+const ROOFS = [['#2f7fc0', '#7fd0f5', '#c5e8ff'], ['#c4527e', '#f8a5c4', '#ffd6e2'], ['#cf8a24', '#ffd062', '#fff0b8']];
 /** Стрічка: пласка смуга вздовж шляху, трохи скручена. */
 function ribbonGeo(pts, wide, side, twist) {
   const pos = [], uv = [], idx = []; let len = 0; pts.forEach((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], t = V3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(), n = V3(-t.z, 0, t.x).normalize(), u = V3().crossVectors(t, n), w = Math.sin(i * 0.11 + twist) * 0.7, c = V3(...p).addScaledVector(n, side + Math.sin(i * 0.17 + twist * 3) * 0.5).addScaledVector(u, Math.cos(i * 0.13 + twist) * 0.8), d = n.clone().multiplyScalar(Math.cos(w)).addScaledVector(u, Math.sin(w)); if (i) len += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1], p[2] - pts[i - 1][2]);
@@ -45,7 +45,9 @@ export function buildIsles(scene, { calm, Q, G: models }) {
   const cloud = (i, x, y, z, s, flat, a) => { dummy.position.set(x, y, z); dummy.rotation.set(0, a, 0); dummy.scale.set(s, s * flat, s); dummy.updateMatrix(); puffs.setMatrixAt(i, dummy.matrix); }; for (let i = 0; i < 60; i++) { const a = r() * 6.283, d = 20 + Math.sqrt(r()) * 230, s = 9 + r() * 13; cloud(i, Math.cos(a) * d, W.CLOUD - 5, Math.sin(a) * d, s, 0.32, r() * 6); } for (let i = 60; i < 74; i++) { const a = (i + r() * 0.6) / 14 * 6.283, d = 190 + r() * 70; cloud(i, Math.cos(a) * d, 12 + r() * 60, Math.sin(a) * d, 10 + r() * 9, 0.4, r() * 6); }
   // ---------- острови ----------
   const lush = Lush.grow(scene, wild(), models, Q, { land: false, clouds: false, sky: 'own', fall: false, cascades }), land = mesh(merge(W.ISLES.map(isleGeo)), mat({ std: true, vc: false, detail: 'ground', rough: 0.95 })); land.castShadow = true;
-  const mills = W.MILLS.map((m, i) => { const t = mesh(towerGeo(TINT[i]), mat({ alive: true, rim: 0.2 }), m.x, m.y - 0.15, m.z); t.rotation.y = m.yaw; const s = mesh(sailGeo(TINT[i]), mat({ alive: true, side: THREE.DoubleSide })); s.position.set(m.x + Math.sin(m.yaw) * 1.75, m.hub, m.z + Math.cos(m.yaw) * 1.75); s.rotation.order = 'YXZ'; s.rotation.y = m.yaw; return { s, m, a: 0.5 + i * 0.3, v: 0 }; });
+  const mills = W.MILLS.map((m, i) => { const t = millTower(models, { wide: 0.72, alive: true, seed: i + 5, lo: ROOFS[i][0], hi: ROOFS[i][1], odd: ROOFS[i][2], door: [0, 0.8], panes: [[0, 4.6, 0.8], [2.2, 3.6, 0.7], [-2.2, 5.6, 0.7]], hub: m.hub - m.y + 0.15 }); t.position.set(m.x, m.y - 0.15, m.z); t.rotation.y = m.yaw; scene.add(t); const s = mesh(sails({ L: 5.7, w: 1.5, a: TINT[i], b: '#fffaf0', trade: true }), mat({ std: true, detail: 'soft', rough: 0.85, alive: true, side: THREE.DoubleSide, sss: 0.35 })); s.position.set(m.x + Math.sin(m.yaw) * 1.75, m.hub, m.z + Math.cos(m.yaw) * 1.75); s.rotation.order = 'YXZ'; s.rotation.y = m.yaw; return { s, m, a: 0.5 + i * 0.3, v: 0 }; });
+  // пташки чекають біля вітряків: сплять, доки крила стоять, і радіють, коли ті закрутяться
+  const birds = W.MILLS.flatMap((m, i) => [[2.9, 0.75, 0.8], [3.5, 1.05, 0.55]].map(([d, a, size], n) => { const c = createBeast('bird', models, { fur: Q.fur, seed: i * 2 + n + 1, tint: ['#ffffff', '#ffe3ee', '#fff3cf'][i] }), q = m.yaw + a, x = m.x + Math.sin(q) * d, z = m.z + Math.cos(q) * d; c.root.position.set(x, W.groundAt(x, z, m.y + 2).h, z); c.root.rotation.y = m.yaw + a * 0.5; c.root.scale.setScalar(size); scene.add(c.root); return { c, i, y: c.root.position.y, s: size, n }; }));
   const mark = halo('#fff2b8', 13, 0); scene.add(mark);
   // ---------- арка ----------
   const A = W.ARCH, yaw = Math.atan2(A.n.x, A.n.z), stones = []; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; stones.push(paintSmooth(xf(Lush.boulder(1.42, i).scale(1, 0.9, 1.05), Math.cos(a) * A.R, Math.sin(a) * A.R, 0, 0, 0, a), (x, y, z, c) => c.set(['#f4e6cf', '#e3cfb6', '#fff3dd'][i % 3]))); }
@@ -65,6 +67,7 @@ export function buildIsles(scene, { calm, Q, G: models }) {
     draw(G, cam, t, dt, X) {
       const P = X.P, S = G.S, nx = G.next, go = nx < 0 ? null : G.guide(P); sky.position.copy(cam.position);
       mills.forEach((q, i) => { q.v = damp(q.v, S.mills[i] ? 1.9 : 0, S.mills[i] ? 0.9 : 3, dt); q.a += q.v * dt; q.s.visible = cam.position.distanceTo(q.s.position) > 6.5; q.s.rotation.z = q.a + (S.mills[i] ? 0 : Math.sin(t * 0.7 + i) * 0.03); });
+      for (const b of birds) { const on = S.mills[b.i], far = cam.position.distanceTo(b.c.root.position); b.c.root.visible = far < 60; if (far > 45) continue; b.c.root.position.y = b.y + (on ? Math.max(0, Math.sin(t * 2.6 + b.n * 2 + b.i)) ** 3 * 0.35 : 0); b.c.update(dt, { look: on ? P : null, joy: on ? 1 : 0, sleep: on ? 0 : 1, cam }); }
       const T = nx < 0 ? null : nx < 3 ? mills[nx].s.position : arch.position; mark.material.opacity = damp(mark.material.opacity, T && nx < 3 ? 0.4 + 0.2 * Math.sin(t * 2.4) : 0, 3, dt); if (T) mark.position.copy(T); mark.visible = mark.material.opacity > 0.01;
       open.value = damp(open.value, W.OPEN.all ? 1 : 0, 0.8, dt); veil.visible = open.value > 0.01; archM.userData.glow.value.setRGB(0.16, 0.1, 0.02).multiplyScalar(open.value * (1 + 0.4 * Math.sin(t * 2)));
       for (const d of drafts) { d.on.value = damp(d.on.value, d.u.after === 0 ? 1 : 0, 1.2, dt); d.h = damp(d.h || d.u.top - d.u.y0, d.u.top - d.u.y0, 1, dt); d.m.scale.y = d.h; d.m.material.uniforms.H.value = d.h; d.m.visible = d.on.value > 0.01; }

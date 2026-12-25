@@ -109,6 +109,12 @@ export function terrainRaw(x, z) {
   return h;
 }
 export const terrain = (x, z) => Math.hypot(x, z) > edge(Math.atan2(z, x)) ? -Infinity : terrainRaw(x, z);
+/** Витік очима гравця: вода разом із берегом опускається до краю й закінчується рівно на ньому. Останні дві точки — напрям, у який вона падає. */
+export const OUTFLOW = (() => {
+  const rim = (x, z) => edge(Math.atan2(z, x)) - Math.hypot(x, z), low = (x, z, y) => [x, z, y - 1.3 * smooth(6, 0, rim(x, z))], L = [];
+  for (let i = 0; i < OUTLET.length; i++) { const [x, z, y] = OUTLET[i]; if (rim(x, z) > 0.05) { L.push(low(x, z, y)); continue; } const [a, b, c] = OUTLET[i - 1]; let lo = 0, hi = 1; for (let k = 0; k < 20; k++) { const m = (lo + hi) / 2; if (rim(lerp(a, x, m), lerp(b, z, m)) > 0) lo = m; else hi = m; } L.push(low(lerp(a, x, lo), lerp(b, z, lo), lerp(c, y, lo))); break; }
+  return L;
+})();
 
 export const ISLETS = [
   { x: -14, z: -80, y: 17, r: 6.5 }, { x: -38, z: -92, y: 22, r: 9.5, fall: true },

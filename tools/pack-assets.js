@@ -13,7 +13,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), SRC = join(ROOT, 'assets-src'), OUT = join(ROOT, 'web/assets');
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--')), NAMES = readdirSync(SRC).filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -4)).filter((f) => !only.length || only.includes(f)); // без назв — усі моделі
-const LOD = ['proto-cliff', 'proto-island', 'proto-house', 'proto-oak', 'proto-trees', 'proto-rocks']; // спрощені моделі для далини, телефона й низької якості
+const LOD = ['homes', 'beasts', 'proto-cliff', 'proto-island', 'proto-house', 'proto-oak', 'proto-trees', 'proto-rocks']; // спрощені моделі для далини, телефона й низької якості
 const LIMIT = { pos: 0.1, normal: 3, color: 0.006 }; // % від розміру моделі, градуси, частка яскравості
 
 /** gltfpack викидає невідомі атрибути, тому _C (колір і затінення) на час пакування стає COLOR_0. */
