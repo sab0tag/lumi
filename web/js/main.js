@@ -43,7 +43,7 @@ Load.progress(0.46); await Load.breathe(); performance.mark('build'); const worl
 // якість: обрана людиною або автоматична; res — запас роздільності, яким автоматика користується першим
 let choice = readChoice(), level = choice === 'auto' ? guess(gpu, H.touch) : choice, res = 1, baseFov = 50; const LEVELS = ['low', 'medium', 'high'];
 const resize = () => { const q = PROFILES[level], w = innerWidth, h = innerHeight, d = Math.max(0.5, Math.min(q.dpr, (devicePixelRatio || 1) * Math.min(1, q.dpr)) * res); gl.setPixelRatio(d); gl.setSize(w, h, false); post.configure(q, gl.domElement.width, gl.domElement.height); cam.aspect = w / h; baseFov = w < h ? 66 : 50; cam.updateProjectionMatrix(); };
-function setQuality(l) { level = l; const q = PROFILES[l]; if (LOOK.lite !== !!q.lite) { LOOK.lite = !!q.lite; scene.traverse((o) => { if (o.isMesh) o.material.needsUpdate = true; }); } light.size(q.shadow); lodScale(q.detail); refreshSets(); foliageQuality(q); world.grass.setDensity(q.grass); bunny.furLayers = q.fur; world.dust.geometry.setDrawRange(0, Math.round(420 * q.motes)); resize(); showQuality(); }
+function setQuality(l) { level = l; const q = PROFILES[l]; if (LOOK.lite !== !!q.lite) { LOOK.lite = !!q.lite; scene.traverse((o) => { if (o.isMesh) o.material.needsUpdate = true; }); } light.size(q.shadow); lodScale(q.detail); refreshSets(); foliageQuality(q); world.grass.setDensity(q.grass); bunny.furLayers = q.fur; world.puffs?.forEach((p) => p.m.userData.fur(q.fur)); world.dust.geometry.setDrawRange(0, Math.round(420 * q.motes)); resize(); showQuality(); }
 function showQuality() { for (const b of document.querySelectorAll('#gfx button')) b.setAttribute('aria-pressed', b.dataset.q === choice); $('gfxN').textContent = choice === 'auto' ? `Зараз: ${PROFILES[level].label.toLowerCase()}` : ''; }
 for (const b of document.querySelectorAll('#gfx button')) b.onclick = () => { choice = b.dataset.q; saveChoice(choice); res = 1; ups = 0; setQuality(choice === 'auto' ? guess(gpu, H.touch) : choice); };
 
@@ -51,7 +51,7 @@ for (const b of document.querySelectorAll('#gfx button')) b.onclick = () => { ch
 let S = Save.load(), P = createPlayer(), t = 0, mode = 'title', duet = null, finaleT = -1, wake = 0, saveT = 0, hintT = 0, savedOk = true, dawn = 0, walking = false, eveT = -1;
 const flash = {}, near = { kind: null }, rest = [0, 1, 2, 3].map(() => ({ r: 0, to: 0, wave: 0, sec: 6 })), hints = new Set();
 const awakened = () => S.stones.length, count = () => awakened() + (S.finale ? 1 : 0);
-const puffs = W.CREATURES.map((c, i) => { const m = createPuff(i); scene.add(m); return { ...c, i, m, mood: createMood(c.name, i + 1), py: 0, hx: c.x, hz: c.z, yaw: i * 2, hop: 0, tx: c.x, tz: c.z, wait: i, joy: 0, awake: 0 }; });
+const puffs = W.CREATURES.map((c, i) => { const m = createPuff(i, PROFILES[level].fur); scene.add(m); return { ...c, i, m, mood: createMood(c.name, i + 1), py: 0, hx: c.x, hz: c.z, yaw: i * 2, hop: 0, tx: c.x, tz: c.z, wait: i, joy: 0, awake: 0 }; }); world.puffs = puffs;
 
 // орби та спогади
 const orbG = new THREE.BufferGeometry(); orbG.setAttribute('position', new THREE.Float32BufferAttribute(W.ORBS.flatMap((o) => [o.x, o.y, o.z]), 3)); const orbA = new THREE.Float32BufferAttribute(W.ORBS.map(() => 1), 1); orbG.setAttribute('a', orbA);

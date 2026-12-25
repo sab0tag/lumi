@@ -1,11 +1,15 @@
 // Гра без мережі. Поки мережа є, файли завжди свіжі з сервера; коли її немає — із запасу на пристрої.
 // Перелік між позначками складає `npm run offline`; без нього тести не пройдуть.
 /* files:start */
-const VERSION = 'c5db7640dfc8';
+const VERSION = '2271ad74f810';
 const FILES = [
+ "assets/beasts-lo.glb",
+ "assets/beasts.glb",
  "assets/bunny.glb",
  "assets/factory/lotus.glb",
  "assets/factory/owl.glb",
+ "assets/homes-lo.glb",
+ "assets/homes.glb",
  "assets/house.glb",
  "assets/icons/180.png",
  "assets/icons/192.png",
@@ -68,6 +72,8 @@ const FILES = [
  "js/adaptive.js",
  "js/atlas.js",
  "js/audio.js",
+ "js/beast-shapes.js",
+ "js/beasts.js",
  "js/biome.js",
  "js/bunny.js",
  "js/camera.js",
@@ -88,6 +94,7 @@ const FILES = [
  "js/gfx.js",
  "js/guide.js",
  "js/hear.js",
+ "js/homes.js",
  "js/hud.js",
  "js/icons.js",
  "js/input.js",

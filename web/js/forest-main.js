@@ -3,7 +3,7 @@ import * as W from './forest-world.js';
 import { createForest, forestState } from './forest.js';
 import { buildForest, NOTE } from './forest-view.js';
 import { runMap } from './map-shell.js';
-import { MODELS } from './lush.js';
+import { withKits } from './lush.js';
 import { VALE } from './lighting.js';
 import * as A from './audio.js';
 const HELLO = ['Пташка загубила пісню. Послухай і пострибай по пеньках так само.', 'Їжачок забув, що за чим іде. Допоможи йому.', 'Пеньки більше не підказують. Слухай, як співає олень.', 'Усі голоси повернулися. Заграй із Деревом велику пісню.'], THANKS = ['Пташка знову співає!', 'Їжачок усе згадав!', 'Олень почув себе знову!', 'Ліс співає хором.'];
@@ -27,7 +27,7 @@ const rung = new Map();
 function chime(X, dt) { const { P, G: F, view } = X; for (const [k, v] of rung) if (v > dt) rung.set(k, v - dt); else rung.delete(k); if (Math.hypot(P.vx, P.vz) < 2) return; for (const q of W.TREES) { if (rung.has(q) || F.E[q.g].state !== 'done' || Math.hypot(q.x - P.x, q.z - P.z) > 2.6 || P.y > q.y + 4) continue; rung.set(q, 3); view.shake(q); const N = W.GLADES[q.g].notes; A.from(X.hear(q).pan, () => VOICE[q.g](N[(q.k + W.TREES.indexOf(q)) % N.length], 0.1)); } }
 const listening = (F) => F.E.some((e) => e.state === 'sing' || e.state === 'wait');
 await runMap({
-  id: 'forest', W, beats: 1, read: forestState, create: createForest, build: buildForest, models: MODELS, day: VALE,
+  id: 'forest', W, beats: 1, read: forestState, create: createForest, build: buildForest, models: withKits('beasts'), day: VALE,
   text: { first: 'Тихо… Хтось кличе. Йди туди, звідки чути голос.', back: 'Ліс пам\'ятає тебе. Знайдені ноти нікуди не поділися.', full: 'Ліс пам\'ятає твою пісню.', forget: 'Справді забути ліс?', end: 'Ліс співає', endNote: 'Усі голоси вдома. Нижче — для дорослого, який спостерігав.', head: ['Пісня', 'Секунд', 'Не та нота', 'Прослухано'] },
   goal({ G: F }) { const n = F.next; if (n < 0) return 'Ліс співає. Біжи між деревами й слухай'; if (listening(F)) return 'Послухай і повтори лапками'; if (n === 3) return 'Усі голоси вдома. Іди до великого Дерева'; return `Прислухайся: хто кличе? Голосів удома: ${F.voices} з 3`; },
   reset() { rung.clear(); },

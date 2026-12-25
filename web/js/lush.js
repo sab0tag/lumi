@@ -8,7 +8,10 @@ import { sky, motes, underside, farIslands, ground } from './scenery.js';
 import { mountains, ribbon, brookMat, sheet, fallMat } from './valley-view.js';
 import { undergrowth, horizon, rng, smooth, noise } from './biome.js';
 const col = (h) => new THREE.Color(h), D = (x, z, o) => Math.hypot(x - o.x, z - o.z);
-export const MODELS = (touch) => ['bunny', 'nature', ...['oak', 'trees'].flatMap((n) => (touch ? [`proto-${n}-lo`] : [`proto-${n}`, `proto-${n}-lo`]))];
+const both = (touch, n) => (touch ? [`${n}-lo`] : [n, `${n}-lo`]);
+export const MODELS = (touch) => ['bunny', 'nature', ...both(touch, 'proto-oak'), ...both(touch, 'proto-trees')];
+/** Природа й додаткові набори: homes — хатинки та вітряки, beasts — звірята. */
+export const withKits = (...kits) => (touch) => [...MODELS(touch), ...kits.flatMap((n) => both(touch, n))];
 /** Відтінок трави мапи: tint — колір, k — скільки його додати. */
 export const toned = (tint, k, spots = null) => { const t = col(tint), s = spots && col(spots); return (x, z, c) => { grassColor(x, z, c).lerp(t, k); if (s) c.lerp(s, smooth(0.55, 0.85, Math.sin(x * 0.09 + 2) * 0.5 + Math.cos(z * 0.11 + x * 0.04) * 0.5) * 0.4); return c; }; };
 
