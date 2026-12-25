@@ -58,13 +58,16 @@ let proxies; export function foliageQuality(q) { for (const m of leafMeshes) { m
 
 /** Дерева долини: стовбур своєї породи, крона зі згустків саме там, де закінчуються гілки. */
 export function trees(root, G) {
-  const r = rng(21), bins = {}, hang = [], shade = [], bark = mat({ std: true, detail: 'bark' }), low = (t) => { let y = t.y; for (let a = 0; a < 6.2; a += 0.785) y = Math.min(y, W.terrainRaw(t.x + Math.cos(a) * 1.5 * t.s, t.z + Math.sin(a) * 1.5 * t.s)); return Math.max(y, t.y - 0.75 * t.s); }, place = (t, d) => { d.position.set(t.x, t.base - 0.05, t.z); d.scale.set(t.s * t.fat, t.s, t.s * t.fat); d.rotation.y = t.rot; };
+  const r = rng(21), bins = {}, farBins = {}, all = [...W.TREES, ...W.FAR_TREES], hang = [], shade = [], bark = mat({ std: true, detail: 'bark' }), low = (t) => { let y = t.y; for (let a = 0; a < 6.2; a += 0.785) y = Math.min(y, W.terrainRaw(t.x + Math.cos(a) * 1.5 * t.s, t.z + Math.sin(a) * 1.5 * t.s)); return Math.max(y, t.y - 0.75 * t.s); }, place = (t, d) => { d.position.set(t.x, t.base - 0.05, t.z); d.scale.set(t.s * t.fat, t.s, t.s * t.fat); d.rotation.y = t.rot; };
   for (const t of W.TREES) { t.base = low(t); t.rot = r() * 6.28; t.fat = 0.92 + r() * 0.2; }
-  for (const k in KIND) { const lo = G[k + '_lo']; scatterSet(root, G[k] ?? lo, simplify(lo, 0.2), bark, W.TREES.filter((t) => t.kind === k), place, { hiD: G[k] ? 12 : 9, cast: true }); }
-  for (const t of W.TREES) { const K = KIND[t.kind], c = Math.cos(t.rot), w = Math.sin(t.rot), h = r() * 0.14 - 0.07, tone = (q) => col(q).offsetHSL(h * 0.25, 0, h * 0.5), cr = FORMS[t.kind].crown.map(([a, b, d, R]) => [t.x + (a * c + d * w) * t.s * t.fat, t.base + b * t.s, t.z + (-a * w + d * c) * t.s * t.fat, R * t.s * (0.9 + r() * 0.22)]), C = [0, 1, 2].map((i) => cr.reduce((q, v) => q + v[i], 0) / cr.length); C[1] -= 0.5 * t.s;
-    for (const q of cr) { clump(bins[K.tex] ??= [], r, q, C, Math.round(K.dens * 0.46 * (q[3] / t.s) ** 1.5), K.size * 1.42 * t.s, tone(K.lo), tone(K.hi)); shade.push([q[0], q[1], q[2], q[3] * 0.82]);
+  for (const t of W.FAR_TREES) { t.far = true; t.base = t.y - 0.12 * t.s; t.rot = t.a; t.fat = 1; }
+  for (const k in KIND) { const lo = G[k + '_lo']; scatterSet(root, G[k] ?? lo, simplify(lo, 0.2), bark, all.filter((t) => t.kind === k), place, { hiD: G[k] ? 12 : 9, cast: true }); }
+  // на далеких островах листя рідше, але більше: здалеку крона така сама, а малювати вчетверо менше
+  for (const t of all) { const K = KIND[t.kind], c = Math.cos(t.rot), w = Math.sin(t.rot), h = r() * 0.14 - 0.07, tone = (q) => col(q).offsetHSL(h * 0.25, 0, h * 0.5), cr = FORMS[t.kind].crown.map(([a, b, d, R]) => [t.x + (a * c + d * w) * t.s * t.fat, t.base + b * t.s, t.z + (-a * w + d * c) * t.s * t.fat, R * t.s * (0.9 + r() * 0.22)]), C = [0, 1, 2].map((i) => cr.reduce((q, v) => q + v[i], 0) / cr.length); C[1] -= 0.5 * t.s;
+    for (const q of cr) { clump((t.far ? farBins : bins)[K.tex] ??= [], r, q, C, Math.round(K.dens * (t.far ? 0.12 : 0.46) * (q[3] / t.s) ** 1.5), K.size * (t.far ? 2 : 1.42) * t.s, tone(K.lo), tone(K.hi)); shade.push([q[0], q[1], q[2], q[3] * 0.82]);
       if (t.kind === 'wisteria') for (let i = 0; i < 11; i++) { const a = r() * 6.283, d = q[3] * (0.35 + 0.68 * Math.sqrt(r())); hang.push({ x: q[0] + Math.cos(a) * d, y: q[1] - q[3] * 0.1 + (1 - d / q[3]) * 0.35, z: q[2] + Math.sin(a) * d, s: t.s * (0.8 + r() * 0.6), a, t: r() }); } } }
   for (const k in bins) leafCloud(root, bins[k], { grow: 0.62, tex: k });
+  for (const k in farBins) leafCloud(root, farBins[k], { grow: 0.8, tex: k, size: 130 });
   if (hang.length) sectors(root, HANG, mat({ map: TEX.raceme, vc: false, side: THREE.DoubleSide, wind: 0.05, sss: 0.4, grow: 0.2 }), hang, (o, d, c) => { d.position.set(o.x, o.y, o.z); d.rotation.set(0, o.a, 0); d.scale.setScalar(o.s); c.set('#b78cf0').lerp(col('#e6d2ff'), o.t); }, { far: 90, size: 34 });
   return shade;
 }

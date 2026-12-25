@@ -31,3 +31,8 @@ test('мис: сонце сідає, лише коли постояти, і по
   P.vx = 3; for (let t = 0; t < 12; t += dt) stepPlaces(S, P, dt, true); assert.ok(S.gold < 0.02 && !S.quiet); P.vx = 0; for (let t = 0; t < 10; t += dt) stepPlaces(S, P, dt, false); assert.equal(S.quiet, false, 'уночі заходу немає');
 });
 test('співочі плити озиваються раз на дотик', () => { const S = { still: 0, gold: 0 }, c = W.CHIMES[2], P = { x: c.x, z: c.z, y: c.y, vx: 0, vz: 0, grounded: true }; assert.deepEqual(stepPlaces(S, P, dt, true), [c]); assert.equal(stepPlaces(S, P, dt, true).length, 0); P.x += 5; stepPlaces(S, P, dt, true); P.x -= 5; assert.equal(stepPlaces(S, P, dt, true).length, 1); });
+test('дерева островів на обрії стоять на землі, а стовбур не пропускає', () => {
+  assert.ok(W.FAR_TREES.length > 45); for (const t of W.FAR_TREES) {
+    assert.ok(Math.abs(W.groundAt(t.x, t.z).h - t.y) < 0.06, `дерево висить: ${JSON.stringify(t)}`); assert.ok(W.SOLIDS.some((s) => s.x === t.x && s.z === t.z && s.y0 < t.y && s.top > t.y + 1), 'стовбур без перешкоди');
+  }
+});

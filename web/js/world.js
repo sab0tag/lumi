@@ -197,9 +197,15 @@ for (const [gx, gz, n] of GROVES) for (let k = 0, got = 0; k < 60 && got < n; k+
 for (const [x, z, s, kind] of [[-41, -97, 0.9, 'sakura'], [-94, 25, 1, 'sakura'], [91, 9, 0.9, 'gold'], [74, -74, 0.8, 'sakura'], [32, -98, 0.7, 'oak'], [64, 66, 0.9, 'oak'], [48, -31, 0.85, 'sakura'], [62.5, -42, 1.05, 'gold']])
   TREES.push({ x, z, y: groundAt(x, z).h, s, kind });
 
+/** Дерева островів на обрії. На ці острови можна сісти, тож дерева там справжні: стовбур стоїть на землі й не пропускає крізь себе. */
+export const FAR_TREES = FAR.flatMap((o, i) => Array.from({ length: 3 + i % 4 }, (_, k) => {
+  const n = 3 + i % 4, a = o.a + k * 2.4, d = (0.2 + 0.52 * Math.sqrt(k / n)) * o.s, x = o.x + Math.cos(a) * d, z = o.z + Math.sin(a) * d, kind = ['oak', 'sakura', 'wisteria', 'gold'][(k + i) % 4];
+  return { x, z, y: o.y + FAR_CAP * o.s * Math.sqrt(1 - (d / o.s) ** 2), s: o.s * (k === i % n ? 0.115 : 0.075) * (kind === 'oak' ? 0.75 : 1), kind, a };
+})).filter((t) => groundAt(t.x, t.z).h < t.y + 0.05); // деякі острови перекриваються: під сусіднім дерево не росте
+const TRUNK = { oak: 0.5, wisteria: 0.36, sakura: 0.36, gold: 0.28 };
 export const SOLIDS = [
   { x: TREE.x, z: TREE.z, r: TREE.r, y0: -9, top: 26 },
-  ...TREES.map((t) => ({ x: t.x, z: t.z, r: { oak: 0.5, wisteria: 0.36, sakura: 0.36, gold: 0.28 }[t.kind] * t.s, y0: t.y - 1, top: t.y + 3 * t.s })),
+  ...[...TREES, ...FAR_TREES].map((t) => ({ x: t.x, z: t.z, r: TRUNK[t.kind] * t.s, y0: t.y - 1, top: t.y + 3 * t.s })),
   ...STONES.map((s) => ({ x: s.x, z: s.z, r: 0.95, y0: s.y - 1, top: s.y + 3 })),
   ...HOUSES.map((h) => ({ x: h.x, z: h.z, r: h.r * 0.95, y0: -9, top: terrainRaw(h.x, h.z) + h.r * 2.4 })),
   ...MUSHROOMS.map((m) => ({ x: m.x, z: m.z, r: m.r * 0.24, y0: -9, top: m.y - 0.6 })),
