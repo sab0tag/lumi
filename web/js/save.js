@@ -30,3 +30,7 @@ export const storeMap = (id, s) => { try { localStorage.setItem(slot(id), JSON.s
 export const wipeMap = (id) => { try { localStorage.removeItem(slot(id)); } catch { /* сховище недоступне */ } };
 export const loadForest = () => loadMap('forest', forestState);
 export const wipe = () => { MAPS.forEach(wipeMap); try { localStorage.removeItem(KEY); } catch { /* сховище недоступне */ } return blank(); };
+/** Режим входу: гостьова прогулянка — лише долина, нічого з сюжету не записується. Прапорець окремий від lumi.v1 і lumi.walk.v1. */
+const GUEST_KEY = 'lumi.guest.v1';
+export const isGuest = () => { try { return localStorage.getItem(GUEST_KEY) === '1'; } catch { return false; } };
+export const setGuest = (v) => { try { v ? localStorage.setItem(GUEST_KEY, '1') : localStorage.removeItem(GUEST_KEY); } catch { /* сховище недоступне */ } };
