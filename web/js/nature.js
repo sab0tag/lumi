@@ -4,6 +4,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mat, paint, paintSmooth, merge, xf, limb, canvasTex, halo, shader, SIZE } from './gfx.js';
 import { treeLayout } from './layout.js';
+import { TREES as FORMS } from './proto-trees.js';
+import { TEX, KIND, HANG, clump } from './foliage.js';
 import * as W from './world.js';
 const { rng, noise, smooth } = W, col = (h) => new THREE.Color(h), dummy = new THREE.Object3D();
 export function instanced(geo, material, items, place) {
@@ -43,33 +45,34 @@ export async function loadModels(progress, names = ['bunny', 'nature', 'tree', '
   out.geo = done; return out;
 }
 // ---------- листя ----------
-const leafTex = canvasTex(512, (g, s) => {
-  const r = rng(9); g.clearRect(0, 0, s, s); for (let i = 0; i < 74; i++) { const k = i / 74, a = r() * 6.283, d = Math.sqrt(1 - k * 0.92) * s * 0.37 * (0.75 + r() * 0.35), l = s * (0.075 + r() * 0.03), v = 120 + 125 * k + r() * 10; g.save(); g.translate(s / 2 + Math.cos(a) * d, s / 2 + Math.sin(a) * d); g.rotate(a + (r() - 0.5) * 1.3); const q = g.createLinearGradient(-l, 0, l, 0); q.addColorStop(0, `rgb(${v * 0.72 | 0},${v * 0.74 | 0},${v * 0.72 | 0})`); q.addColorStop(1, `rgb(${v | 0},${v | 0},${v | 0})`); g.fillStyle = q; g.beginPath(); g.moveTo(-l, 0); g.bezierCurveTo(-l * 0.4, -l * 0.75, l * 0.5, -l * 0.55, l * 1.1, 0); g.bezierCurveTo(l * 0.5, l * 0.55, -l * 0.4, l * 0.75, -l, 0); g.fill(); g.strokeStyle = `rgba(255,255,255,.28)`; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-l, 0); g.lineTo(l, 0); g.stroke(); g.restore(); }
-});
-const PAL = { green: ['#3a7030', '#a6cc58'], pink: ['#e283aa', '#ffe0ea'], gold: ['#d08a30', '#ffe28a'] };
 export function blob(out, r, x, y, z, R, count, size, lo, hi, flat = 0.8, deep = 0) {
   const a0 = col(lo), b0 = col(hi); for (let i = 0; i < count; i++) { const u = r() * 2 - 1, a = r() * 6.283, q = Math.sqrt(1 - u * u), n = [q * Math.cos(a), u, q * Math.sin(a)], k = r(), d = R * (0.55 + 0.47 * Math.sqrt(k)) * (0.93 + 0.14 * Math.sin(a * 3 + u * 4)), c = a0.clone().lerp(b0, smooth(-0.75, 0.95, u * 0.8 + (k - 0.5) * 0.7 + (r() - 0.5) * 0.35)).multiplyScalar(1 - deep * (1 - k)); out.push({ x: x + n[0] * d, y: y + n[1] * d * flat, z: z + n[2] * d, n: [n[0] * 0.85, n[1] * 0.85 + 0.3, n[2] * 0.85], s: size * (0.7 + r() * 0.55), c }); }
 }
 const leafMeshes = [], shuffle = (a, r) => { for (let i = a.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-export function leafCloud(root, items, { grow, shake = false, size = 34, sss = 0.75, near } = {}) {
-  const m = mat({ billboard: true, map: leafTex, grow, vc: false, sss, shake }), g = () => new THREE.PlaneGeometry(1, 1); shuffle(items, rng(3)); const list = []; const cells = sectors(root, null, m, items, (o, d, c) => { d.position.set(o.x, o.y, o.z); d.scale.setScalar(o.s); c.copy(o.c); }, { size, pad: 3, after: (q, l) => { q.geometry = g(); q.geometry.setAttribute('aN', new THREE.InstancedBufferAttribute(new Float32Array(l.flatMap((o) => o.n)), 3)); q.computeBoundingSphere = () => {}; const b = new THREE.Box3(); l.forEach((o) => b.expandByPoint(new THREE.Vector3(o.x, o.y, o.z))); q.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); q.boundingSphere.radius += 3; q.customDepthMaterial = m.userData.depth; q.castShadow = true; list.push(q); } }); leafMeshes.push(...list); return cells;
+export function leafCloud(root, items, { grow, shake = false, size = 34, sss = 0.6, tex = 'leaf', shadow = true } = {}) {
+  const m = mat({ billboard: true, map: TEX[tex], grow, vc: false, sss, shake }), g = () => new THREE.PlaneGeometry(1, 1); shuffle(items, rng(3)); const list = []; const cells = sectors(root, null, m, items, (o, d, c) => { d.position.set(o.x, o.y, o.z); d.scale.setScalar(o.s); c.copy(o.c); }, { size, pad: 3, after: (q, l) => { q.geometry = g(); q.geometry.setAttribute('aN', new THREE.InstancedBufferAttribute(new Float32Array(l.flatMap((o) => o.n)), 3)); q.computeBoundingSphere = () => {}; const b = new THREE.Box3(); l.forEach((o) => b.expandByPoint(new THREE.Vector3(o.x, o.y, o.z))); q.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); q.boundingSphere.radius += 3; q.customDepthMaterial = m.userData.depth; q.castShadow = shadow; q.userData.shadow = shadow; list.push(q); } }); leafMeshes.push(...list); return cells;
 }
 // sectors() рахує сферу від геометрії; для листя її ще немає
 const origSphere = THREE.InstancedMesh.prototype.computeBoundingSphere; THREE.InstancedMesh.prototype.computeBoundingSphere = function () { if (this.geometry) origSphere.call(this); else this.boundingSphere = new THREE.Sphere(); };
-let proxies; export function foliageQuality(q) { for (const m of leafMeshes) { m.count = Math.ceil(m.userData.full * q.leaves); m.castShadow = q.leafShadow; } if (proxies) proxies.visible = !q.leafShadow; }
+let proxies; export function foliageQuality(q) { for (const m of leafMeshes) { m.count = Math.ceil(m.userData.full * q.leaves); m.castShadow = q.leafShadow && m.userData.shadow; } if (proxies) proxies.visible = !q.leafShadow; }
 
+/** Дерева долини: стовбур своєї породи, крона зі згустків саме там, де закінчуються гілки. */
 export function trees(root, G) {
-  const r = rng(21), leaves = [], shade = [], bark = mat({ std: true, detail: 'bark' }), place = (t, d) => { d.position.set(t.x, t.y, t.z); d.scale.setScalar(t.s); d.rotation.y = t.rot; };
-  W.TREES.forEach((t, i) => { t.rot = r() * 6.28; t.v = i % 3; });
-  for (let v = 0; v < 3; v++) scatterSet(root, G['trunk' + v], G['trunkFar' + v], bark, W.TREES.filter((t) => t.v === v), place, { hiD: 17, cast: true });
-  for (const t of W.TREES) { const [lo, hi] = PAL[t.kind], c = Math.cos(-t.rot), s = Math.sin(-t.rot); for (const [x, y, z, R, n] of [[0, 4.75, 0, 1.7, 110], [1.15, 3.9, 0.5, 1.3, 70], [-1.2, 4.05, -0.4, 1.35, 74], [0.2, 3.75, 1.3, 1.15, 56], [-0.3, 3.85, -1.35, 1.15, 56]]) { const X = t.x + (x * c - z * s) * t.s, Z = t.z + (x * s + z * c) * t.s, Y = t.y + y * t.s; blob(leaves, r, X, Y, Z, R * t.s, n, 1.02 * t.s, lo, hi, 0.78, 0.3); shade.push([X, Y, Z, R * t.s * 0.85]); } }
-  leafCloud(root, leaves, { grow: 0.62 }); return shade;
+  const r = rng(21), bins = {}, hang = [], shade = [], bark = mat({ std: true, detail: 'bark' }), low = (t) => { let y = t.y; for (let a = 0; a < 6.2; a += 0.785) y = Math.min(y, W.terrainRaw(t.x + Math.cos(a) * 1.5 * t.s, t.z + Math.sin(a) * 1.5 * t.s)); return Math.max(y, t.y - 0.75 * t.s); }, place = (t, d) => { d.position.set(t.x, t.base - 0.05, t.z); d.scale.set(t.s * t.fat, t.s, t.s * t.fat); d.rotation.y = t.rot; };
+  for (const t of W.TREES) { t.base = low(t); t.rot = r() * 6.28; t.fat = 0.92 + r() * 0.2; }
+  for (const k in KIND) { const lo = G[k + '_lo']; scatterSet(root, G[k] ?? lo, simplify(lo, 0.2), bark, W.TREES.filter((t) => t.kind === k), place, { hiD: G[k] ? 12 : 9, cast: true }); }
+  for (const t of W.TREES) { const K = KIND[t.kind], c = Math.cos(t.rot), w = Math.sin(t.rot), h = r() * 0.14 - 0.07, tone = (q) => col(q).offsetHSL(h * 0.25, 0, h * 0.5), cr = FORMS[t.kind].crown.map(([a, b, d, R]) => [t.x + (a * c + d * w) * t.s * t.fat, t.base + b * t.s, t.z + (-a * w + d * c) * t.s * t.fat, R * t.s * (0.9 + r() * 0.22)]), C = [0, 1, 2].map((i) => cr.reduce((q, v) => q + v[i], 0) / cr.length); C[1] -= 0.5 * t.s;
+    for (const q of cr) { clump(bins[K.tex] ??= [], r, q, C, Math.round(K.dens * 0.46 * (q[3] / t.s) ** 1.5), K.size * 1.42 * t.s, tone(K.lo), tone(K.hi)); shade.push([q[0], q[1], q[2], q[3] * 0.82]);
+      if (t.kind === 'wisteria') for (let i = 0; i < 11; i++) { const a = r() * 6.283, d = q[3] * (0.35 + 0.68 * Math.sqrt(r())); hang.push({ x: q[0] + Math.cos(a) * d, y: q[1] - q[3] * 0.1 + (1 - d / q[3]) * 0.35, z: q[2] + Math.sin(a) * d, s: t.s * (0.8 + r() * 0.6), a, t: r() }); } } }
+  for (const k in bins) leafCloud(root, bins[k], { grow: 0.62, tex: k });
+  if (hang.length) sectors(root, HANG, mat({ map: TEX.raceme, vc: false, side: THREE.DoubleSide, wind: 0.05, sss: 0.4, grow: 0.2 }), hang, (o, d, c) => { d.position.set(o.x, o.y, o.z); d.rotation.set(0, o.a, 0); d.scale.setScalar(o.s); c.set('#b78cf0').lerp(col('#e6d2ff'), o.t); }, { far: 90, size: 34 });
+  return shade;
 }
 export function worldTree(root, G, shade) {
-  const T = W.TREE, L = treeLayout(), r = rng(14), y0 = L.y0, leaves = [], tips = [], m = lod(G.greatTree, simplify(G.greatTree, 0.42), mat({ std: true, detail: 'bark' }), 30); m.position.set(T.x, y0, T.z); root.add(m);
+  const T = W.TREE, L = treeLayout(), r = rng(14), y0 = L.y0, leaves = [], tips = [], m = lod(G.greatTree, simplify(G.greatTree, 0.3), mat({ std: true, detail: 'bark' }), 19); m.position.set(T.x, y0, T.z); root.add(m);
   const put = (x, y, z, R, n, s, lo, hi) => { blob(leaves, r, T.x + x, y0 + y, T.z + z, R, n, s, lo, hi, 0.72, 0.5); shade.push([T.x + x, y0 + y, T.z + z, R * 0.9]); };
-  L.branches.forEach((b, k) => { const e = b.pts[3], h = b.hue; put(e[0], e[1] + 0.6, e[2], b.R, 330, 2, ['#1f6a4c', '#3d7030', '#9c5a22'][h], ['#93d8a4', '#c6d468', '#f3cd74'][h]); for (const t of b.twigs) put(t[1][0], t[1][1] + 0.5, t[1][2], b.R * 0.6, 120, 1.8, ['#1f6a4c', '#3d7030', '#9c5a22'][h], ['#93d8a4', '#c6d468', '#f3cd74'][h]); tips.push([T.x + e[0], y0 + e[1] - 2, T.z + e[2]]); });
-  L.crown.forEach(([x, y, z, R], i) => put(x, y, z, R, 460, 2.1, ['#33703a', '#1f6a4c', '#3d7030', '#7a6a24'][i], ['#e2e08a', '#a4deae', '#d6dc7c', '#f3d684'][i]));
+  L.branches.forEach((b, k) => { const e = b.pts[3], h = b.hue; put(e[0], e[1] + 0.6, e[2], b.R, 330, 2, ['#2f6a34', '#44732c', '#7a7428'][h], ['#a5cf72', '#c2d45e', '#ecd06a'][h]); for (const t of b.twigs) put(t[1][0], t[1][1] + 0.5, t[1][2], b.R * 0.6, 120, 1.8, ['#2f6a34', '#44732c', '#7a7428'][h], ['#a5cf72', '#c2d45e', '#ecd06a'][h]); tips.push([T.x + e[0], y0 + e[1] - 2, T.z + e[2]]); });
+  L.crown.forEach(([x, y, z, R], i) => put(x, y, z, R, 460, 2.1, ['#4d7a30', '#34703a', '#44732c', '#7a7428'][i], ['#e8dc7c', '#b4d57c', '#d0d868', '#f0d472'][i]));
   leafCloud(root, leaves, { grow: 0.42, size: 200 });
   const strands = []; for (const t of tips) for (let i = 0; i < 4; i++) { const x = t[0] + (r() - 0.5) * 6, z = t[2] + (r() - 0.5) * 6, n = 5 + ((r() * 6) | 0); for (let j = 0; j < n; j++) strands.push(x, t[1] - j * 0.75, z); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(strands, 3));
@@ -93,9 +96,11 @@ export function plants(root, G) {
   const r = rng(31), ok = (x, z, m) => W.edge(Math.atan2(z, x)) - Math.hypot(x, z) > 0.4 && W.pathDist(x, z) > m && Math.hypot(x - W.POND.x, z - W.POND.z) > W.POND.r + 2.2, steep = (x, z) => Math.hypot(W.terrainRaw(x + 0.5, z) - W.terrainRaw(x - 0.5, z), W.terrainRaw(x, z + 0.5) - W.terrainRaw(x, z - 0.5)) > 1;
   const PET = [['#f08bb0', '#ffd0df'], ['#f2c14a', '#fff0a6'], ['#fff6ec', '#ffffff'], ['#8f74e0', '#c5b2ff'], ['#e8604a', '#ff9d7a'], ['#6f9fe8', '#b5d4ff']], F = [[], [], []];
   const add = (x, y, z, s) => { const h = (noise(x * 0.07, z * 0.07 + 30) * 6 + r() * 1.6) | 0, k = h % 6, c = col(PET[k][0]).lerp(col(PET[k][1]), r()); F[k === 3 || k === 5 ? (r() < 0.6 ? 2 : 0) : k === 4 ? 1 : r() < 0.7 ? 0 : 1].push([x, y, z, s, c]); };
-  let n = 0; while (n < 1500) { const a = r() * 6.283, d = Math.sqrt(r()) * 70, x = Math.cos(a) * d, z = Math.sin(a) * d; if (noise(x * 0.13 + 50, z * 0.13) > 0.5 && ok(x, z, 1.5) && !steep(x, z)) { add(x, W.terrainRaw(x, z), z, 0.85 + r() * 0.6); n++; } }
-  n = 0; while (n < 2300) { const a = r() * 6.283, d = Math.sqrt(r()) * W.SLICE.r, x = W.SLICE.x + Math.cos(a) * d, z = W.SLICE.z + Math.sin(a) * d, p = W.pathDist(x, z); if ((p < 4.2 || noise(x * 0.16 + 9, z * 0.16) > 0.52) && ok(x, z, 1.25) && !steep(x, z)) { add(x, W.terrainRaw(x, z), z, 0.8 + r() * 0.65); n++; } }
-  for (const o of W.ISLETS) for (let i = 0; i < o.r * 5; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * o.r * 0.92, x = o.x + Math.cos(a) * d, z = o.z + Math.sin(a) * d; add(x, W.groundAt(x, z).h, z, 1.1); }
+  let n = 0; while (n < 1500) { const a = r() * 6.283, d = Math.sqrt(r()) * 70, x = Math.cos(a) * d, z = Math.sin(a) * d; if (noise(x * 0.13 + 50, z * 0.13) > 0.5 && ok(x, z, 1.5) && !steep(x, z) && W.flow(x, z).d > 1.7) { add(x, W.terrainRaw(x, z), z, 0.85 + r() * 0.6); n++; } }
+  n = 0; while (n < 2300) { const a = r() * 6.283, d = Math.sqrt(r()) * W.SLICE.r, x = W.SLICE.x + Math.cos(a) * d, z = W.SLICE.z + Math.sin(a) * d, p = W.pathDist(x, z); if ((p < 4.2 || noise(x * 0.16 + 9, z * 0.16) > 0.52) && ok(x, z, 1.25) && !steep(x, z) && W.flow(x, z).d > 1.7) { add(x, W.terrainRaw(x, z), z, 0.8 + r() * 0.65); n++; } }
+  // забутий сад і мис для споглядання квітнуть густіше
+  for (const [o, R, k] of [[W.GARDEN, 6.4, 190], [W.LOOKOUT, 9, 150]]) for (let i = 0; i < k; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * R, x = o.x + Math.cos(a) * d, z = o.z + Math.sin(a) * d; if (Number.isFinite(W.terrain(x, z)) && ok(x, z, 0.9) && !steep(x, z)) add(x, W.terrainRaw(x, z), z, 0.9 + r() * 0.6); }
+  for (const o of W.ISLETS) for (let i = 0; i < o.r * 5; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * o.r * 0.78, x = o.x + Math.cos(a) * d, z = o.z + Math.sin(a) * d; add(x, W.groundAt(x, z).h, z, 1.1); }
   const fm = flowerMat({ grow: 0 }), geos = [bloom(10, 0.11, 0.021, 0.36, 0.016, 0.002, 0.032), bloom(5, 0.105, 0.062, 0.36, 0.045, 0.075, 0.026), bells()], lows = [far(7, 0.11, 0.03, 0.36, 0.018, 0.032), far(5, 0.105, 0.062, 0.36, 0.09, 0.026), far(4, 0.075, 0.05, 0.36, -0.06, 0.01)], scale = [0.86, 0.86, 1.25]; F.forEach((l, i) => { const put = (t, d, c) => { d.position.set(t[0], t[1] - 0.02, t[2]); d.scale.setScalar(t[3] * scale[i]); const q = t[0] * 7.3 + t[2] * 3.1; d.rotation.set(Math.sin(q) * 0.2, q * 5, Math.cos(q * 1.7) * 0.15); c.copy(t[4]); }; scatterSet(root, geos[i], lows[i], fm, l, put, { hiD: 11, far: 42 }); });
   // папороть
   const fr = []; for (let f = 0; f < 8; f++) { const a = f * 0.785 + 0.2, L = 0.62 + (f % 3) * 0.12, c = Math.cos(a), s = Math.sin(a), at = (t, o) => { const R = L * t, y = 0.5 * Math.sin(t * 2.5) * (0.8 + (f % 2) * 0.2) + 0.02; return [c * R - s * o, y - Math.abs(o) * 0.35, s * R + c * o]; }; for (let i = 0; i < 9; i++) { const t = 0.12 + i / 9 * 0.86, w = 0.17 * Math.sin(Math.min(1, t * 1.15) * 2.75 + 0.2), t2 = t + 0.085; for (const q of [-1, 1]) fr.push({ v: [at(t, 0), at(t + 0.02, q * w), at(t2, q * w * 0.12)], c: [[0.55, 0.6, 0.5], [1.15, 1.2, 0.9], [0.8, 0.85, 0.7]], n: [c * 0.3, 0.95, s * 0.3] }); } }

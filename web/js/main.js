@@ -22,7 +22,8 @@ import { buildScenery, createBeam } from './scenery.js';
 import { loadModels, flowerGeo, flowerMat, cullSectors, lodScale, refreshSets, foliageQuality } from './nature.js';
 import { Trail, Butterflies, Bushes, contactShadow } from './environment.js';
 import { Post } from './post.js';
-import { Lighting } from './lighting.js';
+import { Lighting, VALE } from './lighting.js';
+import { stepPlaces } from './places.js';
 import { CameraRig } from './camera.js';
 import { PROFILES, readChoice, saveChoice, guess } from './quality.js';
 import { createBunny, createPuff, createSpark } from './bunny.js';
@@ -34,10 +35,10 @@ import * as Load from './loader.js';
 const { damp, clamp, smooth, lerp } = W, $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- сцена ----------
-const models = await loadModels((k) => Load.progress(0.04 + k * 0.4)); await Load.breathe();
+const LAND = ['oak', 'trees', 'cliff'], models = await loadModels((k) => Load.progress(0.04 + k * 0.4), ['bunny', 'nature', 'tree', 'house', ...LAND.flatMap((n) => (H.touch ? [`proto-${n}-lo`] : [`proto-${n}`, `proto-${n}-lo`]))], 'bunny', (f) => (f.endsWith('-lo') ? '_lo' : '')); await Load.breathe();
 const canvas = $('view'), gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; gl.info.autoReset = false;
 const dbg = gl.getContext().getExtension('WEBGL_debug_renderer_info'), gpu = dbg ? String(gl.getContext().getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 0.12, 900), post = new Post(gl), light = new Lighting(scene, post), rig = new CameraRig(cam, calm);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 0.12, 900), post = new Post(gl), light = new Lighting(scene, post, VALE), rig = new CameraRig(cam, calm);
 Load.progress(0.46); await Load.breathe(); performance.mark('build'); const world = buildScenery(scene, models.geo), bunny = createBunny(models.bunny), spark = createSpark(), contact = contactShadow(), trail = new Trail(), flies = new Butterflies(), bushes = new Bushes(); scene.add(bunny.root, bunny.cape, spark, contact, flies.m);
 // якість: обрана людиною або автоматична; res — запас роздільності, яким автоматика користується першим
 let choice = readChoice(), level = choice === 'auto' ? guess(gpu, H.touch) : choice, res = 1, baseFov = 50; const LEVELS = ['low', 'medium', 'high'];
@@ -286,12 +287,17 @@ function react(e) {
   if (e === 'caught') { once('fall', 'Хмари підхопили тебе', 'Тут неможливо загубитися назавжди.', 4); rig.yaw = P.yaw; rig.cut = true; }
 }
 /** Те, чого персонаж торкається щомиті: трава, кущі, вода, метелики. */
-let wetT = 0, rusT = 0;
+let wetT = 0, rusT = 0; const places = { still: 0, gold: 0, quiet: false };
+/** Тихі місця: співочі плити в саду й мис, де сонце сідає, доки просто стоїш. */
+function visit(dt) {
+  for (const c of stepPlaces(places, P, dt, mode === 'play' && dawn > 0.9)) { A.bell(c.note, 0.17, 0, 4); A.bell(c.note + 12, 0.05, 0.02, 3); burst(c.x, c.y + c.h * 0.8, c.z, 12, '#aeeaff', 1.1, 0.7, 1.5, 0.8); }
+  document.documentElement.classList.toggle('still', places.quiet);
+}
 function touchWorld(dt) {
   const sp = Math.hypot(P.vx, P.vz); if (P.grounded && !P.swimming) trail.stamp(P.x, P.z, 0.62, sp > 1 ? 0.95 : 0.8, P.vx, P.vz); else if (P.gliding && P.above < 3) trail.stamp(P.x, P.z, 1.7, 0.6 * (1 - P.above / 3), P.vx, P.vz); trail.update(dt);
   const r = bushes.update(dt, P); rusT -= dt; if (r > 0.15 && rusT < 0) { rusT = 0.24; A.rustle(clamp(r, 0.2, 1.2)); burst(P.x, P.y + 0.8, P.z, 3, '#a9c96a', 1.6, -2.5, 0.8, 0.6); }
   wetT -= dt; const skim = P.gliding && P.y - W.POND.now < 1.7 && P.y > W.POND.now, inW = Math.hypot(P.x - W.POND.x, P.z - W.POND.z) < W.POND.r + 1; if (inW && wetT < 0 && (P.swimming || skim)) { wetT = sp > 1 ? 0.24 : 0.9; world.water.ripple(P.x, P.z, skim ? 0.5 : sp > 1 ? 0.62 : 0.3, t); if (skim) burst(P.x, W.POND.now + 0.1, P.z, 3, '#d9f6ff', 1.6, -4, 0.5, 0.5); }
-  flies.update(dt, P, lifeAt);
+  flies.update(dt, P, lifeAt); visit(dt);
 }
 /** Міміка мешканців та Іскри: рахується щокадру лише для тих, кого видно зблизька. */
 const calls = (i) => !walking && mode === 'play' && fest.t < 0 && Ch.awake(S, i) && S.chapter.q[i] === 0, sparkMood = createMood('Іскра', 9);
@@ -306,7 +312,7 @@ function faces(dt) {
 }
 /** Хмаринку з картинками видно, коли мешканець кличе або Лумі поруч під час пошуків. */
 const thinks = (i) => !walking && mode === 'play' && fest.t < 0 && Ch.awake(S, i) && S.chapter.q[i] < 2 && (S.chapter.q[i] === 0 || Math.hypot(friendAt(i).x - P.x, friendAt(i).z - P.z) < 12);
-const R = { ...P }, prevP = { x: P.x, y: P.y, z: P.z }, fr = new THREE.Frustum(), fm = new THREE.Matrix4(), ps = new THREE.Sphere(new THREE.Vector3(W.POND.x, W.POND.level, W.POND.z), W.POND.r + 4), hide = [world.grass, world.dust, contact, spark, pts, flies.m, toys.root, factory.root, story.root];
+const R = { ...P }, prevP = { x: P.x, y: P.y, z: P.z }, fr = new THREE.Frustum(), fm = new THREE.Matrix4(), ps = new THREE.Sphere(new THREE.Vector3(W.POND.x, W.POND.level, W.POND.z), W.POND.r + 4), hide = [...world.dry, world.grass, world.dust, contact, spark, pts, flies.m, toys.root, factory.root, story.root];
 function view(dt, k = 1) {
   Object.assign(R, P); if (Math.hypot(P.x - prevP.x, P.y - prevP.y, P.z - prevP.z) < 3) { R.x = lerp(prevP.x, P.x, k); R.y = lerp(prevP.y, P.y, k); R.z = lerp(prevP.z, P.z, k); } // малюємо між кроками фізики, тож рух плавний за будь-якої частоти екрана
   const far = mode === 'title' || mode === 'finale', q0 = PROFILES[level];
@@ -316,7 +322,7 @@ function view(dt, k = 1) {
   const steps = bunny.update(R, dt, { play: !!duet || mode === 'finale', sleep: smooth(0.35, 0.8, wake), look: mode === 'play' ? spark.position : null }); if (mode !== 'title') contact.userData.update(R, bunny.st.wing);
   if (steps && P.grounded && mode === 'play') { A.step(P.surf, clamp(Math.hypot(P.vx, P.vz) / 8, 0.3, 1.2)); const [c, n] = DUST[P.surf]; if (Math.hypot(P.vx, P.vz) > 4 && P.surf !== 'grass') burst(P.x, P.y + 0.06, P.z, n >> 2, c, 0.8, -1.5, 0.5, 0.6); }
   for (let i = 0; i < PN; i++) { const v = pv[i]; if (v.l <= 0) { pc[i * 4 + 3] = 0; continue; } v.l -= dt; v.y += v.g * dt; const f = Math.exp(-1.5 * dt); v.x *= f; v.z *= f; pp[i * 3] += v.x * dt; pp[i * 3 + 1] += v.y * dt; pp[i * 3 + 2] += v.z * dt; pc[i * 4 + 3] = clamp(v.l / v.m * 1.5) * v.k; } pg.attributes.position.needsUpdate = pg.attributes.c.needsUpdate = true;
-  light.update(dawn, t, far ? { x: 0, y: 2, z: 5 } : R, far, mode === 'play' && S.finale && !calm ? 1 : 0);
+  light.update(dawn, t, far ? { x: 0, y: 2, z: 5 } : R, far, mode === 'play' && S.finale && !calm ? 1 : 0, places.gold); world.land.draw(t, dt);
   if (walking) toys.draw(R, t); factory.draw(t, dt, { lotus: walking || S.chapter.q[0] === 2, owl: walking || S.chapter.q[1] === 2 }, R); faces(dt); story.think(S, cam, friendAt, thinks, dt); crown.visible = walking || S.full; crown.rotation.y = t * 0.05; gate.draw(t, dt, gateOpen() || mode === 'leave');
   const sp = Math.hypot(P.vx, P.vz); A.tick(count() / 4, P.gliding ? clamp(P.air / 18) : clamp(sp / 30), !!duet, P.gliding ? clamp((P.air - 5) / 14) : 0, W.POND.now > -1.5 ? smooth(24, 9, Math.hypot(P.x - W.POND.x, P.z - W.POND.z)) : 0);
   cullSectors(cam.position.x, cam.position.z, far ? 2 : q0.view, q0.detail, Math.atan2(rig.look.x - rig.pos.x, rig.look.z - rig.pos.z), far); if (view.skip) return; gl.info.reset(); view.n = (view.n || 0) + 1; gl.shadowMap.autoUpdate = q0.shadowEvery === 1 || far || rig.cut || view.n % q0.shadowEvery === 0; if (dt < 0.001) gl.shadowMap.autoUpdate = true; cam.updateMatrixWorld(); const q = PROFILES[level];

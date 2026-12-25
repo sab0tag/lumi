@@ -1,7 +1,7 @@
 // Гра без мережі. Поки мережа є, файли завжди свіжі з сервера; коли її немає — із запасу на пристрої.
 // Перелік між позначками складає `npm run offline`; без нього тести не пройдуть.
 /* files:start */
-const VERSION = '9db52f7ed729';
+const VERSION = '27789a81a880';
 const FILES = [
  "assets/bunny.glb",
  "assets/factory/lotus.glb",
@@ -11,6 +11,12 @@ const FILES = [
  "assets/icons/192.png",
  "assets/icons/512.png",
  "assets/nature.glb",
+ "assets/proto-cliff-lo.glb",
+ "assets/proto-cliff.glb",
+ "assets/proto-oak-lo.glb",
+ "assets/proto-oak.glb",
+ "assets/proto-trees-lo.glb",
+ "assets/proto-trees.glb",
  "assets/tree.glb",
  "assets/voice/00vm0cv.mp3",
  "assets/voice/024mqpd.mp3",
@@ -70,6 +76,7 @@ const FILES = [
  "js/environment.js",
  "js/factory.js",
  "js/flight.js",
+ "js/foliage.js",
  "js/forest-main.js",
  "js/forest-view.js",
  "js/forest-world.js",
@@ -99,8 +106,10 @@ const FILES = [
  "js/mission.js",
  "js/nature.js",
  "js/offline.js",
+ "js/places.js",
  "js/player.js",
  "js/post.js",
+ "js/proto-trees.js",
  "js/quality.js",
  "js/report.js",
  "js/resonance.js",
@@ -116,6 +125,7 @@ const FILES = [
  "js/toys-view.js",
  "js/toys.js",
  "js/tree.js",
+ "js/valley-view.js",
  "js/village-main.js",
  "js/village-view.js",
  "js/village-world.js",

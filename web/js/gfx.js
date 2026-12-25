@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from './world.js';
-export const SIZE = 150, TRAIL = 32; // метрів, які накривають карта рельєфу та карта слідів
+export const SIZE = 180, TRAIL = 32; // метрів, які накривають карта рельєфу та карта слідів
 export function canvasTex(size, draw) { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 /** Безшовний шум: R м'які плями, G тріщини, B зерно, A дрібні плями. */
 function noiseTex(n = 256) {
@@ -21,7 +21,7 @@ function noiseTex(n = 256) {
 const [NOISE, GRAD] = noiseTex();
 const V4 = () => new THREE.Vector4();
 export const U = {
-  uTime: { value: 0 }, uDawn: { value: 0 }, uPlayer: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector3() },
+  uTime: { value: 0 }, uDawn: { value: 0 }, uLow: { value: 0 }, uFlow: { value: 0 }, uPlayer: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector3() },
   uRest: { value: Array.from({ length: 4 }, V4) }, // x, z, яскравість хвилі, радіус
   uSun: { value: new THREE.Vector3(0, 1, 0) }, uDay: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color() }, uNoise: { value: NOISE }, uGrad: { value: GRAD }, uSplat: { value: null }, uHeight: { value: null }, uTint: { value: null }, uTrail: { value: null },
   uShake: { value: Array.from({ length: 6 }, V4) }, // кущі: x, z, відхилення x, z
@@ -36,6 +36,7 @@ float gust(vec2 p){return texture2D(uNoise,p*.011-vec2(uTime*.021,uTime*.013)).r
 void press(inout vec3 lw,vec2 o,float h){float d=distance(o,uPlayer.xz);if(d<13.){vec4 t=texture2D(uTrail,o/${TRAIL}.);float b=t.b*smoothstep(13.,9.,d);lw.xz+=(t.rg*2.-1.)*b*h*.95;lw.y-=b*h*.62;}}`;
 /** Деталі поверхні: дрібний рельєф і колір із шуму, без UV. */
 const DETAIL = {
+  cliff: `vec4 a=tri(vLW,wn,.13),b=tri(vLW*vec3(1.,.55,1.),wn,.5);dg=triG(vLW,wn,.13,1.,.05)+triG(vLW*vec3(1.,.55,1.),wn,.5,.4,.05);vec3 rs=strata(vLW,wn)*mix(.62,1.12,smoothstep(.0,.3,b.g))*(.72+.5*a.r);float ms=smoothstep(.45,.8,wn.y+(b.r-.5)*.7+(a.a-.5)*.5);rs=mix(rs,mix(vec3(.17,.25,.07),vec3(.42,.5,.16),b.r),ms*.85);diffuseColor.rgb=rs*mix(vec3(1.),diffuseColor.rgb,.5)*1.12;dk=.34;`,
   rock: `vec4 a=tri(vLW,wn,.22),b=tri(vLW,wn,.9);dg=triG(vLW,wn,.22,.6,.015)+triG(vLW,wn,.9,.28,.0);diffuseColor.rgb*=.66+.62*a.r+.2*(b.r-.5);dk=.33;`,
   bark: `vec3 q=vLW*vec3(1.,.2,1.);vec4 a=tri(q,wn,.75),b=tri(q,wn,2.1);dg=(triG(q,wn,.75,.1,.5)+triG(q,wn,2.1,.3,0.))*vec3(1.,.2,1.);diffuseColor.rgb*=.6+.45*smoothstep(.0,.4,a.g)+.4*(b.r-.4);dk=.2;`,
   soft: `vec4 a=tri(vLW,wn,.8);dg=triG(vLW,wn,.8,.4,0.);diffuseColor.rgb*=.86+.28*a.r;dk=.09;`,
@@ -45,14 +46,15 @@ const DETAIL = {
     float pm=smoothstep(.36,.62,sp.r+(n1.r-.5)*.55+(n2.r-.5)*.2),sm=smoothstep(.3,.7,sp.g+(n1.a-.5)*.5);
     vec3 dirt=mix(vec3(.36,.225,.125),vec3(.6,.43,.26),n1.r*.75+n2.r*.25)*(.8+.35*n0.r);float pa=smoothstep(.5,.66,n1.a)*(1.-sm),peb=smoothstep(.3,.6,n3.g)*pa;dirt=mix(dirt,mix(vec3(.42,.38,.37),vec3(.64,.59,.52),n0.a),peb*.62);dirt*=.9+.2*n2.r;
     vec3 sand=mix(vec3(.6,.47,.3),vec3(.8,.69,.49),n1.r)*(.9+.15*n2.r);
-    float rm=smoothstep(.3,.6,sp.b);vec3 rk=vec3(.3),rg=vec3(0.);if(rm>.01){vec4 ra=tri(vLW,wn,.13),rb=tri(vLW,wn,.52);rm=smoothstep(.35,.65,sp.b+(rb.r-.5)*.4);rk=mix(vec3(.2,.19,.25),vec3(.48,.45,.45),ra.r*.7+rb.r*.4)*mix(.6,1.,smoothstep(.0,.2,rb.g));rk=mix(rk,gc*.8,smoothstep(.62,.8,wn.y+(rb.r-.5)*.5));rg=triG(vLW,wn,.13,1.2,.2)+triG(vLW,wn,.52,.45,.2);}
+    sp.b=max(sp.b,smoothstep(.8,.55,wn.y));float rm=smoothstep(.3,.6,sp.b);vec3 rk=vec3(.3),rg=vec3(0.);if(rm>.01){vec4 ra=tri(vLW,wn,.13),rb=tri(vLW,wn,.52);rm=smoothstep(.35,.65,sp.b+(rb.r-.5)*.4);rk=strata(vLW,wn)*(.7+.5*ra.r)*mix(.7,1.08,smoothstep(.0,.25,rb.g));rk=mix(rk,mix(gc*.85,vec3(.24,.32,.09),ra.r),smoothstep(.6,.95,wn.y+(rb.r-.5)*.5+(ra.a-.5)*.35)*.85);rg=triG(vLW,wn,.13,1.1,.05)+triG(vLW,wn,.52,.45,.04);}
     diffuseColor.rgb=mix(mix(mix(gc,dirt,pm),sand,sm),rk,rm)*mix(.45,1.,sp.a);
     vec4 e1=texture2D(uGrad,g*.27)*2.-1.,e2=texture2D(uGrad,g*1.15)*2.-1.,e3=texture2D(uGrad,g*.52+.3)*2.-1.;vec2 gg=e1.rg*16.*.27*.3+e2.rg*16.*1.15*.07;gg+=e3.ba*64.*.52*.03*pa*pm;dg=mix(vec3(gg.x,0.,gg.y),rg,rm);dk=.42;`,
 };
 /** Спрощені поверхні для низького профілю: один шар шуму замість трипланарного рельєфу. */
 const LITE = {
+  cliff: 'vec4 a=texture2D(uNoise,(vLW.xz+vLW.yy*.7)*.3);diffuseColor.rgb=mix(strata(vLW,vWN)*(.7+.55*a.r),vec3(.3,.38,.12),smoothstep(.5,.8,normalize(vWN).y+(a.r-.5)*.6)*.8);',
   rock: 'vec4 a=texture2D(uNoise,(vLW.xz+vLW.yy*.7)*.3);diffuseColor.rgb*=.66+.66*a.r;', bark: 'vec4 a=texture2D(uNoise,vec2(vLW.x+vLW.z,vLW.y*.25)*.8);diffuseColor.rgb*=.62+.6*a.r;', soft: 'diffuseColor.rgb*=.99;', cloth: '',
-  ground: `vec2 g=vLW.xz;vec4 sp=texture2D(uSplat,g/${SIZE}.+.5),n1=texture2D(uNoise,g*.27),n2=texture2D(uNoise,g*1.15);vec3 gc=texture2D(uTint,g/${SIZE}.+.5).rgb*(.74+.36*n1.r+.24*n2.r),dirt=mix(vec3(.36,.225,.125),vec3(.6,.43,.26),n1.r*.75+n2.r*.25),sand=mix(vec3(.6,.47,.3),vec3(.8,.69,.49),n1.r),rk=mix(vec3(.2,.19,.25),vec3(.48,.45,.45),n1.r);diffuseColor.rgb=mix(mix(mix(gc,dirt,smoothstep(.36,.62,sp.r+(n1.r-.5)*.55)),sand,smoothstep(.3,.7,sp.g)),rk,smoothstep(.35,.65,sp.b))*mix(.45,1.,sp.a);`,
+  ground: `vec2 g=vLW.xz;vec4 sp=texture2D(uSplat,g/${SIZE}.+.5),n1=texture2D(uNoise,g*.27),n2=texture2D(uNoise,g*1.15);vec3 gc=texture2D(uTint,g/${SIZE}.+.5).rgb*(.74+.36*n1.r+.24*n2.r),dirt=mix(vec3(.36,.225,.125),vec3(.6,.43,.26),n1.r*.75+n2.r*.25),sand=mix(vec3(.6,.47,.3),vec3(.8,.69,.49),n1.r),rk=strata(vLW,vWN)*(.7+.5*n1.r);sp.b=max(sp.b,smoothstep(.8,.55,normalize(vWN).y));diffuseColor.rgb=mix(mix(mix(gc,dirt,smoothstep(.36,.62,sp.r+(n1.r-.5)*.55)),sand,smoothstep(.3,.7,sp.g)),rk,smoothstep(.35,.65,sp.b))*mix(.45,1.,sp.a);`,
 };
 export const LOOK = { lite: false };
 function patchVertex(s, opt, normals = true) {
@@ -95,6 +97,7 @@ export function mat(opt = {}) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, { uGlow: glow }, own); patchVertex(s, opt); if (opt.vertex) s.vertexShader = opt.vertex(s.vertexShader);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LIFE}\nvarying vec3 vLW,vWN,vGC;uniform vec3 uGlow,uSun,uSunC;uniform sampler2D uNoise,uGrad,uSplat,uTint;vec3 dg,wn;float dk;
+        vec3 strata(vec3 p,vec3 n){float w=texture2D(uNoise,p.xz*.021).r*5.+texture2D(uNoise,p.xz*.11+p.y*.02).r*.9;float y=p.y+w;float a=texture2D(uNoise,vec2(y*.055,.31)).r,b=texture2D(uNoise,vec2(y*.23,.67)).r;vec3 c=mix(vec3(.27,.245,.285),vec3(.66,.565,.47),smoothstep(.28,.72,a*.65+b*.4));c=mix(c,vec3(.44,.47,.5),smoothstep(.55,.8,texture2D(uNoise,p.xz*.05+p.y*.03).a)*.55);return c*(.8+.35*b);}
         vec3 triG(vec3 p,vec3 n,float s,float kr,float kg){vec3 w=abs(n);w*=w;w*=w;w/=w.x+w.y+w.z+1e-4;vec4 a=texture2D(uGrad,p.zy*s)*2.-1.,b=texture2D(uGrad,p.xz*s)*2.-1.,c=texture2D(uGrad,p.xy*s)*2.-1.;vec2 k=vec2(16.*kr,64.*kg)*s,u=a.rg*k.x+a.ba*k.y,v=b.rg*k.x+b.ba*k.y,q=c.rg*k.x+c.ba*k.y;return vec3(0.,u.y,u.x)*w.x+vec3(v.x,0.,v.y)*w.y+vec3(q.x,q.y,0.)*w.z;}
         vec4 tri(vec3 p,vec3 n,float s){vec3 w=abs(n);w*=w;w*=w;w/=w.x+w.y+w.z+1e-4;return texture2D(uNoise,p.zy*s)*w.x+texture2D(uNoise,p.xz*s)*w.y+texture2D(uNoise,p.xy*s)*w.z;}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${opt.field ? 'diffuseColor.rgb=vGC;' : ''}${opt.detail ? (LOOK.lite ? `{${LITE[opt.detail]}}` : `{wn=normalize(vWN);${DETAIL[opt.detail]}}`) : ''}`)
