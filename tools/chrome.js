@@ -30,7 +30,7 @@ export async function launch({ visible = false, uncapped = false } = {}) {
       if (init) await S('Page.addScriptToEvaluateOnNewDocument', { source: init }); await S('Page.navigate', { url });
       const P = {
         errors, async eval(code) { const r = await S('Runtime.evaluate', { expression: `(async()=>{${code}})()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; },
-        async until(code, ms = 60000) { const t = Date.now(); for (;;) { if (await P.eval(`return !!(${code})`).catch(() => false)) return; if (Date.now() - t > ms) throw new Error('не дочекались: ' + code + '\n' + errors.join('\n')); await new Promise((k) => setTimeout(k, 150)); } },
+        async until(code, ms = 60000) { const t = Date.now(); for (;;) { if (await P.eval(`return !!(${code})`).catch(() => false)) return; if (Date.now() - t > (errors.length ? 5000 : ms)) throw new Error('не дочекались: ' + code + '\n' + errors.join('\n')); await new Promise((k) => setTimeout(k, 150)); } },
         async shot(file) { const { writeFile } = await import('node:fs/promises'), jpg = file.endsWith('.jpg'), r = await S('Page.captureScreenshot', { format: jpg ? 'jpeg' : 'png', ...(jpg ? { quality: 88 } : {}) }); await writeFile(file, Buffer.from(r.data, 'base64')); },
         close: () => send('Target.disposeBrowserContext', { browserContextId }), send: S,
       }; return P;

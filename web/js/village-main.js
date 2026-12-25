@@ -3,6 +3,8 @@ import * as W from './village-world.js';
 import { createVillage, villageState, FLAME, FLOWERS } from './village.js';
 import { buildVillage } from './village-view.js';
 import { runMap } from './map-shell.js';
+import { MODELS } from './lush.js';
+import { VALE } from './lighting.js';
 import * as A from './audio.js';
 const FOUND = ['Кругле віконце! Десь на стіні є такий самий обрис.', 'Зірка-ліхтарик! Котрій хатинці бракує зірки?', 'Квітник зовсім засох. Спершу напій його з криниці.', 'Теплий вогник! Неси його до великого ліхтаря.'];
 const LIT = ['У віконці світло! Їжачки вдома.', 'Зірка сяє над дверима. Білченята вдома!', 'Квіти розцвіли під вікном. Лисенята вдома!', 'Великий ліхтар прокинувся! Світло біжить вулицею.'];
@@ -32,7 +34,7 @@ const FIRST = 'У селищі згасло світло. Хатинкам чо�
 const LOST = ['Одній хатинці бракує круглого віконця. Пошукай біля стежки', 'Над дверима бракує зірки. Вона десь у саду за площею', 'Під вікном порожньо. Пошукай квітник за криницею', 'У криниці прокинувся вогник. Візьми його'];
 const LABEL = { take: 'Взяти', swap: 'Поміняти', put: 'Поставити', fill: 'Напоїти', drop: 'Покласти' };
 await runMap({
-  id: 'village', W, beats: 1, read: villageState, create: createVillage, build: buildVillage,
+  id: 'village', W, beats: 1, read: villageState, create: createVillage, build: buildVillage, models: MODELS, day: VALE,
   text: { first: FIRST, back: 'Селище чекає на тебе. Усе, що світилося, світиться й далі.', full: 'Вікна світяться. Селище тебе пам\'ятає.', forget: 'Справді погасити селище?', end: 'Селище світиться', endNote: 'Усі вдома. Нижче — для дорослого, який спостерігав.', head: ['Місце', 'Секунд', 'Не туди', 'Брали'] },
   goal({ G }) { const g = G.goal; if (!g) return 'Селище світиться. Гуляй вулицями'; if (g.kind === 'well') return 'Квіти хочуть пити. Неси їх до криниці'; if (g.kind === 'slot') return g.i === FLAME ? 'Неси вогник до великого ліхтаря на площі' : 'Знайди на хатинці такий самий обрис'; return LOST[g.i]; },
   step(X, dt) { X.G.step(X.P, dt); }, action: ({ P, G }) => LABEL[G.can(P)?.kind] ?? '', act(X) { const e = X.G.act(X.P); if (e) react(X, e); },

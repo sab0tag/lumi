@@ -1,9 +1,11 @@
-// Вигляд макета селища: прості форми замість моделей. Мета — перевірити гру, а не красу.
+// Вигляд селища: хатинки, ліхтарі й вітряк — тут, природа — зі спільного набору lush.js.
 import * as THREE from 'three';
 import { mat, halo, haloTex, paint, paintSmooth, merge, limb, xf, shader } from './gfx.js';
 import * as W from './village-world.js';
 import { FLAME, FLOWERS } from './village.js';
 import { damp, smooth, lerp } from './world.js';
+import { species } from './biome.js';
+import * as Lush from './lush.js';
 const C = (c) => new THREE.Color(c), T = 6.2832, WARM = '#ffc766';
 const ball = (r, c, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => paintSmooth(new THREE.SphereGeometry(r, 14, 10).scale(sx, sy, sz).translate(x, y, z), c), cone = (r, h, c, x, y, z, rx = 0, rz = 0) => paint(xf(new THREE.ConeGeometry(r, h, 7), x, y, z, rx, 0, rz), c), box = (w, h, d, c, x = 0, y = 0, z = 0, rz = 0) => paint(xf(new THREE.BoxGeometry(w, h, d), x, y, z, 0, 0, rz), c), cyl = (a, b, h, c, x = 0, y = 0, z = 0, n = 16) => paint(new THREE.CylinderGeometry(a, b, h, n).translate(x, y, z), c);
 /** Чотири силуети: коло, зірка, квітник, крапля вогню. Той самий контур — у речі, в обрисі на стіні й у хмаринці. */
@@ -19,11 +21,6 @@ const shape = (i, k = 1) => new THREE.Shape(outline(i).map(([x, y]) => new THREE
 const slab = (i, d, k = 1) => new THREE.ExtrudeGeometry(shape(i, k), { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2);
 /** Смужка сталої ширини назовні від контуру: тонкі стебла не злипаються. */
 function border(i, w) { const q = outline(i), n = q.length, pos = [], ix = []; q.forEach(([x, y], k) => { const [ax, ay] = q[(k + n - 1) % n], [bx, by] = q[(k + 1) % n], d1 = Math.hypot(x - ax, y - ay) || 1, d2 = Math.hypot(bx - x, by - y) || 1; let nx = (y - ay) / d1 + (by - y) / d2, ny = -(x - ax) / d1 - (bx - x) / d2; const l = Math.hypot(nx, ny) || 1, side = i === 3 ? -1 : 1, m = Math.min(1.7, 2 / l) * w * side; nx /= l; ny /= l; pos.push(x, y, 0, x + nx * m, y + ny * m, 0); const a = k * 2, b = (k + 1) % n * 2; ix.push(a, a + 1, b, a + 1, b + 1, b); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); return g; }
-function ground() {
-  const g = new THREE.PlaneGeometry(112, 112, 150, 150).rotateX(-Math.PI / 2), p = g.attributes.position, col = [], c = C(0), a = C('#4f8a5c'), b = C('#86b26a'), path = C('#f0dcb8'), stone = C('#cdbfd0'), idx = [], I = g.index.array;
-  const inside = (i) => Math.hypot(p.getX(i), p.getZ(i)) < W.edge(Math.atan2(p.getZ(i), p.getX(i))) + 0.4; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, W.terrainRaw(x, z)); c.lerpColors(a, b, W.noise(x * 0.14, z * 0.14)).lerp(path, smooth(2, 1, W.pathDist(x, z)) * 0.9).lerp(stone, smooth(W.SQUARE, W.SQUARE - 1.2, Math.hypot(x, z)) * (0.75 + 0.25 * W.noise(x * 1.3, z * 1.3))); col.push(c.r, c.g, c.b); }
-  for (let i = 0; i < I.length; i += 3) if (inside(I[i]) && inside(I[i + 1]) && inside(I[i + 2])) idx.push(I[i], I[i + 1], I[i + 2]); g.setIndex(idx); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
-}
 /** Хатинка: кругла стіна, пласка передня стінка з обрисом, дах, на який можна вилізти. */
 const ROOFS = [['#e07a6a', '#f2a98c'], ['#7c74d6', '#aaa4f2'], ['#4fa08c', '#8fd0b0']];
 function houseGeo(i) {
@@ -37,8 +34,6 @@ function houseGeo(i) {
 const paintKeep = (g) => { g.computeVertexNormals(); return g; };
 /** Стовпи й дерева впритул до камери розчиняються, щоб не затуляти гру. */
 const melt = (a, b) => `float nd=length(vViewPosition);if(nd<${b.toFixed(1)}&&fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))>smoothstep(${a.toFixed(1)},${b.toFixed(1)},nd))discard;`, NEAR = melt(1.6, 3.6), WALL = melt(1.4, 2);
-/** Гладкі крони одним тілом: кругла яблуня й струнка тополя. */
-const treeGeo = (k) => { const a = ['#3f8a70', '#5f74b8'][k], b = ['#93d090', '#a9bdf0'][k], prof = [[[0.01, 1.7], [0.9, 1.75], [1.65, 2.25], [1.95, 3.0], [1.75, 3.9], [1.15, 4.6], [0.5, 4.95], [0.01, 5.05]], [[0.01, 1.2], [0.6, 1.3], [1.05, 1.9], [1.12, 2.8], [0.88, 4.0], [0.5, 5.2], [0.2, 5.9], [0.01, 6.15]]][k], line = new THREE.SplineCurve(prof.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(18).map((p) => new THREE.Vector2(Math.max(0.001, p.x), p.y)), g = new THREE.LatheGeometry(line, 20), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const an = Math.atan2(p.getZ(i), p.getX(i)), q = 1 + 0.06 * Math.sin(an * 3 + p.getY(i) * 1.4) + 0.04 * Math.sin(an * 5 - p.getY(i) * 2); p.setX(i, p.getX(i) * q); p.setZ(i, p.getZ(i) * q); } return merge([paint(limb([[0, -0.5, 0], [0.08, 0.9, 0], [0, 2.4, 0]], 0.32, 0.17, 6, 8), '#7a5a4c'), paintSmooth(g, (x, y, z, c) => c.set(a).lerp(C(b), smooth(1.6, 5.2, y)))]); };
 /** Родини: їжачок, білченя, лисеня. Той самий силует видно у вікні. */
 const FOLK = [['#a5795a', '#5c3f2e'], ['#d98a55', '#b5663a'], ['#f08a4b', '#fff3e2']];
 function folkGeo(i) { const [a, b] = FOLK[i], eye = [ball(0.05, '#1a1430', 0.13, 0.98, 0.3), ball(0.05, '#1a1430', -0.13, 0.98, 0.3), ball(0.06, '#1a1430', 0, 0.88, 0.38)], q = [ball(0.38, a, 0, 0.42, 0, 1, 1.05, 0.95), ball(0.31, a, 0, 0.94, 0.04), ball(0.2, '#fff0dc', 0, 0.42, 0.24, 1, 1.2, 0.8), ...eye];
@@ -57,11 +52,16 @@ function partGeo(i) {
   return { solid: null, glow: new THREE.LatheGeometry(outline(3).slice(0, 19).map(([x, y]) => new THREE.Vector2(Math.max(0.001, x), y)).reverse(), 18) };
 }
 
-export function buildVillage(scene) {
+/** Природа селища: сади довкола хат, квітники при дверях, вишні й золоті клени в синіх сутінках. */
+export function wild() {
+  const beds = W.HOUSES.flatMap((h) => [-1, 1].map((s) => { const a = h.yaw + s * 1.15; return [{ x: h.x + Math.sin(a) * 4.5, z: h.z + Math.cos(a) * 4.5 }, 1.7, 46]; }));
+  return Lush.world(W, { seed: 63, trees: species(W.TREES, [['sakura', 0.4, 1.05], ['gold', 0.34, 1.2], ['oak', 0.26, 0.82]], { near: (x, z) => W.flow(x, z).d, wet: ['wisteria', 1, 1.05] }), keep: [[0, 0, W.SQUARE * 0.86, 0.7], [W.WELL.x, W.WELL.z, 2.6, 0.8], [W.MILL.x, W.MILL.z, 3], [W.GATE.x, W.GATE.z, 4], ...W.HOUSES.flatMap((h) => [[h.x, h.z, 3.2], [h.door.x, h.door.z, 1.6, 0.6]]), ...W.PARTS.map((p) => [p.x, p.z, 1.6, 0.95])],
+    HOUSES: W.HOUSES.map((h) => ({ x: h.x, z: h.z, r: W.HOUSE.r })), count: { bushes: 62, rocks: 80, ferns: 110 }, BEDS: [...beds, [{ x: W.MILL.x, z: W.MILL.z }, 8, 130], [{ x: 0, z: 0 }, 13, 160]], PETALS: [0, 1, 4, 2, 3, 5], FLOWERS: { all: 1000, dense: 1700, R: 51 }, grassTone: Lush.toned('#4d8a4c', 0.3, '#b9a94e') });
+}
+export function buildVillage(scene, { Q: profile, G }) {
   const mesh = (g, m, x = 0, y = 0, z = 0, to = scene) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; to.add(o); return o; }, glass = (off = '#2c2a5c') => { const m = mat({ alive: true, vc: false, color: off, fragment: WALL }); m.userData.off = C(off); return m; }, shine = (m, k, hot = 1.15) => { m.color.copy(m.userData.off).lerp(C(WARM), k); m.userData.glow.value.set(WARM).multiplyScalar(k * hot); };
-  const land = mesh(ground(), mat()); land.castShadow = false; mesh(paint(new THREE.CylinderGeometry(50, 18, 28, 40, 1, true).translate(0, -14.6, 0), '#6f6488'), mat({ side: THREE.DoubleSide }));
+  const lush = Lush.grow(scene, wild(), G, profile);
   const dummy = new THREE.Object3D(), inst = (g, m, list, put) => { const o = new THREE.InstancedMesh(g, m, list.length); list.forEach((t, i) => { dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); put(t, i); dummy.updateMatrix(); o.setMatrixAt(i, dummy.matrix); }); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; scene.add(o); return o; };
-  for (const k of [0, 1]) inst(treeGeo(k), mat({ rim: 0.2, fragment: NEAR }), W.TREES.filter((t) => t.k === k), (t) => { dummy.position.set(t.x, t.y, t.z); dummy.rotation.y = t.a; dummy.scale.setScalar(t.s); });
   // вуличні ліхтарі: стовп, скло, сяйво й пляма світла на землі; рівні — в одному масиві, тож усе малюється чотирма викликами
   const L = W.LAMPS; inst(merge([cyl(0.07, 0.11, 2.5, '#7a6a94', 0, 1.05, 0, 8), cyl(0.2, 0.26, 0.2, '#7a6a94', 0, 0.05, 0, 10), cone(0.34, 0.26, '#7a6a94', 0, 2.92, 0), cyl(0.24, 0.18, 0.08, '#7a6a94', 0, 2.3, 0, 8)]), mat({ rim: 0.3, fragment: NEAR }), L, (l) => dummy.position.set(l.x, l.y, l.z));
   const lampM = new THREE.MeshBasicMaterial({ color: '#ffffff' }), bulbs = inst(new THREE.SphereGeometry(0.21, 10, 8), lampM, L, (l) => dummy.position.set(l.x, l.y + 2.56, l.z)), bulbOff = C('#4b4a80'), tint = C(0), hot = C(WARM).multiplyScalar(1.5);
@@ -105,7 +105,7 @@ export function buildVillage(scene) {
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 40, 16, 1, true).translate(0, 20, 0), new THREE.MeshBasicMaterial({ color: '#ffe2a0', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })); beam.visible = false; scene.add(beam);
   const lamp = new THREE.PointLight('#ffb35c', 0, 26, 1.4), porch = new THREE.PointLight('#ffb35c', 0, 11, 1.5); scene.add(lamp, porch); const think = bubble(); scene.add(think.m);
   const lv = new Float32Array(NL), V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(); let game = null, since = 0, spin = 0, turn = 0.4, wellK = 0, show = 0, rung = 0;
-  return { warm() { beam.visible = true; }, homes, parts, beam, sails, think, lamp, lv, get since() { return since; }, get turn() { return turn; },
+  return { lush, warm() { beam.visible = true; }, homes, parts, beam, sails, think, lamp, lv, get since() { return since; }, get turn() { return turn; },
     /** Велике світло: хвиля йде вулицею від площі. */
     spread() { since = 0; }, call(sec) { show = sec; }, shiver(i) { homes[i].shiver = 1.4; }, attempt(i, slot) { parts[i].try = { slot, t: 0 }; }, bubble: (i, sec, at) => think.show(i, sec, at),
     ring(x, y, z, color = '#fff3c4', big = 4) { const r = rings[ri++ % rings.length]; r.t = 0; r.big = big; r.m.position.set(x, y + 0.2, z); r.m.material.color.set(color); },

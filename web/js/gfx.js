@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from './world.js';
-export const SIZE = 180, TRAIL = 32; // метрів, які накривають карта рельєфу та карта слідів
+export const SIZE = 180, TRAIL = 32; // метрів, які накривають карта рельєфу (у більших мап своя, див. uSize) та карта слідів
 export function canvasTex(size, draw) { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 /** Безшовний шум: R м'які плями, G тріщини, B зерно, A дрібні плями. */
 function noiseTex(n = 256) {
@@ -21,17 +21,17 @@ function noiseTex(n = 256) {
 const [NOISE, GRAD] = noiseTex();
 const V4 = () => new THREE.Vector4();
 export const U = {
-  uTime: { value: 0 }, uDawn: { value: 0 }, uLow: { value: 0 }, uFlow: { value: 0 }, uPlayer: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector3() },
+  uSize: { value: SIZE }, uWake: { value: 0 }, uSway: { value: V4() }, uTime: { value: 0 }, uDawn: { value: 0 }, uLow: { value: 0 }, uFlow: { value: 0 }, uPlayer: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector3() },
   uRest: { value: Array.from({ length: 4 }, V4) }, // x, z, яскравість хвилі, радіус
   uSun: { value: new THREE.Vector3(0, 1, 0) }, uDay: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color() }, uNoise: { value: NOISE }, uGrad: { value: GRAD }, uSplat: { value: null }, uHeight: { value: null }, uTint: { value: null }, uTrail: { value: null },
   uShake: { value: Array.from({ length: 6 }, V4) }, // кущі: x, z, відхилення x, z
 };
 export const LIFE = /* glsl */`
-uniform vec4 uRest[4]; uniform float uTime; uniform float uDawn;
-float lifeAt(vec3 p){float l=0.;for(int i=0;i<4;i++){vec4 r=uRest[i];if(r.w>.1){float d=distance(p.xz,r.xy)+sin(p.x*.7+sin(p.z*.5)*2.)*1.1;l=max(l,1.-smoothstep(r.w-6.,r.w,d));}}return l;}
-float growAt(vec3 p){float l=0.;for(int i=0;i<4;i++){vec4 r=uRest[i];if(r.w>.1)l=max(l,1.-smoothstep(r.w-12.,r.w-4.,distance(p.xz,r.xy)));}return l;}
+uniform vec4 uRest[4]; uniform float uTime; uniform float uDawn; uniform float uWake;
+float lifeAt(vec3 p){float l=uWake;for(int i=0;i<4;i++){vec4 r=uRest[i];if(r.w>.1){float d=distance(p.xz,r.xy)+sin(p.x*.7+sin(p.z*.5)*2.)*1.1;l=max(l,1.-smoothstep(r.w-6.,r.w,d));}}return l;}
+float growAt(vec3 p){float l=uWake;for(int i=0;i<4;i++){vec4 r=uRest[i];if(r.w>.1)l=max(l,1.-smoothstep(r.w-12.,r.w-4.,distance(p.xz,r.xy)));}return l;}
 float waveAt(vec3 p){float w=0.;for(int i=0;i<4;i++){vec4 r=uRest[i];if(r.z>.01){float d=distance(p.xz,r.xy)+sin(p.x*.7+sin(p.z*.5)*2.)*1.1;w+=r.z*smoothstep(3.2,0.,abs(d-r.w+1.5));}}return w;}`;
-const VERT = /* glsl */`uniform vec3 uPlayer,uCam;uniform sampler2D uNoise,uSplat,uHeight,uTint,uTrail;uniform vec4 uShake[6];varying vec3 vLW,vWN;varying vec3 vGC;
+const VERT = /* glsl */`uniform vec3 uPlayer,uCam;uniform sampler2D uNoise,uSplat,uHeight,uTint,uTrail;uniform vec4 uShake[6],uSway;uniform float uSize;varying vec3 vLW,vWN;varying vec3 vGC;
 float gust(vec2 p){return texture2D(uNoise,p*.011-vec2(uTime*.021,uTime*.013)).r;}
 void press(inout vec3 lw,vec2 o,float h){float d=distance(o,uPlayer.xz);if(d<13.){vec4 t=texture2D(uTrail,o/${TRAIL}.);float b=t.b*smoothstep(13.,9.,d);lw.xz+=(t.rg*2.-1.)*b*h*.95;lw.y-=b*h*.62;}}`;
 /** Деталі поверхні: дрібний рельєф і колір із шуму, без UV. */
@@ -41,7 +41,7 @@ const DETAIL = {
   bark: `vec3 q=vLW*vec3(1.,.2,1.);vec4 a=tri(q,wn,.75),b=tri(q,wn,2.1);dg=(triG(q,wn,.75,.1,.5)+triG(q,wn,2.1,.3,0.))*vec3(1.,.2,1.);diffuseColor.rgb*=.6+.45*smoothstep(.0,.4,a.g)+.4*(b.r-.4);dk=.2;`,
   soft: `vec4 a=tri(vLW,wn,.8);dg=triG(vLW,wn,.8,.4,0.);diffuseColor.rgb*=.86+.28*a.r;dk=.09;`,
   cloth: `vec4 a=texture2D(uNoise,vGC.xy*vec2(9.,7.));diffuseColor.rgb*=.9+.2*a.r;dg=vec3(0.);dk=0.;`,
-  ground: `vec2 g=vLW.xz;vec4 sp=texture2D(uSplat,g/${SIZE}.+.5),n0=texture2D(uNoise,g*.045),n1=texture2D(uNoise,g*.27),n2=texture2D(uNoise,g*1.15),n3=texture2D(uNoise,g*.52+.3);vec3 gc=texture2D(uTint,g/${SIZE}.+.5).rgb;
+  ground: `vec2 g=vLW.xz;vec4 sp=texture2D(uSplat,g/uSize+.5),n0=texture2D(uNoise,g*.045),n1=texture2D(uNoise,g*.27),n2=texture2D(uNoise,g*1.15),n3=texture2D(uNoise,g*.52+.3);vec3 gc=texture2D(uTint,g/uSize+.5).rgb;
     gc*=.74+.36*n1.r+.24*n2.r;gc=mix(gc,gc*vec3(1.18,1.02,.62),smoothstep(.5,.75,n0.a)*.5);
     float pm=smoothstep(.36,.62,sp.r+(n1.r-.5)*.55+(n2.r-.5)*.2),sm=smoothstep(.3,.7,sp.g+(n1.a-.5)*.5);
     vec3 dirt=mix(vec3(.36,.225,.125),vec3(.6,.43,.26),n1.r*.75+n2.r*.25)*(.8+.35*n0.r);float pa=smoothstep(.5,.66,n1.a)*(1.-sm),peb=smoothstep(.3,.6,n3.g)*pa;dirt=mix(dirt,mix(vec3(.42,.38,.37),vec3(.64,.59,.52),n0.a),peb*.62);dirt*=.9+.2*n2.r;
@@ -54,13 +54,13 @@ const DETAIL = {
 const LITE = {
   cliff: 'vec4 a=texture2D(uNoise,(vLW.xz+vLW.yy*.7)*.3);diffuseColor.rgb=mix(strata(vLW,vWN)*(.7+.55*a.r),vec3(.3,.38,.12),smoothstep(.5,.8,normalize(vWN).y+(a.r-.5)*.6)*.8);',
   rock: 'vec4 a=texture2D(uNoise,(vLW.xz+vLW.yy*.7)*.3);diffuseColor.rgb*=.66+.66*a.r;', bark: 'vec4 a=texture2D(uNoise,vec2(vLW.x+vLW.z,vLW.y*.25)*.8);diffuseColor.rgb*=.62+.6*a.r;', soft: 'diffuseColor.rgb*=.99;', cloth: '',
-  ground: `vec2 g=vLW.xz;vec4 sp=texture2D(uSplat,g/${SIZE}.+.5),n1=texture2D(uNoise,g*.27),n2=texture2D(uNoise,g*1.15);vec3 gc=texture2D(uTint,g/${SIZE}.+.5).rgb*(.74+.36*n1.r+.24*n2.r),dirt=mix(vec3(.36,.225,.125),vec3(.6,.43,.26),n1.r*.75+n2.r*.25),sand=mix(vec3(.6,.47,.3),vec3(.8,.69,.49),n1.r),rk=strata(vLW,vWN)*(.7+.5*n1.r);sp.b=max(sp.b,smoothstep(.8,.55,normalize(vWN).y));diffuseColor.rgb=mix(mix(mix(gc,dirt,smoothstep(.36,.62,sp.r+(n1.r-.5)*.55)),sand,smoothstep(.3,.7,sp.g)),rk,smoothstep(.35,.65,sp.b))*mix(.45,1.,sp.a);`,
+  ground: `vec2 g=vLW.xz;vec4 sp=texture2D(uSplat,g/uSize+.5),n1=texture2D(uNoise,g*.27),n2=texture2D(uNoise,g*1.15);vec3 gc=texture2D(uTint,g/uSize+.5).rgb*(.74+.36*n1.r+.24*n2.r),dirt=mix(vec3(.36,.225,.125),vec3(.6,.43,.26),n1.r*.75+n2.r*.25),sand=mix(vec3(.6,.47,.3),vec3(.8,.69,.49),n1.r),rk=strata(vLW,vWN)*(.7+.5*n1.r);sp.b=max(sp.b,smoothstep(.8,.55,normalize(vWN).y));diffuseColor.rgb=mix(mix(mix(gc,dirt,smoothstep(.36,.62,sp.r+(n1.r-.5)*.55)),sand,smoothstep(.3,.7,sp.g)),rk,smoothstep(.35,.65,sp.b))*mix(.45,1.,sp.a);`,
 };
 export const LOOK = { lite: false };
 function patchVertex(s, opt, normals = true) {
   s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${LIFE}\n${VERT}${opt.billboard ? 'attribute vec3 aN;' : ''}${opt.field ? 'attribute vec4 o;' : ''}`)
     .replace('#include <begin_vertex>', opt.field ? `
-      vec3 transformed=vec3(position); vec2 fw=uCam.xz+mod(o.xy*${opt.field}.-uCam.xz+${opt.field / 2}.,vec2(${opt.field}.))-${opt.field / 2}.; vec2 fu=fw/${SIZE}.+.5; vec4 fs=texture2D(uSplat,fu); float fr=distance(fw,uCam.xz);
+      vec3 transformed=vec3(position); vec2 fw=uCam.xz+mod(o.xy*${opt.field}.-uCam.xz+${opt.field / 2}.,vec2(${opt.field}.))-${opt.field / 2}.; vec2 fu=fw/uSize+.5; vec4 fs=texture2D(uSplat,fu); float fr=distance(fw,uCam.xz);
       vec4 org=vec4(fw.x,texture2D(uHeight,fu).r-.04,fw.y,1.); float cl=texture2D(uNoise,fw*.05).a;
       float gr=(1.-smoothstep(.22,.5,fs.r+(o.w-.5)*.2))*(1.-smoothstep(.12,.4,fs.g))*(1.-smoothstep(.2,.45,fs.b))*smoothstep(${opt.field / 2}.,${opt.field * 0.36},fr+o.w*3.)${opt.hole ? `*smoothstep(${(opt.hole - 1.8).toFixed(1)},${opt.hole.toFixed(1)},fr+o.w*1.5)` : ''}*(.5+.55*o.w+cl*.75)*mix(.55,1.,growAt(org.xyz));
       transformed*=gr; transformed.xz*=1.+fr*.022;` : `#include <begin_vertex>
@@ -72,9 +72,9 @@ function patchVertex(s, opt, normals = true) {
       ${opt.grow !== undefined ? `gr=mix(${opt.grow.toFixed(2)},1.,growAt(org.xyz)); transformed*=gr;` : ''}`)
     .replace('#include <project_vertex>', opt.billboard ? `
       float g0=gust(org.xz); vec3 bo=org.xyz; bo.x+=(g0-.45)*.55+sin(uTime*1.6+org.x*.5+org.z*.3)*.05; bo.y+=sin(uTime*2.1+org.z)*.04;
-      ${opt.shake ? 'for(int i=0;i<6;i++){vec4 k=uShake[i];if(abs(k.z)+abs(k.w)>.003){float q=smoothstep(1.7,.3,distance(org.xz,k.xy));bo.xz+=k.zw*q;}}' : ''}
+      ${opt.shake === 'tree' ? 'bo.xz+=uSway.zw*smoothstep(3.8,1.,distance(org.xz,uSway.xy));' : opt.shake ? 'for(int i=0;i<6;i++){vec4 k=uShake[i];if(abs(k.z)+abs(k.w)>.003){float q=smoothstep(1.7,.3,distance(org.xz,k.xy));bo.xz+=k.zw*q;}}' : ''}
       vec4 mvPosition=viewMatrix*vec4(bo,1.); float sc=length(instanceMatrix[0].xyz)*gr; float an=org.x*3.7+org.z*2.3+org.y+(g0-.5)*.7+sin(uTime*2.3+org.x*3.)*.05;
-      if(-mvPosition.z<4.)sc*=smoothstep(.9,3.6,-mvPosition.z); mvPosition.xy+=mat2(cos(an),sin(an),-sin(an),cos(an))*position.xy*sc; gl_Position=projectionMatrix*mvPosition; vLW=bo;` : `
+      if(-mvPosition.z<4.)sc*=smoothstep(.9,3.6,-mvPosition.z);${normals ? 'vec3 cp=uPlayer+vec3(0.,.9,0.)-uCam;float cl=dot(cp,cp),ct=dot(bo-uCam,cp)/max(cl,.01);if(ct>0.&&ct<.93&&cl<260.)sc*=smoothstep(.55,2.1,distance(bo,uCam+cp*ct));' : ''} mvPosition.xy+=mat2(cos(an),sin(an),-sin(an),cos(an))*position.xy*sc; gl_Position=projectionMatrix*mvPosition; vLW=bo;` : `
       vec4 lw=vec4(transformed,1.);
       ${opt.field ? `float ca=cos(o.z),sa=sin(o.z); lw.xz=mat2(ca,-sa,sa,ca)*lw.xz; lw.xyz+=org.xyz; float hh=position.y*gr; float gu=gust(fw); lw.xz+=vec2(.9,.55)*(gu-.36)*hh*1.35+vec2(sin(uTime*2.6+fw.x*1.3+o.w*6.),cos(uTime*2.2+fw.y*1.4))*hh*.06; press(lw.xyz,fw,hh); vGC=texture2D(uTint,fu).rgb*mix(.72,1.8,position.y*1.55)*(.86+.3*o.w)*mix(.6,1.,fs.a); vGC+=vGC*(gu-.42)*position.y*1.3;` : `
       #ifdef USE_INSTANCING
@@ -96,7 +96,7 @@ export function mat(opt = {}) {
   const glow = { value: new THREE.Color(opt.glow ?? 0) }; m.userData.glow = glow; const own = opt.uniforms ?? {};
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, { uGlow: glow }, own); patchVertex(s, opt); if (opt.vertex) s.vertexShader = opt.vertex(s.vertexShader);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LIFE}\nvarying vec3 vLW,vWN,vGC;uniform vec3 uGlow,uSun,uSunC;uniform sampler2D uNoise,uGrad,uSplat,uTint;vec3 dg,wn;float dk;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LIFE}\nvarying vec3 vLW,vWN,vGC;uniform vec3 uGlow,uSun,uSunC;uniform sampler2D uNoise,uGrad,uSplat,uTint;uniform float uSize;vec3 dg,wn;float dk;
         vec3 strata(vec3 p,vec3 n){float w=texture2D(uNoise,p.xz*.021).r*5.+texture2D(uNoise,p.xz*.11+p.y*.02).r*.9;float y=p.y+w;float a=texture2D(uNoise,vec2(y*.055,.31)).r,b=texture2D(uNoise,vec2(y*.23,.67)).r;vec3 c=mix(vec3(.27,.245,.285),vec3(.66,.565,.47),smoothstep(.28,.72,a*.65+b*.4));c=mix(c,vec3(.44,.47,.5),smoothstep(.55,.8,texture2D(uNoise,p.xz*.05+p.y*.03).a)*.55);return c*(.8+.35*b);}
         vec3 triG(vec3 p,vec3 n,float s,float kr,float kg){vec3 w=abs(n);w*=w;w*=w;w/=w.x+w.y+w.z+1e-4;vec4 a=texture2D(uGrad,p.zy*s)*2.-1.,b=texture2D(uGrad,p.xz*s)*2.-1.,c=texture2D(uGrad,p.xy*s)*2.-1.;vec2 k=vec2(16.*kr,64.*kg)*s,u=a.rg*k.x+a.ba*k.y,v=b.rg*k.x+b.ba*k.y,q=c.rg*k.x+c.ba*k.y;return vec3(0.,u.y,u.x)*w.x+vec3(v.x,0.,v.y)*w.y+vec3(q.x,q.y,0.)*w.z;}
         vec4 tri(vec3 p,vec3 n,float s){vec3 w=abs(n);w*=w;w*=w;w/=w.x+w.y+w.z+1e-4;return texture2D(uNoise,p.zy*s)*w.x+texture2D(uNoise,p.xz*s)*w.y+texture2D(uNoise,p.xy*s)*w.z;}`)
@@ -115,7 +115,7 @@ export function mat(opt = {}) {
     if (opt.head) s.fragmentShader = s.fragmentShader.replace('void main() {', opt.head[0] + '\nvoid main() {\n' + opt.head[1]);
   };
   m.customProgramCacheKey = () => JSON.stringify([LOOK.lite, opt.std, opt.detail, opt.wind, opt.grow, opt.billboard, opt.field, opt.hole, opt.alive, opt.rim, opt.bend, opt.flat, opt.sss, opt.shake, opt.clothUV, opt.fragment, opt.head, String(opt.vertex ?? '')]);
-  if (opt.billboard) { const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: opt.map, alphaTest: 0.42 }); d.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); patchVertex(s, opt, false); }; d.customProgramCacheKey = () => 'leafdepth' + opt.grow + !!opt.shake; m.userData.depth = d; }
+  if (opt.billboard) { const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: opt.map, alphaTest: 0.42 }); d.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); patchVertex(s, opt, false); }; d.customProgramCacheKey = () => 'leafdepth' + opt.grow + opt.shake + String(opt.vertex ?? ''); m.userData.depth = d; }
   return m;
 }
 const C = new THREE.Color();

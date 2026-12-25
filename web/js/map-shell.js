@@ -20,13 +20,13 @@ import { hear } from './hear.js';
 import * as Road from './road.js';
 export async function runMap(M) {
   const { W, id, text: T } = M, $ = (n) => document.getElementById(n), STEP = 1 / 60, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
-  const models = await loadModels(() => {}, ['bunny']), canvas = $('view'), gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 0.12, 600), post = new Post(gl), light = new Lighting(scene, post), rig = new CameraRig(cam, calm, W); scene.background = scene.fog.color;
+  const models = await loadModels(() => {}, M.models?.(touch) ?? ['bunny'], 'bunny', (f) => (f.endsWith('-lo') ? '_lo' : '')), canvas = $('view'), gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 0.12, 900), post = new Post(gl), light = new Lighting(scene, post, M.day), rig = new CameraRig(cam, calm, W); scene.background = scene.fog.color;
   const dbg = gl.getContext().getExtension('WEBGL_debug_renderer_info'), choice = readChoice(), level = choice === 'auto' ? guess(dbg ? String(gl.getContext().getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '', touch) : choice, Q = PROFILES[level]; LOOK.lite = !!Q.lite; light.size(Q.shadow);
-  const bunny = createBunny(models.bunny), spark = createSpark(), contact = contactShadow(W), gate = createGate(W.GATE, '#ffd98a'); bunny.furLayers = Q.fur; scene.add(gate.root, bunny.root, bunny.cape, spark, contact); const view = M.build(scene, { level, Q, calm, touch }); let fov = 50;
+  const bunny = createBunny(models.bunny), spark = createSpark(), contact = contactShadow(W), gate = createGate(W.GATE, '#ffd98a'); bunny.furLayers = Q.fur; scene.add(gate.root, bunny.root, bunny.cape, spark, contact); const view = M.build(scene, { level, Q, calm, touch, G: models.geo }); let fov = 50;
   const resize = () => { const w = innerWidth, h = innerHeight; gl.setPixelRatio(Math.min(Q.dpr, (devicePixelRatio || 1) * Math.min(1, Q.dpr))); gl.setSize(w, h, false); post.configure(Q, gl.domElement.width, gl.domElement.height); cam.aspect = w / h; fov = w < h ? 66 : 50; cam.updateProjectionMatrix(); }; resize(); addEventListener('resize', resize);
 
-  const from = new URLSearchParams(location.search).has('from'); let leaving = false, saveT = 0, P, G, t = 0, on = false, started = false, sure = false, acc = 0, dawn = 0.76, sayT = 0, muted = Save.load().mute, told = new Set(), prev = { x: 0, y: 0, z: 0 }, aim = null, ended = -1, rest = []; const later = [];
+  const from = new URLSearchParams(location.search).has('from'); let leaving = false, saveT = 0, rusT = 0, P, G, t = 0, on = false, started = false, sure = false, acc = 0, dawn = 0.76, sayT = 0, muted = Save.load().mute, told = new Set(), prev = { x: 0, y: 0, z: 0 }, aim = null, ended = -1, rest = []; const later = [];
   /** Усе, що мапа може використати у своїх функціях. */
   const X = { W, A, view, rig, cam, scene, spark, gate, calm, touch, STEP, get P() { return P; }, get G() { return G; }, get t() { return t; },
     after: (s, f) => later.push({ t: t + s, f }), say: (s, sec = 6) => { $('say').textContent = s; $('say').className = 'on'; sayT = sec; }, once: (k, s, sec) => { if (!told.has(k)) { told.add(k); X.say(s, sec); } },
@@ -41,6 +41,7 @@ export async function runMap(M) {
     t += STEP; I.read(); if (sim.fake) Object.assign(I, sim.fake); const fw = -I.my, rt = I.mx, sy = Math.sin(rig.yaw), cy = Math.cos(rig.yaw), drive = sim.drive?.(P);
     const events = stepPlayer(P, drive ?? { x: sy * fw - cy * rt, z: cy * fw + sy * rt, jump: I.jump, hold: I.hold, sprint: I.sprint, dive: I.dive }, STEP, M.awake ?? 0, W);
     for (const e of events) { A.sfx[e]?.(); if (e === 'land') { A.landing(P.surf, P.landV); rig.land(P.landV); } if (e === 'caught') { rig.yaw = P.yaw; rig.cut = true; } }
+    if (view.lush) { rusT -= STEP; const r = view.lush.step(P, STEP); if (r > 0.15 && rusT < 0) { rusT = 0.24; A.rustle(clamp(r, 0.2, 1.2)); } }
     M.step(X, STEP, events); for (let i = later.length - 1; i >= 0; i--) if (later[i].t <= t) later.splice(i, 1)[0].f();
     M.rest(G).slice(0, 4).forEach((q, i) => { const r = rest[i] ??= { r: 0, wave: 0 }; if (r.r < q.to) r.r = Math.min(q.to, r.r + q.to / (q.sec ?? 4) * STEP); else if (r.r > q.to) r.r = q.to; r.wave = lerp(r.wave, r.r < q.to ? 1 : 0, 0.03); U.uRest.value[i].set(q.x, q.z, r.wave, r.r); }); dawn = lerp(dawn, M.dawn(G), 0.006);
     saveT += STEP; if (saveT > 8) { saveT = 0; X.persist(); } if (!leaving && inGate(W.GATE, P)) home();
@@ -52,7 +53,7 @@ export async function runMap(M) {
   function draw(dt, k = 1) {
     Object.assign(R, P); if (Math.hypot(P.x - prev.x, P.z - prev.z) < 3) for (const c of ['x', 'y', 'z']) R[c] = lerp(prev[c], P[c], k); U.uTime.value = t; U.uDawn.value = dawn; U.uPlayer.value.set(R.x, R.y, R.z);
     rig.follow(dt, R, { input: I, duet: null, wake: 0, focus: null }); rig.apply(dt, fov, false); U.uCam.value.copy(cam.position); const n = bunny.update(R, dt, { play: false, sleep: 0, look: spark.position }); contact.userData.update(R, bunny.st.wing); gate.draw(t, dt, true); if (n && P.grounded && on) A.step(P.surf, clamp(Math.hypot(P.vx, P.vz) / 8, 0.3, 1.2));
-    view.draw(G, cam, t, dt, X); light.update(dawn, t, R, false, 0); const sp = Math.hypot(P.vx, P.vz); if (on) A.tick(M.vitality(G), clamp(sp / 30), M.quiet?.(G) ?? false, P.gliding ? 0.4 : 0, 0);
+    view.lush?.draw(cam, rig); view.draw(G, cam, t, dt, X); light.update(dawn, t, R, false, 0); const sp = Math.hypot(P.vx, P.vz); if (on) A.tick(M.vitality(G), clamp(sp / 30), M.quiet?.(G) ?? false, P.gliding ? 0.4 : 0, 0);
     gl.shadowMap.autoUpdate = Q.shadowEvery === 1 || rig.cut || (draw.n = (draw.n || 0) + 1) % Q.shadowEvery === 0; cam.updateMatrixWorld(); post.render(scene, cam);
   }
   /** Додому крізь браму або, якщо мапу пройдено, просто далі. */

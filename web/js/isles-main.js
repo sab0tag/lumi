@@ -3,6 +3,8 @@ import * as W from './isles-world.js';
 import { createIsles, islesState } from './isles.js';
 import { buildIsles } from './isles-view.js';
 import { runMap } from './map-shell.js';
+import { MODELS } from './lush.js';
+import { VALE } from './lighting.js';
 import * as A from './audio.js';
 const touch = matchMedia('(pointer: coarse)').matches, HOLD = touch ? 'кнопку стрибка' : 'пробіл', DIVE = touch ? 'потягни кнопку стрибка вниз' : 'разом із пробілом натисни Shift';
 const NOTES = [[62, 66, 69], [62, 69, 74], [66, 74, 78], [62, 66, 69, 74, 78, 81]], WOKE = ['Перший вітряк закрутився! Поруч здійнявся потік.', 'Другий вітряк прокинувся! Стрічка несе далі.', 'Усі вітряки крутяться! Велика арка відчинилася.'];
@@ -27,7 +29,7 @@ function react(X, e) {
 }
 let blown = 0;
 await runMap({
-  id: 'isles', W, beats: 3, read: islesState, create: createIsles, build: buildIsles,
+  id: 'isles', W, beats: 3, read: islesState, create: createIsles, build: buildIsles, models: MODELS, day: VALE,
   text: { first: 'Вітер заснув, і вітряки зупинилися. Збудімо їх!', back: 'Острови пам\'ятають тебе. Вітряки, що крутяться, не зупинилися.', full: 'Стрічки вітру несуть куди завгодно. Літай!', forget: 'Справді забути острови?', end: 'Вітер повернувся', endNote: 'Усі острови з\'єднано. Нижче — для дорослого, який спостерігав.', head: ['Місце', 'Секунд', 'Потоків', 'Ловила хмарка'] },
   goal({ G, P }) { const g = G.guide(P); if (!g) return 'Острови з\'єднано. Лети куди хочеш'; if (g.kind === 'dive' && G.S.rings.every(Boolean)) return HINT.glide; return G.next === 3 && g.kind === 'draft' ? `Потік до арки: тримай ${HOLD}` : HINT[g.kind]; },
   reset({ P, G, rig }) { gaze = 0; blown = 0; const g = G.guide(P); if (g && g.kind !== 'draft') P.yaw = Math.atan2(g.x - P.x, g.z - P.z); rig.yaw = P.yaw; rig.pitch = 0.16; },
