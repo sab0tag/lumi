@@ -30,7 +30,11 @@ export const storeMap = (id, s) => { try { localStorage.setItem(slot(id), JSON.s
 export const wipeMap = (id) => { try { localStorage.removeItem(slot(id)); } catch { /* сховище недоступне */ } };
 export const loadForest = () => loadMap('forest', forestState);
 export const wipe = () => { MAPS.forEach(wipeMap); try { localStorage.removeItem(KEY); } catch { /* сховище недоступне */ } return blank(); };
-/** Режим входу: гостьова прогулянка — лише долина, нічого з сюжету не записується. Прапорець окремий від lumi.v1 і lumi.walk.v1. */
+/** Режим входу: гостьова прогулянка — лише долина, нічого з сюжету не записується.
+ * Належить вкладці, не всьому браузеру: sessionStorage, а не localStorage, інакше гість в одній
+ * вкладці замикає штатну гру в іншій і навпаки. Стара версія писала прапорець у спільний localStorage —
+ * раз у раз переносимо його в sessionStorage цієї вкладки й прибираємо, щоб він не тримав чужі вкладки замкненими. */
 const GUEST_KEY = 'lumi.guest.v1';
-export const isGuest = () => { try { return localStorage.getItem(GUEST_KEY) === '1'; } catch { return false; } };
-export const setGuest = (v) => { try { v ? localStorage.setItem(GUEST_KEY, '1') : localStorage.removeItem(GUEST_KEY); } catch { /* сховище недоступне */ } };
+const migrateGuest = () => { try { const old = localStorage.getItem(GUEST_KEY); if (old !== null) { localStorage.removeItem(GUEST_KEY); if (sessionStorage.getItem(GUEST_KEY) === null) sessionStorage.setItem(GUEST_KEY, old); } } catch { /* сховище недоступне */ } };
+export const isGuest = () => { migrateGuest(); try { return sessionStorage.getItem(GUEST_KEY) === '1'; } catch { return false; } };
+export const setGuest = (v) => { migrateGuest(); try { v ? sessionStorage.setItem(GUEST_KEY, '1') : sessionStorage.removeItem(GUEST_KEY); } catch { /* сховище недоступне */ } };
