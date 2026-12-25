@@ -83,7 +83,7 @@ test('крізь скелясту частину острова не проле�
     for (let i = 0; i < 180; i++) { stepPlayer(p, { ...idle, x: -c, z: -s, hold: true }, dt, 0); for (const b of ALL) { const q = W.SOLIDS.find((v) => v.taper && v.x === b.x && v.z === b.z), d = Math.hypot(p.x - b.x, p.z - b.z); assert.ok(!(p.y > q.y0 && p.y < q.top) || d > W.girth(q, p.y) - 0.3, `усередині острова ${b.x.toFixed(0)},${b.z.toFixed(0)}`); } } }
 });
 
-import { missing, nextOrb, direction, orbGoal } from '../web/js/guide.js';
+import { missing, nextOrb, pointer, beamWidth, orbGoal } from '../web/js/guide.js';
 import { GUIDE } from '../web/js/config.js';
 const lone = [27, 28, 29]; // одиночні острівці, куди сюжет не веде
 test('Іскра мовчить, доки світлячків багато, і веде до найближчого з останніх', () => {
@@ -96,10 +96,23 @@ test('ціль Іскри не стрибає між майже рівними �
   const o = [{ x: -50, y: 0, z: 0 }, { x: 50, y: 0, z: 0 }], at = (x) => ({ x, y: 0, z: 0 });
   assert.equal(nextOrb(o, [0, 1], at(5), 0), 0, 'тримає поточну'); assert.equal(nextOrb(o, [0, 1], at(20), 0), 1, 'міняє, коли інша значно ближча'); assert.equal(nextOrb(o, [1], at(-50), 0), 1, 'зібрану відпускає');
 });
-test('підказка називає кількість, сторону світу й висоту', () => {
+test('стрілка: вперед, праворуч, назад, ліворуч — відносно погляду камери', () => {
+  const p = { x: 0, y: 10, z: 0 }, at = (x, z, y = 10) => ({ x, y, z }), deg = (o, yaw) => Math.round(pointer(o, p, yaw).a * 180 / Math.PI) + 0;
+  assert.deepEqual([at(0, 50), at(-50, 0), at(50, 0)].map((o) => deg(o, 0)), [0, 90, -90]); assert.equal(Math.abs(deg(at(0, -50), 0)), 180);
+  for (const yaw of [-3, -1, 0.5, 2, 9]) { // «праворуч» стрілки збігається з рухом праворуч у main.js
+    const o = at(-Math.cos(yaw) * 40, Math.sin(yaw) * 40); assert.equal(deg(o, yaw), 90); assert.equal(deg(at(Math.sin(yaw) * 40, Math.cos(yaw) * 40), yaw), 0);
+  }
+});
+test('стрілка поруч: сяйво, вище чи нижче, без блимання на межі', () => {
+  const p = { x: 0, y: 10, z: 0 }, o = (x, y = 10) => ({ x, y, z: 0 });
+  assert.equal(pointer(o(GUIDE.close + 1), p, 0).near, false); assert.equal(pointer(o(GUIDE.close + 1), p, 0, true).near, true); assert.equal(pointer(o(GUIDE.close + 3), p, 0, true).near, false);
+  assert.deepEqual([26, 10, 1].map((y) => pointer(o(3, y), p, 0).lift), [1, 0, -1]); assert.ok(beamWidth(5) === 1 && beamWidth(90) > 3 && beamWidth(999) === 6);
+});
+test('підказки не називають сторін світу: дитина їх іще не знає', () => {
   const p = { x: 0, y: 10, z: 0 }, at = (x, z, y = 10) => ({ x, y, z });
-  assert.deepEqual([at(0, -50), at(50, -50), at(50, 0), at(50, 50), at(0, 50), at(-50, 50), at(-50, 0), at(-50, -50)].map((o) => direction(o, p)), ['на півночі', 'на північному сході', 'на сході', 'на південному сході', 'на півдні', 'на південному заході', 'на заході', 'на північному заході']);
-  assert.equal(orbGoal(3, at(50, -50, 26), p), 'Залишилося 3 світлячки. Найближчий — на північному сході, вище'); assert.equal(orbGoal(5, at(0, 50, 1), p), 'Залишилося 5 світлячків. Найближчий — на півдні, нижче'); assert.equal(orbGoal(1, at(3, 0), p), 'Залишився 1 світлячок. Він зовсім поруч');
+  assert.equal(orbGoal(3, at(50, -50, 26), p), 'Залишилося 3 світлячки. Стрілка веде до найближчого'); assert.equal(orbGoal(5, at(0, 50), p), 'Залишилося 5 світлячків. Стрілка веде до найближчого'); assert.equal(orbGoal(1, at(0, 50), p), 'Залишився 1 світлячок. Стрілка веде до нього');
+  assert.deepEqual([26, 10, 1].map((y) => orbGoal(2, at(3, 0, y), p)), ['Світлячок зовсім поруч, угорі', 'Світлячок зовсім поруч', 'Світлячок зовсім поруч, унизу']);
+  for (const l of voiceLines()) assert.doesNotMatch(l.text, /північ|півноч|півден|півдн|на сход|на заход/i, l.text);
 });
 test('до світлячків на одиночних острівцях можна долетіти', () => {
   const n = beats(3) + Math.floor(29 / LIGHT.orbsPerBeat);
