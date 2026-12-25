@@ -4,7 +4,7 @@ import { drawIcons } from './icons.js';
 const $ = (id) => document.getElementById(id);
 export const touch = matchMedia('(pointer: coarse)').matches;
 export const NOTE = ['#6fd3ff', '#ffd45e', '#ff8fc0'];
-let sayT = 0, shown = false, queue = [], lastGoal = '', lastWings = '', lastAct = '', lastHint = '', voice = { read() {}, stop() {}, busy: false };
+let sayT = 0, shown = false, queue = [], lastGoal = '', lastWings = '', lastAct = '', lastHint = '', lastWay = '-', voice = { read() {}, stop() {}, busy: false };
 /** Голос читає кожен напис, що з'являється, і тримає його на екрані, доки не договорить. */
 export const useVoice = (v) => { voice = v; };
 export function goal(t) { if (t !== lastGoal) { lastGoal = t; const e = $('goal'); e.classList.remove('in'); void e.offsetWidth; e.textContent = t; e.classList.add('in'); } }
@@ -17,6 +17,11 @@ export function tick(dt) {
 export function wings(n, max) { const k = n + '/' + max; if (k === lastWings) return; lastWings = k; $('wings').innerHTML = Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join(''); $('jump').textContent = max ? 'Крила' : 'Стрибок'; $('wings').setAttribute('aria-label', `Помахи: ${n} з ${max}`); }
 export function counts(orbs, orbMax, mem) { $('orbs').textContent = `${orbs} / ${orbMax}`; $('mems').textContent = `${mem} / 3`; }
 export function action(label) { if (label === lastAct) return; lastAct = label; $('act').hidden = !label; $('actL').textContent = label || ''; }
+/** Дороговказ біля мети: стрілка за кутом, а поруч із ціллю — сяйво з позначкою «вище» чи «нижче». null — вести нікуди. */
+export function way(a, near = false, lift = 0) {
+  const k = a === null ? '' : near ? 'near' + (lift > 0 ? ' up' : lift < 0 ? ' down' : '') : 'far', e = $('way'); if (k !== lastWay) { lastWay = k; e.hidden = !k; e.setAttribute('class', k); }
+  if (k === 'far') $('wayA').style.transform = `rotate(${a.toFixed(3)}rad)`;
+}
 /** Скільки з трьох речей уже знайдено — картинками під метою. */
 export function hint(kind, got = []) {
   const k = kind ? kind + got.join('') : ''; if (k === lastHint) return; lastHint = k; const c = $('hint'); c.hidden = !kind; if (!kind) return;

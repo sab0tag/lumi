@@ -6,7 +6,7 @@ import { createPlayer, stepPlayer } from './player.js';
 import { Duet, SONGS } from './resonance.js';
 import * as Save from './save.js';
 import { U, LOOK, mat, halo, haloTex, shader } from './gfx.js';
-import { missing, nextOrb, orbGoal } from './guide.js';
+import { missing, nextOrb, orbGoal, pointer, beamWidth } from './guide.js';
 import * as Ch from './chapter.js';
 import * as Mission from './mission.js';
 import * as Road from './road.js';
@@ -62,7 +62,7 @@ const toys = createToys(), factory = await createFactory(scene), story = createC
 // світлячки, які всі повернулися: кружляють у кроні Великого Дерева
 const crownG = new THREE.BufferGeometry(), crown = new THREE.Points(crownG, orbs.material); crownG.setAttribute('position', new THREE.Float32BufferAttribute(W.ORBS.flatMap((_, i) => { const a = i * 2.4, r = 6 + (i % 5) * 1.5; return [Math.cos(a) * r, 11 + (i * 7 % 13) * 0.9, Math.sin(a) * r]; }), 3)); crownG.setAttribute('a', new THREE.Float32BufferAttribute(W.ORBS.map(() => 0.8), 1)); crown.position.set(W.TREE.x, W.TREE.y, W.TREE.z); scene.add(crown);
 const gate = createGate(W.GATE); scene.add(gate.root);
-const guide = { key: '', item: -1, orb: -1, left: 0, gaze: 0, text: '', textT: 0 };
+const guide = { key: '', item: -1, orb: -1, left: 0, gaze: 0, text: '', textT: 0, turn: null, near: false };
 // іскри
 const PN = 500, pp = new Float32Array(PN * 3), pc = new Float32Array(PN * 4), pv = Array.from({ length: PN }, () => ({ x: 0, y: 0, z: 0, l: 0, m: 1, g: 0, k: 1 })); let pi = 0; const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); pg.setAttribute('c', new THREE.BufferAttribute(pc, 4));
 const pts = new THREE.Points(pg, shader({ blending: THREE.AdditiveBlending, uniforms: { uM: { value: haloTex } }, vertexShader: 'attribute vec4 c;varying vec4 v;void main(){v=c;vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(70.,260.*c.a/-m.z);}', fragmentShader: 'uniform sampler2D uM;varying vec4 v;void main(){gl_FragColor=vec4(v.rgb*texture2D(uM,gl_PointCoord).a*v.a,1.);}' })); pts.frustumCulled = false; scene.add(pts); const tc = new THREE.Color();
@@ -105,14 +105,21 @@ function guideStep(dt) {
   // спершу речі, про які просять мешканці, а після розділу — останні світлячки
   const c = quest(), it = guide.item = c >= 0 && S.chapter.q[c] === 1 ? Ch.nearest(S, c, P, guide.item) : -1;
   const left = missing(W.ORBS, S.orbs), i = S.finale && !walking && mode === 'play' && c < 0 ? nextOrb(W.ORBS, left, P, guide.orb) : -1; guide.left = left.length; guide.textT -= dt; const key = it >= 0 ? `${c}:${it}` : i >= 0 ? 'o' + i : doorway() ? 'gate' : ''; if (key !== guide.key) { guide.key = key; orbBeam.on.value = 0; if (it >= 0) { const o = Ch.FRIENDS[c].items[it]; orbBeam.m.position.set(o.x, o.y, o.z); } if (key === 'gate') orbBeam.m.position.set(W.GATE.x, W.GATE.y, W.GATE.z); }
-  if (i !== guide.orb) { guide.orb = i; guide.textT = 0; if (i >= 0) { const o = W.ORBS[i]; orbBeam.m.position.set(o.x, o.y, o.z); once('orbs', 'Останні світлячки', 'Тонкий промінь світла стоїть над найближчим.', 6); } }
+  if (i !== guide.orb) { guide.orb = i; guide.textT = 0; if (i >= 0) { const o = W.ORBS[i]; orbBeam.m.position.set(o.x, o.y, o.z); once('orbs', 'Останні світлячки', 'Іди, куди показує стрілка. Над світлячком стоїть золотий промінь.', 6); } }
   if (i >= 0 && guide.textT <= 0) { guide.textT = GUIDE.textEvery; guide.text = orbGoal(left.length, W.ORBS[i], P); }
   for (const [b, on] of [[orbBeam, i >= 0 || it >= 0 || doorway()], [treeBeam, awakened() === 3 && !S.finale]]) { b.on.value = damp(b.on.value, on ? 1 : 0, 1.2, dt); b.m.visible = b.on.value > 0.01; }
+  { const q = orbBeam.m.position, w = beamWidth(Math.hypot(q.x - P.x, q.z - P.z)); orbBeam.m.scale.set(w, 1, w); }
   // після третього каменя камера показує Дерево; рух або огляд одразу повертають керування
   if (guide.gaze > 0) {
     guide.gaze -= dt; if (duet || input.drag > 0 || Math.hypot(P.vx, P.vz) > 1) guide.gaze = 0;
     else if (guide.gaze < GUIDE.gaze) { const y = Math.atan2(W.TREE.x - P.x, W.TREE.z - P.z) - rig.yaw, k = calm ? 1 : 1 - Math.exp(-2 * dt); rig.yaw += Math.atan2(Math.sin(y), Math.cos(y)) * k; rig.pitch += (0.02 - rig.pitch) * k; }
   }
+}
+/** Стрілка в підказці крутиться разом із камерою: угору — це «вперед». Рахуємо щокадру, щоб вона не смикалась. */
+function wayStep(dt) {
+  const o = mode === 'play' && !walking && fest.t < 0 ? target() : null; if (!o) { guide.turn = null; guide.near = false; H.way(null); return; }
+  const w = pointer(o, P, rig.yaw, guide.near), d = guide.turn === null ? 0 : w.a - guide.turn; guide.near = w.near;
+  guide.turn = guide.turn === null ? w.a : guide.turn + Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-12 * dt)); H.way(guide.turn, w.near, w.lift);
 }
 function awaken(i) {
   const notes = SONGS[i === 3 ? 'tree' : W.STONES[i].id].notes; A.sfx.bloom(notes); const s = i === 3 ? { ...W.TREE, y: W.TREE.y + 4 } : W.STONES[i]; burst(s.x, s.y + 2, s.z, 120, world.stones[i].color, 9, -2, 2.4);
@@ -304,7 +311,7 @@ function view(dt, k = 1) {
   Object.assign(R, P); if (Math.hypot(P.x - prevP.x, P.y - prevP.y, P.z - prevP.z) < 3) { R.x = lerp(prevP.x, P.x, k); R.y = lerp(prevP.y, P.y, k); R.z = lerp(prevP.z, P.z, k); } // малюємо між кроками фізики, тож рух плавний за будь-якої частоти екрана
   const far = mode === 'title' || mode === 'finale', q0 = PROFILES[level];
   if (mode === 'title') { rig.title(t); input.yaw = input.pitch = 0; U.uPlayer.value.set(rig.pos.x * 0.7, 2, rig.pos.z * 0.7); } else { if (mode === 'finale') rig.finale(dt, finaleT); else { const n = near.kind === 'stone' ? W.STONES[near.i] : near.kind === 'puff' ? near.q.m.position : null; rig.follow(dt, R, { talk: chatting() ? friendAt(fest.who) : null, input, duet: duet ? duet.i : null, wake, focus: n }); } U.uPlayer.value.set(R.x, R.y, R.z); }
-  rig.apply(dt, baseFov, !!duet && cam.aspect < 1, chatting()); U.uCam.value.copy(cam.position);
+  wayStep(dt); rig.apply(dt, baseFov, !!duet && cam.aspect < 1, chatting()); U.uCam.value.copy(cam.position);
   spark.scale.setScalar(0.15 + 0.85 * smooth(0.8, 3.2, spark.position.distanceTo(cam.position))); bunny.root.visible = bunny.cape.visible = contact.visible = mode !== 'title'; spark.visible = mode !== 'title';
   const steps = bunny.update(R, dt, { play: !!duet || mode === 'finale', sleep: smooth(0.35, 0.8, wake), look: mode === 'play' ? spark.position : null }); if (mode !== 'title') contact.userData.update(R, bunny.st.wing);
   if (steps && P.grounded && mode === 'play') { A.step(P.surf, clamp(Math.hypot(P.vx, P.vz) / 8, 0.3, 1.2)); const [c, n] = DUST[P.surf]; if (Math.hypot(P.vx, P.vz) > 4 && P.surf !== 'grass') burst(P.x, P.y + 0.06, P.z, n >> 2, c, 0.8, -1.5, 0.5, 0.6); }
