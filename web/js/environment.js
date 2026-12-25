@@ -1,24 +1,25 @@
 // Реакція світу на гравця: карти рельєфу, трава зі слідами, контактна тінь, кущі, метелики.
 import * as THREE from 'three';
-import { U, SIZE, TRAIL, mat, shader } from './gfx.js';
+import { U, TRAIL, mat, shader } from './gfx.js';
 import * as VALLEY from './world.js';
 const W = VALLEY, { smooth, clamp, rng, noise, fbm } = W, col = (h) => new THREE.Color(h);
 const G1 = col('#527f2c'), G2 = col('#8fae45'), G3 = col('#2f6636'), G4 = col('#a9a24c');
 export function grassColor(x, z, c) { const n = fbm(x * 0.09, z * 0.09), m = noise(x * 0.035 + 9, z * 0.035); return c.copy(G1).lerp(G2, smooth(0.3, 0.75, n)).lerp(G3, smooth(0.5, 0.9, m) * 0.7).lerp(G4, smooth(0.62, 0.85, noise(x * 0.06 + 40, z * 0.06)) * 0.45); }
-/** Запечені карти долини: покриття, затінення під деревами, висота, відтінок трави. */
-export function buildMaps() {
+/** Запечені карти мапи: покриття, затінення під деревами, висота, відтінок трави. */
+export function buildMaps(W = VALLEY) {
+  const SIZE = U.uSize.value = W.SIZE ?? 180, tone = W.grassTone ?? grassColor, rimD = W.rimD ?? ((x, z) => W.edge(Math.atan2(z, x)) - Math.hypot(x, z)), high = W.heightAt ?? ((x, z) => (Math.hypot(x, z) < 90 ? W.terrainRaw(x, z) : 0));
   const hn = 512, H = new Float32Array(hn * hn), n = 512, d = new Uint8Array(n * n * 4), at = (i, k) => ((i + 0.5) / k - 0.5) * SIZE;
-  for (let j = 0; j < hn; j++) for (let i = 0; i < hn; i++) H[j * hn + i] = Math.hypot(at(i, hn), at(j, hn)) < 90 ? W.terrainRaw(at(i, hn), at(j, hn)) : 0; const g = (i, j) => H[Math.min(hn - 1, Math.max(0, j)) * hn + Math.min(hn - 1, Math.max(0, i))];
+  for (let j = 0; j < hn; j++) for (let i = 0; i < hn; i++) H[j * hn + i] = high(at(i, hn), at(j, hn)); const g = (i, j) => H[Math.min(hn - 1, Math.max(0, j)) * hn + Math.min(hn - 1, Math.max(0, i))];
   const occ = [...W.TREES.filter((t) => Math.hypot(t.x, t.z) < 72).map((t) => [t.x, t.z, 1.5 * t.s, 0.55]), ...W.HOUSES.map((h) => [h.x, h.z, h.r * 1.75, 0.8]), ...W.STONES.map((s) => [s.x, s.z, 1.7, 0.6]), ...W.ROCKS.map((r) => [r.x, r.z, r.s * 1.3, 0.55]), ...W.BUSHES.map((r) => [r.x, r.z, r.s * 1.15, 0.5]), ...W.MUSHROOMS.map((m) => [m.x, m.z, m.r * 0.9, 0.5]), [W.TREE.x, W.TREE.z, 9, 0.6]];
   const cells = new Map(); for (const o of occ) for (let i = Math.floor((o[0] - o[2]) / 8); i <= Math.floor((o[0] + o[2]) / 8); i++) for (let j = Math.floor((o[1] - o[2]) / 8); j <= Math.floor((o[1] + o[2]) / 8); j++) { const k = i * 1000 + j; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(o); }
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const x = at(i, n), z = at(j, n), k = (j * n + i) * 4, R = Math.hypot(x, z); if (R > 89) { d[k + 2] = 255; d[k + 3] = 255; continue; }
-    const pd = W.pathDist(x, z), po = Math.hypot(x - W.POND.x, z - W.POND.z), sl = Math.hypot(g(i + 1, j) - g(i - 1, j), g(i, j + 1) - g(i, j - 1)) / (2 * SIZE / n); let a = 1; for (const o of cells.get(Math.floor(x / 8) * 1000 + Math.floor(z / 8)) ?? []) a *= 1 - o[3] * smooth(o[2], o[2] * 0.25, Math.hypot(x - o[0], z - o[1]));
-    d[k] = 255 * smooth(2.3, 0.7, pd + (noise(x * 0.7, z * 0.7) - 0.5) * 1.2); const hh = g(i, j), fl = W.flow(x, z), wet = Math.max(smooth(W.POND.r + 7, W.POND.r + 3, po) * smooth(0.55, -0.1, hh - W.POND.level + (noise(x * 0.5, z * 0.5) - 0.5) * 0.5), smooth(2.3, 1.1, fl.d + (noise(x * 0.9, z * 0.9) - 0.5) * 1.1)); d[k + 1] = 255 * wet; d[k + 2] = 255 * Math.max(smooth(0.95, 1.5, sl), smooth(-0.6, 0.2, R - W.edge(Math.atan2(z, x)))); d[k + 3] = 255 * a;
+    const x = at(i, n), z = at(j, n), k = (j * n + i) * 4, rd = rimD(x, z); if (rd < -4 || Math.hypot(x, z) > SIZE / 2 - 1) { d[k + 2] = 255; d[k + 3] = 255; continue; }
+    const pd = (W.bareDist ?? W.pathDist)(x, z), po = Math.hypot(x - W.POND.x, z - W.POND.z), sl = Math.hypot(g(i + 1, j) - g(i - 1, j), g(i, j + 1) - g(i, j - 1)) / (2 * SIZE / n); let a = 1; for (const o of cells.get(Math.floor(x / 8) * 1000 + Math.floor(z / 8)) ?? []) a *= 1 - o[3] * smooth(o[2], o[2] * 0.25, Math.hypot(x - o[0], z - o[1]));
+    d[k] = 255 * smooth(2.3, 0.7, pd + (noise(x * 0.7, z * 0.7) - 0.5) * 1.2); const hh = g(i, j), fl = W.flow(x, z), wet = Math.max(smooth(W.POND.r + 7, W.POND.r + 3, po) * smooth(0.55, -0.1, hh - W.POND.level + (noise(x * 0.5, z * 0.5) - 0.5) * 0.5), smooth(2.3, 1.1, fl.d + (noise(x * 0.9, z * 0.9) - 0.5) * 1.1)); d[k + 1] = 255 * Math.max(wet, W.sandy?.(x, z) ?? 0); d[k + 2] = 255 * Math.max(smooth(0.95, 1.5, sl), smooth(0.6, -0.2, rd)); d[k + 3] = 255 * a;
   }
   const tex = (data, w, type, filter = true) => { const t = new THREE.DataTexture(data, w, w, THREE.RGBAFormat, type); t.magFilter = t.minFilter = THREE.LinearFilter; if (filter) { t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; } t.needsUpdate = true; return t; };
   U.uSplat.value = tex(d, n, THREE.UnsignedByteType); const h = new Uint16Array(hn * hn * 4); for (let i = 0; i < hn * hn; i++) h[i * 4] = THREE.DataUtils.toHalfFloat(H[i]); U.uHeight.value = tex(h, hn, THREE.HalfFloatType, false);
-  const tn = 144, t = new Uint16Array(tn * tn * 4), c = new THREE.Color(); for (let j = 0; j < tn; j++) for (let i = 0; i < tn; i++) { grassColor(at(i, tn), at(j, tn), c); t.set([c.r, c.g, c.b, 1].map(THREE.DataUtils.toHalfFloat), (j * tn + i) * 4); } U.uTint.value = tex(t, tn, THREE.HalfFloatType, false);
+  const tn = 144, t = new Uint16Array(tn * tn * 4), c = new THREE.Color(); for (let j = 0; j < tn; j++) for (let i = 0; i < tn; i++) { tone(at(i, tn), at(j, tn), c); t.set([c.r, c.g, c.b, 1].map(THREE.DataUtils.toHalfFloat), (j * tn + i) * 4); } U.uTint.value = tex(t, tn, THREE.HalfFloatType, false);
 }
 /** Пам'ять трави: де пройшли лапи, вона ще якийсь час лежить. */
 export class Trail {

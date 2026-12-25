@@ -1,14 +1,14 @@
 // Небо, рельєф, острівці, водоспади, потоки, пилок у повітрі. Збирає сцену докупи.
 import * as THREE from 'three';
 import { U, LIFE, mat, paint, paintSmooth, merge, xf, shader } from './gfx.js';
-import * as W from './world.js';
+import * as VALLEY from './world.js';
 import * as N from './nature.js';
 import { buildMaps, grassColor, grassField } from './environment.js';
 import { createWater } from './water.js';
 import { buildLand } from './valley-view.js';
-const { instanced } = N, { rng, noise, smooth } = W, col = (h) => new THREE.Color(h);
-function ground() {
-  const rings = 144, segs = 340, pos = [], idx = [];
+const W = VALLEY, { instanced } = N, { rng, noise, smooth } = W, col = (h) => new THREE.Color(h);
+export function ground(W = VALLEY, rings = 144, segs = 340) {
+  const pos = [], idx = [];
   for (let i = 0; i <= rings; i++) for (let j = 0; j <= segs; j++) {
     const a = j / segs * Math.PI * 2, r = W.edge(a) * (i / rings) * 0.9999, x = Math.cos(a) * r, z = Math.sin(a) * r, y = W.terrainRaw(x, z);
     pos.push(x, y, z);
@@ -19,7 +19,7 @@ function ground() {
   const m = new THREE.Mesh(g, mat({ std: true, vc: false, detail: 'ground', rough: 0.95 })); m.receiveShadow = true; m.renderOrder = 4; return m; // після трави й дерев, щоб не малювати закрите
 }
 /** Скелястий низ острова: ребра, уступи порід і кілька нижніх шпилів, а не рівний конус. */
-function underside(radius, topY, depth, segs, rings, seed) {
+export function underside(radius, topY, depth, segs, rings, seed) {
   const pos = [], idx = [], spikes = [0, 1, 2].map((k) => { const a = seed * 1.7 + k * 2.1 + noise(seed, k) * 1.2; return [Math.cos(a), Math.sin(a), 0.45 + 0.35 * noise(seed + 9, k * 3)]; });
   for (let i = 0; i <= rings; i++) for (let j = 0; j <= segs; j++) {
     const a = j / segs * Math.PI * 2, t = i / rings, cx = Math.cos(a), cz = Math.sin(a), n = noise(cx * 3 + seed + 10, cz * 3 + t * 4 + 10), n2 = noise(cx * 9 + seed + 20, cz * 9 + t * 9 + 20), rib = noise(cx * 5 + seed + 40, cz * 5 + 40), led = t * 7 + n * 1.5, st = (Math.floor(led) + smooth(0.55, 1, led % 1)) / 7 - t;
@@ -39,13 +39,15 @@ function islets(root) {
   }
   const tm = new THREE.Mesh(merge(tops), mat({ std: true, detail: 'soft' })); tm.receiveShadow = true; root.add(tm);
   const m = new THREE.Mesh(merge(geos), mat({ std: true, detail: 'cliff' })); m.receiveShadow = true; root.add(m);
-  // далекі острови на обрії
+}
+/** Острови на обрії. */
+export function farIslands(root, W = VALLEY, head) {
   const far = W.FAR;
   const rim = (a, s) => 1 + 0.07 * Math.sin(a * 2 + s) + 0.05 * Math.sin(a * 5 + s), cap = (s) => { const g = new THREE.SphereGeometry(1, 36, 8, 0, 6.2832, 0, Math.PI / 2).scale(1, W.FAR_CAP, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), k = rim(Math.atan2(z, x), s) * 1.01, e = Math.hypot(x, z) > 0.995; p.setXYZ(i, x * k, p.getY(i) - (e ? 0.05 : 0), z * k); } g.computeVertexNormals(); return g; };
   // верх — трава в справжньому розмірі, низ — скеля: на острів можна сісти, і зблизька він має бути лукою, а не каменем
   const SEEDS = [3, 11, 27], caps = far.map((o, i) => { const g = xf(cap(SEEDS[i % 3]), o.x, o.y, o.z, 0, o.a, 0, o.s); return paintSmooth(g, (x, y, z, c) => c.set('#5f8f3c').lerp(col('#9fb550'), noise(x * 0.2, z * 0.2))); }), tops2 = new THREE.Mesh(merge(caps), mat({ std: true, detail: 'soft' })); tops2.receiveShadow = true; root.add(tops2);
   const forms = SEEDS.map((seed, k) => underside((a) => rim(a, seed), () => 0, [1.9, 1.35, 2.5][k], 36, 12, seed));
-  forms.forEach((g, k) => root.add(instanced(g, mat({ std: true, detail: 'cliff', rough: 1 }), far.filter((_, i) => i % 3 === k), (o, d) => { d.position.set(o.x, o.y, o.z); d.scale.setScalar(o.s); d.rotation.y = o.a; })));
+  forms.forEach((g, k) => root.add(instanced(g, mat({ std: true, detail: 'cliff', rough: 1, head }), far.filter((_, i) => i % 3 === k), (o, d) => { d.position.set(o.x, o.y, o.z); d.scale.setScalar(o.s); d.rotation.y = o.a; })));
 }
 
 function falls(root) {
@@ -65,7 +67,8 @@ function updrafts(root) {
     m.position.set(u.x, u.y0, u.z); root.add(m); return { u, on };
   });
 }
-function sky(root) {
+/** hole — GLSL-умова «не малювати» для мапи, де крізь воду видно небо, а не хмари під островом. */
+export function sky(root, { dome = true, hole = '' } = {}) {
   const s = new THREE.Mesh(new THREE.SphereGeometry(420, 32, 20), shader({ side: THREE.BackSide, depthTest: true, transparent: false, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}', fragmentShader: `uniform float uTime,uDawn,uLow;uniform vec3 uDay;varying vec3 d;
     float h(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5);}float n(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
     float fb(vec3 p){return n(p)*.5+n(p*2.1)*.27+n(p*4.3)*.15+n(p*8.7)*.08;}
@@ -79,18 +82,18 @@ function sky(root) {
       float cl=smoothstep(.46,.72,fb(vec3(v.x/(abs(y)+.22)*1.3+uTime*.006,v.z/(abs(y)+.22)*1.3,uTime*.008)))*smoothstep(.0,.2,y);c=mix(c,mix(vec3(.34,.28,.52),mix(vec3(1.,.99,.98),mix(vec3(.95,.62,.62),vec3(1.,.74,.45),gl),lo),uDawn),cl*mix(.55,.8,uDawn));
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
-    }` })); s.frustumCulled = false; s.renderOrder = 5; root.add(s); // останнім: лише там, де нічого не затуляє
+    }` })); s.frustumCulled = false; s.renderOrder = 5; if (dome) root.add(s); // останнім: лише там, де нічого не затуляє
 
   // море хмар під островом
   const r = rng(12), puffs = []; for (let i = 0; i < 260; i++) { const a = r() * 6.283, d = 74 + Math.pow(r(), 1.3) * 230; puffs.push([Math.cos(a) * d, -38 + r() * 9 + (d < 110 ? -5 : 0), Math.sin(a) * d, 9 + r() * 15 + d * 0.035, r()]); }
   for (let i = 0; i < 70; i++) { const a = r() * 6.283, d = r() * 95; puffs.push([Math.cos(a) * d, -46, Math.sin(a) * d, 18, r()]); }
   for (let i = 0; i < 20; i++) { const a = r() * 6.283, d = 190 + r() * 90, y = 28 + r() * 60; for (let k = 0; k < 5; k++) puffs.push([Math.cos(a + k * 0.045) * d, y + (k % 2) * 3, Math.sin(a + k * 0.045) * d, 7 + (2 - Math.abs(k - 2)) * 4, r()]); }
-  puffs.sort((a, b) => Math.hypot(a[0], a[2]) - Math.hypot(b[0], b[2])); const cmat = shader({ transparent: false, depthWrite: true, vertexShader: `uniform float uTime;varying vec3 n,w;varying float dist;void main(){vec4 o=instanceMatrix*vec4(0.,0.,0.,1.);float s=length(instanceMatrix[0].xyz);vec3 p=normalize(position);p*=1.+.13*sin(p.x*5.+o.x)+.1*sin(p.y*6.+p.z*7.+o.z+uTime*.1);n=normalize(p);w=o.xyz+p*vec3(s*1.45,s*.62,s*1.15);w.x+=sin(uTime*.05+o.z*.1)*3.;vec4 m=viewMatrix*vec4(w,1.);dist=-m.z;gl_Position=projectionMatrix*m;}`, fragmentShader: `uniform sampler2D uNoise;uniform vec3 uDay;uniform float uDawn,uLow;varying vec3 n,w;varying float dist;void main(){float q=texture2D(uNoise,w.xz*.011+w.y*.017).r*.6+texture2D(uNoise,w.xz*.037-w.y*.03).r*.4;float l=smoothstep(-.4,1.,mix(n.y+n.x*.3-n.z*.2,dot(n,uDay)*.8+n.y*.35,uLow)+(q-.5)*1.1);vec3 c=mix(mix(vec3(.12,.1,.27),vec3(.42,.33,.58),l),mix(mix(vec3(.6,.72,.92),vec3(1.,.99,.97),l),mix(vec3(.38,.27,.46),vec3(.86,.52,.36),l),uLow),uDawn);vec3 f=mix(vec3(.36,.24,.42),mix(vec3(.72,.86,.96),vec3(.72,.46,.42),uLow),uDawn);float b=smoothstep(-30.,-42.,w.y);c=mix(c,f,max(smoothstep(90.,330.,dist)*.85,b*.6));gl_FragColor=vec4(c,1.);
+  puffs.sort((a, b) => Math.hypot(a[0], a[2]) - Math.hypot(b[0], b[2])); const cmat = shader({ transparent: false, depthWrite: true, vertexShader: `uniform float uTime;varying vec3 n,w;varying float dist;void main(){vec4 o=instanceMatrix*vec4(0.,0.,0.,1.);float s=length(instanceMatrix[0].xyz);vec3 p=normalize(position);p*=1.+.13*sin(p.x*5.+o.x)+.1*sin(p.y*6.+p.z*7.+o.z+uTime*.1);n=normalize(p);w=o.xyz+p*vec3(s*1.45,s*.62,s*1.15);w.x+=sin(uTime*.05+o.z*.1)*3.;vec4 m=viewMatrix*vec4(w,1.);dist=-m.z;gl_Position=projectionMatrix*m;}`, fragmentShader: `uniform sampler2D uNoise;uniform vec3 uDay;uniform float uDawn,uLow;varying vec3 n,w;varying float dist;void main(){${hole}float q=texture2D(uNoise,w.xz*.011+w.y*.017).r*.6+texture2D(uNoise,w.xz*.037-w.y*.03).r*.4;float l=smoothstep(-.4,1.,mix(n.y+n.x*.3-n.z*.2,dot(n,uDay)*.8+n.y*.35,uLow)+(q-.5)*1.1);vec3 c=mix(mix(vec3(.12,.1,.27),vec3(.42,.33,.58),l),mix(mix(vec3(.6,.72,.92),vec3(1.,.99,.97),l),mix(vec3(.38,.27,.46),vec3(.86,.52,.36),l),uLow),uDawn);vec3 f=mix(vec3(.36,.24,.42),mix(vec3(.72,.86,.96),vec3(.72,.46,.42),uLow),uDawn);float b=smoothstep(-30.,-42.,w.y);c=mix(c,f,max(smoothstep(90.,330.,dist)*.85,b*.6));gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
     }` }), cput = (p, d) => { d.position.set(p[0], p[1], p[2]); d.scale.setScalar(p[3]); }; const near = instanced(new THREE.IcosahedronGeometry(1, 2), cmat, puffs.slice(0, 150), cput); near.userData.dry = true; root.add(near, instanced(new THREE.IcosahedronGeometry(1, 1), cmat, puffs.slice(150), cput));
-  const fl = new THREE.Mesh(new THREE.CircleGeometry(780, 64).rotateX(-Math.PI / 2).translate(0, -43, 0), shader({ transparent: false, depthWrite: true, vertexShader: 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float uDawn,uLow;void main(){gl_FragColor=vec4(mix(vec3(.36,.24,.42),mix(vec3(.72,.86,.96),vec3(.72,.46,.42),uLow),uDawn),1.);\n#include <colorspace_fragment>\n}` })); root.add(fl);
+  const fl = new THREE.Mesh(new THREE.CircleGeometry(780, 64).rotateX(-Math.PI / 2).translate(0, -43, 0), shader({ transparent: false, depthWrite: true, vertexShader: 'varying vec3 w;void main(){w=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float uDawn,uLow;varying vec3 w;void main(){${hole}gl_FragColor=vec4(mix(vec3(.36,.24,.42),mix(vec3(.72,.86,.96),vec3(.72,.46,.42),uLow),uDawn),1.);\n#include <colorspace_fragment>\n}` })); root.add(fl);
 }
-function motes(root) {
+export function motes(root) {
   const r = rng(3), n = 420, p = new Float32Array(n * 3), k = new Float32Array(n * 2); for (let i = 0; i < n; i++) { p.set([r() * 50, r() * 16, r() * 50], i * 3); k.set([r(), i % 3 === 0 ? 1 : 0], i * 2); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('k', new THREE.BufferAttribute(k, 2));
   const m = new THREE.Points(g, shader({ vertexShader: `${LIFE}uniform vec3 uPlayer;attribute vec2 k;varying float a,pet,rot;varying vec3 c;void main(){pet=k.y;vec3 q=position;q.y-=pet*uTime*(.7+k.x*.5);q.x+=sin(uTime*.4+k.x*40.)*1.5+pet*uTime*.8;q.z+=cos(uTime*.33+k.x*30.)*1.5;vec3 b=uPlayer-vec3(25.,3.,25.);vec3 w=b+mod(q-b,vec3(50.,16.,50.));vec3 dp=w-uPlayer-vec3(0.,.8,0.);float pr=smoothstep(3.,.2,length(dp));w+=normalize(dp+.001)*pr*1.9;float L=lifeAt(w);vec4 m=viewMatrix*vec4(w,1.);gl_Position=projectionMatrix*m;rot=uTime*(1.+k.x)+k.x*20.;
@@ -107,7 +110,7 @@ export function buildScenery(scene, G) {
   const root = new THREE.Group(), dry = []; scene.add(root); buildMaps(); const unseen = (f) => { const n = root.children.length, r = f(); dry.push(...root.children.slice(n)); return r; }; // dry — чого у дзеркалі озера не видно
   sky(root); root.add(ground());
   unseen(() => root.add(new THREE.Mesh(underside(W.edge, (x, z) => { const k = Math.hypot(x, z), e = W.edge(Math.atan2(z, x)) * 0.9999 / (k || 1); return W.terrainRaw(x * e, z * e); }, 46, 340, 26, 1), mat({ std: true, detail: 'cliff' }))));
-  islets(root); const shade = N.trees(root, G), tree = N.worldTree(root, G, shade); N.shadeProxies(root, shade); unseen(() => { N.plants(root, G); N.mushrooms(root, G); N.houses(root, G); });
+  islets(root); farIslands(root); const shade = N.trees(root, G), tree = N.worldTree(root, G, shade); N.shadeProxies(root, shade); unseen(() => { N.plants(root, G); N.mushrooms(root, G); N.houses(root, G); });
   const land = buildLand(root, G);
   const grass = grassField(); root.add(grass);
   falls(root); const st = N.stones(root, G), water = createWater(), pads = N.lilies(root); root.add(water.m); const up = unseen(() => updrafts(root)), dust = motes(root);

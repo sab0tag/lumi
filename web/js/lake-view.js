@@ -1,23 +1,24 @@
-// Вигляд макета озера. Відображення — не другий рендер, а перевернуті копії під водою, тож воно однакове на будь-якій якості графіки.
+// Вигляд озера. Природа — зі спільного набору lush.js. Відображення — не другий рендер, а перевернуті копії під водою, тож воно однакове на будь-якій якості графіки.
 import * as THREE from 'three';
 import { mat, halo, paint, paintSmooth, merge, limb, xf, shader, U } from './gfx.js';
 import * as W from './lake-world.js';
 import { damp, smooth, lerp } from './world.js';
+import { species } from './biome.js';
+import { TEX } from './foliage.js';
+import { mountains, reedGeo } from './valley-view.js';
+import { underside } from './scenery.js';
+import * as Lush from './lush.js';
 const C = (c) => new THREE.Color(c), TINT = ['#ffd45e', '#ff9ec4', '#ffeeb0'];
 const ball = (r, c, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => paintSmooth(new THREE.SphereGeometry(r, 14, 10).scale(sx, sy, sz).translate(x, y, z), c);
-/** М'яка крона: гладкий приплюснутий купол із ледь нерівним краєм, без граней і без «кульок». */
-const crown = (r, a, b, x, y, z, lo, hi, flat = 0.62) => { const g = new THREE.SphereGeometry(r, 18, 12), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const n = p.getY(i) / r, q = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + 0.07 * Math.sin(q * 3 + x * 5) + 0.05 * Math.sin(q * 5 + n * 3 + z * 4); p.setXYZ(i, p.getX(i) * k, p.getY(i) * (n < 0 ? 0.55 : 1) * flat, p.getZ(i) * k); } g.computeVertexNormals(); return paintSmooth(g.translate(x, y, z), (vx, vy, vz, c) => c.set(a).lerp(C(b), smooth(lo, hi, vy))); };
 const cyl = (r0, r1, h, c, x = 0, y = 0, z = 0, n = 12) => paint(new THREE.CylinderGeometry(r0, r1, h, n).translate(x, y, z), c);
 /** Матеріал відображення: світло падає, як на справжню річ, брижі гойдають, над водою нічого не малюється. Кольори живі: вода пам'ятає світ таким, яким він був. */
 const mirrorMat = (o = {}) => mat({ alive: true, ...o, head: ['', 'if(vLW.y>.0)discard;'], vertex: (s) => s.replace('vWN=normalize(', 'transformedNormal=(viewMatrix*vec4((vec4(transformedNormal,0.)*viewMatrix).xyz*vec3(1.,-1.,1.),0.)).xyz;vWN=normalize(').replace('vLW=lw.xyz;', 'lw.x+=sin(lw.y*3.1+lw.z*.6+uTime*1.5)*min(.07,-lw.y*.05);vLW=lw.xyz;') });
+/** Суша кільцем від мілини до краю: під водою землі немає, там живе відображення. Кольори вершин потрібні лише двійникові у воді. */
 function ground() {
-  const N = 124, g = new THREE.PlaneGeometry(110, 110, N, N).rotateX(-Math.PI / 2), p = g.attributes.position, col = [], c = C(0), a = C('#5f9c7c'), b = C('#a9cf8e'), sand = C('#f3dcc6'), idx = [], I = g.index.array;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = W.terrainRaw(x, z); p.setY(i, y); c.lerpColors(a, b, W.noise(x * 0.14, z * 0.14)).lerp(sand, smooth(4.5, 1.6, W.inland(x, z))); col.push(c.r, c.g, c.b); }
-  const land = (i) => Math.hypot(p.getX(i), p.getZ(i)) < W.edge(Math.atan2(p.getZ(i), p.getX(i))) + 0.4; for (let i = 0; i < I.length; i += 3) { const q = [I[i], I[i + 1], I[i + 2]]; if (q.every(land) && q.some((k) => p.getY(k) > 0)) idx.push(...q); }
-  g.setIndex(idx); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+  const N = 46, S = 300, pos = [], col = [], idx = [], c = C(0), a = C('#4f8f5c'), b = C('#9cc46f'), sand = C('#f3dcc6');
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= S; j++) { const q = j / S * 6.28319, r = lerp(W.shore(q) - 0.75, W.edge(q) * 0.9999, (i / N) ** 1.2), x = Math.cos(q) * r, z = Math.sin(q) * r; pos.push(x, W.terrainRaw(x, z), z); c.lerpColors(a, b, W.noise(x * 0.14, z * 0.14)).lerp(sand, smooth(3.6, 1.4, W.inland(x, z))); col.push(c.r, c.g, c.b); if (i < N && j < S) { const k = i * (S + 1) + j, w = S + 1; idx.push(k, k + 1, k + w, k + 1, k + w + 1, k + w); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
-const treeGeo = (k) => { const [a, b] = [['#e58fb4', '#ffd3e2'], ['#58aaa0', '#b4e6cf'], ['#c9a9d8', '#fff0ee']][k]; return merge([paint(limb([[0, -0.4, 0], [0.15, 1, 0], [-0.08, 2, 0], [0.1, 2.9, 0]], 0.32, 0.13, 7, 6), '#7d6060'), ...[[[1.75, 0, 2.75, 0, 0.62], [1.2, 0.25, 3.45, 0.1, 0.8]], [[1.35, 0, 2.6, 0, 1.15], [0.95, 0.35, 3.5, 0, 1.1]], [[1.5, -0.35, 2.7, 0, 0.6], [1.25, 0.6, 3.15, 0.25, 0.62], [0.8, -0.1, 3.65, -0.1, 0.7]]][k].map(([r, x, y, z, f]) => crown(r, a, b, x, y, z, 2.2, 4.3, f))]); };
-const reedGeo = () => merge([0, 1, 2, 3, 4].flatMap((i) => { const x = Math.cos(i * 2.4) * 0.22, z = Math.sin(i * 2.4) * 0.22, h = 1 + (i % 3) * 0.3; return [cyl(0.02, 0.035, h, '#6fae7c', x, h / 2 - 0.1, z, 5), ...(i % 2 ? [] : [cyl(0.065, 0.065, 0.3, '#a0705a', x, h, z, 6)])]; }));
 const MARK = [ // гриб, кущ-куля, вежа з камінців, високий соняшник, очеретяний курінь
   () => merge([cyl(0.2, 0.28, 1.2, '#fff3e2', 0, 0.5, 0), paint(new THREE.SphereGeometry(0.85, 16, 8, 0, 6.283, 0, 1.57).scale(1, 0.75, 1).translate(0, 1, 0), '#ef6f6c'), ...[0, 1.3, 2.6, 3.9, 5.2].map((a) => ball(0.13, '#fff7e8', Math.cos(a) * 0.55, 1.46, Math.sin(a) * 0.55, 1, 0.6, 1))]),
   () => merge([ball(0.85, '#4fa07c', 0, 0.7, 0), ball(0.55, '#5cb08a', 0.6, 0.45, 0.3), ...[0, 1, 2, 3, 4, 5].map((i) => ball(0.13, '#fff1a8', Math.cos(i * 1.9) * 0.7, 0.8 + (i % 3) * 0.28, Math.sin(i * 1.9) * 0.6))]),
@@ -31,21 +32,32 @@ const ITEM = [
   () => merge([...Array.from({ length: 7 }, (_, i) => { const a = (i - 3) * 0.36; return paint(xf(new THREE.ConeGeometry(0.19, 1.12, 7).rotateX(Math.PI).translate(0, 0.6, 0), 0, 0, 0, 0, 0, -a, 1, 1, 0.8), i % 2 ? '#ff9ec4' : '#fff0ea'); }), ball(0.26, '#ff86b2', 0, 0.12, 0, 1.3, 0.7, 0.9), ball(0.17, '#ffffff', 0, 0.42, 0.24)]),
   () => paint(starShape(), '#ffeaa0'),
 ];
-const archGeo = () => merge(Array.from({ length: 17 }, (_, i) => { const a = i / 16 * Math.PI, q = new THREE.IcosahedronGeometry(0.5, 1).scale(1.05 + 0.1 * Math.sin(i * 5), 0.98, 1.15); return paint(xf(q, Math.cos(a) * W.ARCH.R, Math.sin(a) * W.ARCH.R, 0, 0, 0.2 * Math.sin(i * 3), a + Math.PI / 2), ['#d9cfe0', '#c4b8d0', '#eadfe6'][i % 3]); }));
+const archGeo = () => merge(Array.from({ length: 17 }, (_, i) => { const a = i / 16 * Math.PI, q = Lush.boulder(0.54, i).scale(1.05 + 0.1 * Math.sin(i * 5), 0.98, 1.15); return paintSmooth(xf(q, Math.cos(a) * W.ARCH.R, Math.sin(a) * W.ARCH.R, 0, 0, 0.2 * Math.sin(i * 3), a + Math.PI / 2), ['#d9cfe0', '#c4b8d0', '#eadfe6'][i % 3]); }));
 const FLAT = 'varying vec3 w;void main(){vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}';
 
-export function buildLake(scene, { level }) {
+/** Чи дивимося на точку w крізь воду озера. */
+const THROUGH = '(w.y<0.&&cameraPosition.y>0.&&length(mix(cameraPosition,w,cameraPosition.y/(cameraPosition.y-w.y)).xz)<27.+2.*sin(3.*atan(mix(cameraPosition,w,cameraPosition.y/(cameraPosition.y-w.y)).z,mix(cameraPosition,w,cameraPosition.y/(cameraPosition.y-w.y)).x)+.6)+sin(5.*atan(mix(cameraPosition,w,cameraPosition.y/(cameraPosition.y-w.y)).z,mix(cameraPosition,w,cameraPosition.y/(cameraPosition.y-w.y)).x)+1.))';
+/** Природа озера: вишні на терасах, гліцинії схиляються до води, рожевий світанок. */
+export function wild() {
+  return Lush.world(W, { seed: 52, trees: species(W.TREES, [['sakura', 0.58, 1.12], ['wisteria', 0.24, 1.15], ['oak', 0.1, 0.8], ['gold', 0.08, 1.05]], { near: (x, z) => W.inland(x, z) - 1, wet: ['wisteria', 1, 1.15] }), pathDist: undefined, sandy: (x, z) => smooth(3.2, 1.2, W.inland(x, z) + (W.noise(x * 0.5, z * 0.5) - 0.5) * 1.6),
+    keep: [[W.GATE.x, W.GATE.z, 4], [W.SPAWN.x, W.SPAWN.z, 2.5], ...W.MARKS.map((m) => [m.x, m.z, 1.8]), ...W.STONES.map((m) => [m.x, m.z, 1.9])], land: (r) => { const a = r() * 6.283, d = 30 + Math.sqrt(r()) * 24; return [Math.cos(a) * d, Math.sin(a) * d]; }, count: { bushes: 46, rocks: 110, ferns: 160 },
+    CROWNS: { wisteria: { lo: '#4f8a63', hi: '#b9d98a' } }, PETALS: [0, 2, 3, 0, 5], FLOWERS: { all: 1300, dense: 1400, R: 55 }, SLICE: { x: 0, z: 0, r: 55 }, grassTone: Lush.toned('#5aa06a', 0.34, '#c6c870') });
+}
+export function buildLake(scene, { level, Q, G }) {
   let bunny = null, cape = null; scene.traverse((o) => { if (o.isSkinnedMesh && !bunny) bunny = o; }); cape = scene.children.find((o) => o.isMesh && o.material?.side === THREE.DoubleSide && o.material.map); // зайчик уже на сцені: шукаємо, що віддзеркалити
   const under = new THREE.Group(); under.scale.y = -1; scene.add(under); const mm = mirrorMat(), real = mat({ rim: 0.18 });
   const add = (o, to = scene, cast = true) => { if (to === scene) { o.castShadow = cast; o.receiveShadow = true; } to.add(o); return o; };
   /** Річ на березі й вона ж у воді. */
   const both = (geo, x = 0, y = 0, z = 0, ry = 0, m = real, cast = true) => [scene, under].map((to) => { const o = add(new THREE.Mesh(geo, to === scene ? m : mm), to, cast); o.position.set(x, y, z); o.rotation.y = ry; return o; });
   const dummy = new THREE.Object3D(), crowd = (geo, list, m = real) => { const o = new THREE.InstancedMesh(geo, m, list.length); list.forEach((t, i) => { dummy.position.set(t.x, t.y, t.z); dummy.rotation.set(0, t.a, 0); dummy.scale.setScalar(t.s); dummy.updateMatrix(); o.setMatrixAt(i, dummy.matrix); }); o.frustumCulled = false; const q = new THREE.InstancedMesh(geo, mm, list.length); q.instanceMatrix = o.instanceMatrix; q.frustumCulled = false; add(o); add(q, under); return o; };
-  both(ground(), 0, 0, 0, 0, mat(), false); const cliff = add(new THREE.Mesh(paint(new THREE.CylinderGeometry(49, 18, 28, 40, 1, true).translate(0, -14.9, 0), '#8a7a94'), mat())); cliff.castShadow = false;
-  [0, 1, 2].forEach((k) => crowd(treeGeo(k), W.TREES.filter((t) => t.k === k))); crowd(reedGeo(), W.REEDS); crowd(paint(new THREE.IcosahedronGeometry(1, 1).scale(1, 0.7, 0.85), '#b8adc2'), W.ROCKS);
+  const V = wild(), lush = Lush.grow(scene, V, G, Q, { land: false, sky: 'own', hole: THROUGH, fall: false, peaks: 0.55 }); both(ground(), 0, 0, 0, 0, mat({ std: true, vc: false, detail: 'ground', rough: 0.95 }), false); { const c = add(new THREE.Mesh(underside(W.edge, (x, z) => { const k = Math.hypot(x, z), e = W.edge(Math.atan2(z, x)) * 0.9999 / (k || 1); return W.terrainRaw(x * e, z * e); }, 36, 260, 22, 7), mat({ std: true, detail: 'cliff', head: ['', `vec3 w=vLW;if(${THROUGH})discard;`] }))); c.castShadow = false; }
+  mountains(scene, { flip: -1, k: 0.55, hole: `{vec3 u=w;vec3 w=vec3(u.x,-u.y,u.z);if(!${THROUGH})discard;}` });
+  // дерева, кущі й очерет біля берега мають двійника у воді; скільки їх малювати, вирішує справжня сітка
+  const twins = lush.planted.filter((o) => o.isInstancedMesh && o.material.colorWrite && (o.castShadow || o.material.map === TEX.raceme)).map((o) => { const s = o.material, leaf = !!s.userData.depth, m = leaf ? mirrorMat({ billboard: true, side: THREE.DoubleSide, map: s.map, vc: false, grow: 0.62, sss: 0.4 }) : s.map ? mirrorMat({ map: s.map, vc: false, side: THREE.DoubleSide }) : mm, q = new THREE.InstancedMesh(o.geometry, m, o.instanceMatrix.count); q.instanceMatrix = o.instanceMatrix; q.instanceColor = o.instanceColor; q.boundingSphere = o.boundingSphere; q.frustumCulled = o.frustumCulled; under.add(q); return [o, q]; });
+  crowd(reedGeo(), W.REEDS, mat({ side: THREE.DoubleSide, wind: 0.13, flat: true, sss: 0.5 })); crowd(paint(new THREE.IcosahedronGeometry(1, 1).scale(1, 0.7, 0.85), '#b8adc2'), W.ROCKS);
   W.MARKS.forEach((m) => both(MARK[m.k](), m.x, m.y, m.z, m.a));
   const stone = merge([cyl(W.STONE.r, W.STONE.r + 0.12, 0.5, '#e6dcea', 0, W.STONE.h - 0.25, 0, 20), paint(new THREE.TorusGeometry(W.STONE.r - 0.16, 0.05, 6, 28).rotateX(Math.PI / 2).translate(0, W.STONE.h, 0), '#9d8fb8'), paint(new THREE.CylinderGeometry(W.STONE.r, W.STONE.skirt, W.STONE.h + 0.1, 18, 1, true).translate(0, W.STONE.h / 2 - 0.1, 0), '#9cc0a4')]); W.STONES.forEach((s) => both(stone, s.x, s.top - W.STONE.h, s.z));
-  both(merge([cyl(W.DAIS.r, W.DAIS.r + 0.1, 0.4, '#e6dcea', 0, W.DAIS.h - 0.2, 0, 28), paint(new THREE.CylinderGeometry(W.DAIS.r, W.DAIS.r + 0.55, W.DAIS.h + 0.1, 24, 1, true).translate(0, W.DAIS.h / 2 - 0.1, 0), '#9cc0a4')])); const archM = mat({ rim: 0.3 }); both(archGeo(), 0, 0, 0, 0, archM);
+  both(merge([cyl(W.DAIS.r, W.DAIS.r + 0.1, 0.4, '#e6dcea', 0, W.DAIS.h - 0.2, 0, 28), paint(new THREE.CylinderGeometry(W.DAIS.r, W.DAIS.r + 0.55, W.DAIS.h + 0.1, 24, 1, true).translate(0, W.DAIS.h / 2 - 0.1, 0), '#9cc0a4')])); const archM = mat({ std: true, detail: 'rock', rim: 0.3 }); both(archGeo(), 0, 0, 0, 0, archM);
   // небо однакове вгорі й унизу, тому воно теж «відбивається» без другого рендеру
   const sky = new THREE.Mesh(new THREE.SphereGeometry(320, 24, 16), shader({ side: THREE.BackSide, transparent: false, uniforms: { f: { value: scene.fog.color } }, vertexShader: FLAT, fragmentShader: 'uniform vec3 f;uniform float uTime;uniform sampler2D uNoise;varying vec3 w;void main(){vec3 d=normalize(w-cameraPosition);float y=abs(d.y);vec3 c=mix(mix(f,vec3(.95,.55,.6),.62),vec3(.93,.72,.7),smoothstep(.0,.13,y));c=mix(c,vec3(.36,.66,.78),smoothstep(.1,.55,y));float n=texture2D(uNoise,d.xz/(y+.35)*.16+uTime*.0012).r;c+=vec3(.2,.13,.12)*smoothstep(.5,.8,n)*smoothstep(.04,.25,y);gl_FragColor=vec4(c,1.);}' })); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
   const water = new THREE.Mesh(new THREE.CircleGeometry(33, 48).rotateX(-Math.PI / 2), shader({ vertexShader: FLAT, uniforms: { calm: { value: 0 } }, fragmentShader: `uniform float uTime,calm;uniform sampler2D uNoise;varying vec3 w;void main(){vec3 v=normalize(cameraPosition-w);float a=atan(w.z,w.x),s=length(w.xz)-(27.+2.*sin(3.*a+.6)+sin(5.*a+1.));
@@ -69,7 +81,7 @@ export function buildLake(scene, { level }) {
   const flip = new THREE.Matrix4().makeScale(1, -1, 1), twin = bunny && new THREE.SkinnedMesh(bunny.geometry, mm); if (twin) { twin.bind(bunny.skeleton, bunny.bindMatrix); twin.bindMode = 'detached'; twin.frustumCulled = false; twin.updateMatrixWorld = () => { twin.matrixWorld.multiplyMatrices(flip, bunny.matrixWorld); twin.bindMatrixInverse.copy(bunny.matrixWorld).invert(); }; scene.add(twin); }
   const cloak = cape && new THREE.Mesh(cape.geometry, mirrorMat({ vc: false, map: cape.material.map, side: THREE.DoubleSide })); if (cloak) { cloak.frustumCulled = false; cloak.updateMatrixWorld = () => { cloak.matrixWorld.multiplyMatrices(flip, cape.matrixWorld); }; scene.add(cloak); }
   let play = 0, grow = 0, bloom = -1, full = 0; const bright = C('#ffffff'), dim = C('#a99cc4'), k0 = new Float32Array(W.BRIDGE.n), petals = (r) => { W.BUDS.forEach((b, i) => { const s = smooth(0, 5, r - Math.hypot(b.x, b.z)); dummy.position.set(b.x, 0.03, b.z); dummy.rotation.set(0, b.a, 0); dummy.scale.set(lerp(0.3, 1.5, s), lerp(0.6, 1.4, s), lerp(0.3, 1.5, s)); dummy.updateMatrix(); buds.setMatrixAt(i, dummy.matrix); }); buds.instanceMatrix.needsUpdate = true; };
-  const V = { lost, beam, water, fill, twin, cloak, level, warm() { beam.visible = disc.visible = true; for (const w of waves) w.m.visible = true; for (const q of lost) q.a.visible = q.h.visible = true; },
+  const view = { lush, lost, beam, water, fill, twin, cloak, level, warm() { beam.visible = disc.visible = true; for (const w of waves) w.m.visible = true; for (const q of lost) q.a.visible = q.h.visible = true; },
     /** Після завантаження: повернуте вже на арці, дошки й лотоси — як були. */
     reset(G) { lost.forEach((q, i) => { q.t = G.got[i] ? 99 : 0; }); grow = G.open ? 1 : 0; k0.fill(0).forEach((_, i) => { k0[i] = i < G.planks ? 1 : 0; }); fill.value = G.done ? 1 : 0; full = G.done ? 1 : 0; bloom = G.done ? 60 : 0; petals(bloom); },
     rise(i, p) { lost[i].t = 0; lost[i].from = { x: p.x, y: p.y, z: p.z }; },
@@ -77,7 +89,7 @@ export function buildLake(scene, { level }) {
     draw(G, cam, t, dt, X) {
       // камера не пірнає: під водою лежать перевернуті копії, і казка б зламалася
       if (cam.position.y < 0.5 && Math.hypot(cam.position.x, cam.position.z) < 34) { cam.position.y = 0.5; cam.lookAt(X.rig.look); U.uCam.value.copy(cam.position); }
-      sky.position.set(cam.position.x, 0, cam.position.z);
+      sky.position.set(cam.position.x, 0, cam.position.z); for (const [o, q] of twins) { q.count = o.count; q.visible = o.visible && level !== 'low' && level !== 'mobile'; }
       lost.forEach((q, i) => {
         let x, y, z, s = 1, got = G.got[i]; const w = got ? q.from : { ...G.where(i) }; if (i === 2 && !got) { play = damp(play, G.star.tame && G.star.at >= 0 ? 1 : 0, 3, dt); const v = Math.atan2(w.x - cam.position.x, w.z - cam.position.z) + Math.sin(t * 1.1) * (cam.aspect < 1 ? 0.5 : 0.9); w.x += Math.sin(v) * 2.9 * play; w.z += Math.cos(v) * 2.9 * play; } // біля того, хто стоїть тихо, зірочка гойдається з боку в бік попереду: саме під каменем її не було б видно
         if (got) q.t += dt; const e = slot(i), f = got ? smooth(1.6, 4.4, q.t) : 0, bob = Math.sin(t * 1.6 + i * 2) * 0.08;
@@ -89,5 +101,5 @@ export function buildLake(scene, { level }) {
       for (const r of waves) { r.t += dt; r.m.visible = r.t < r.sec; if (r.m.visible) { const k = r.t / r.sec; r.m.scale.setScalar(0.3 + k * r.big); r.m.material.opacity = (1 - k) ** 2 * 0.8; } }
       const h = G.hint; beam.material.opacity = damp(beam.material.opacity, h ? 0.26 : 0, 1.5, dt); beam.visible = beam.material.opacity > 0.005; if (h) beam.position.set(h.x, 0, h.z);
       const wet = Math.hypot(cam.position.x, cam.position.z) < 48; if (twin) twin.visible = wet; if (cloak) cloak.visible = wet && cape.visible;
-    } }; return V;
+    } }; return view;
 }

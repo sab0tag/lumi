@@ -1,18 +1,23 @@
 // Макет третьої мапи: Озеро спогадів. Берег, мілина, камені, міст, арка. Чиста логіка, той самий вигляд, що й world.js.
 import { fbm, noise, smooth, lerp, clamp, rng, makeGate, gatePosts, inGate } from './world.js';
+import { makeBrook } from './biome.js';
 const D = (x, z, o) => Math.hypot(x - o.x, z - o.z), RAD = Math.PI / 180;
 /** Рівень води 0. Біля берега мілина по щиколотку, посередині глибше: там зайчик пливе. */
 export const POND = { x: 0, z: 0, r: 34, level: 0, now: 0 }, UPDRAFTS = [], SPAWN = { x: 0, z: 36 };
 export const SHOAL = -0.12, ARCH = { x: 0, z: 0, R: 4.2 }, DAIS = { r: 2.3, skirt: 4.3, h: 0.55 };
 export const STONE = { r: 0.95, skirt: 1.75, h: 0.45 };
-export const shore = (a) => 27 + 2 * Math.sin(3 * a + 0.6) + Math.sin(5 * a + 1), edge = (a) => 51 + 1.5 * Math.sin(4 * a + 1);
+export const shore = (a) => 27 + 2 * Math.sin(3 * a + 0.6) + Math.sin(5 * a + 1), edge = (a) => 52 + 1.5 * Math.sin(4 * a + 1) + 2.8 * Math.sin(3 * a - 3.1) + 1.2 * Math.sin(7 * a);
 /** Відстань до берегової лінії: додатна на суші. */
 export const inland = (x, z) => Math.hypot(x, z) - shore(Math.atan2(z, x));
-export function terrainRaw(x, z) {
+function base(x, z) {
   const s = inland(x, z); if (s < -0.6) return lerp(-2.2, SHOAL, smooth(-15, -9.5, s));
   const h = s < 1.4 ? lerp(SHOAL, 0.32, (s + 0.6) / 2) : 0.32 + smooth(1.4, 12, s) * (0.9 + fbm(x * 0.06 + 20, z * 0.06 + 7) * 2.4 * smooth(4, 14, s) * smooth(5, 16, Math.abs(x) + Math.max(0, -z)));
-  return h - 1.2 * smooth(5, 0, edge(Math.atan2(z, x)) - Math.hypot(x, z));
+  // тераси під вишнями: спереду берег лишається пологим
+  return h + 4.2 * smooth(10, 19, s) * smooth(0.32, 0.68, noise(x * 0.05 + 14, z * 0.05 + 2)) * smooth(9, 22, Math.abs(x) + Math.max(0, 14 - z)) - 1.2 * smooth(5, 0, edge(Math.atan2(z, x)) - Math.hypot(x, z));
 }
+/** Притока: з терас за аркою в озеро. */
+export const BROOK = makeBrook([[-24, -42], [-20, -37], [-15, -34], [-12, -29], [-9.5, -25]], (x, z) => Math.max(0.12, base(x, z)), 0.9);
+export const flow = BROOK.flow, terrainRaw = (x, z) => (inland(x, z) < 0.2 ? base(x, z) : BROOK.carve(x, z, base(x, z)));
 export const terrain = (x, z) => (Math.hypot(x, z) > edge(Math.atan2(z, x)) ? -Infinity : terrainRaw(x, z));
 const at = (deg, off) => { const a = deg * RAD, r = shore(a) + off; return { x: Math.cos(a) * r, z: Math.sin(a) * r }; };
 /** Загублені речі: їх видно лише у воді. right — під яким каменем; у зірочки постійного місця немає. eye — звідки добре видно відображення. */
@@ -36,7 +41,7 @@ export const along = (z) => clamp((BRIDGE.z0 - z) / (BRIDGE.z0 - BRIDGE.z1));
 export const deckY = (z) => { const t = along(z); return lerp(0.36, DAIS.h, t) + 0.8 * Math.sin(Math.PI * t); };
 const r = rng(303); export const TREES = [], REEDS = [], ROCKS = [], PADS = [], BUDS = [];
 const clear = (x, z, m) => D(x, z, SPAWN) > 7 && Math.abs(x) + Math.max(0, 14 - z) * 0.4 > 6.5 && [...STONES, ...MARKS].every((s) => D(x, z, s) > m);
-for (let k = 0; k < 6000 && TREES.length < 74; k++) { const a = r() * 6.283, d = 29 + r() * 20, x = Math.cos(a) * d, z = Math.sin(a) * d; if (inland(x, z) < 4.2 || edge(a) - d < 2.5 || !clear(x, z, 4) || TREES.some((t) => D(x, z, t) < 4.3)) continue; TREES.push({ x, z, y: terrainRaw(x, z), s: 0.8 + r() * 0.6, a: r() * 6.283, k: (r() * 3) | 0 }); }
+for (let k = 0; k < 6000 && TREES.length < 74; k++) { const a = r() * 6.283, d = 29 + r() * 20, x = Math.cos(a) * d, z = Math.sin(a) * d; if (inland(x, z) < 4.2 || flow(x, z).d < 2.2 || edge(a) - d < 2.5 || !clear(x, z, 4) || TREES.some((t) => D(x, z, t) < 4.3)) continue; TREES.push({ x, z, y: terrainRaw(x, z), s: 0.8 + r() * 0.6, a: r() * 6.283, k: (r() * 3) | 0 }); }
 for (let k = 0; k < 4000 && REEDS.length < 110; k++) { const c = r() * 6.283, a = c + Math.sin(c * 9) * 0.1, d = shore(a) - 0.5 + r() * 1.3, x = Math.cos(a) * d, z = Math.sin(a) * d; if (clear(x, z, 3)) REEDS.push({ x, z, y: terrainRaw(x, z), s: 0.7 + r() * 0.7, a: r() * 6.283 }); }
 for (let k = 0; k < 2000 && ROCKS.length < 46; k++) { const a = r() * 6.283, d = shore(a) + r() * 15, x = Math.cos(a) * d, z = Math.sin(a) * d; if (clear(x, z, 3) && edge(a) - d > 3) ROCKS.push({ x, z, y: terrainRaw(x, z), s: 0.25 + r() * 0.5, a: r() * 6.283 }); }
 for (let k = 0; k < 4000 && PADS.length < 60; k++) { const a = r() * 6.283, d = shore(a) - 2 - r() * 15, x = Math.cos(a) * d, z = Math.sin(a) * d; if (clear(x, z, 4.4) && LOST.every((l) => D(x, z, l.eye) > 5) && PADS.every((p) => D(x, z, p) > 1.5)) PADS.push({ x, z, s: 0.5 + r() * 0.5, a: r() * 6.283 }); }
@@ -51,7 +56,7 @@ export function groundAt(x, z, y = 999) {
   const d = Math.hypot(x, z); if (d < DAIS.skirt) put(cone(d, DAIS, -2.2, DAIS.h), d < DAIS.r ? 'rock' : 'grass');
   if (BRIDGE.on && Math.abs(x) < BRIDGE.w && z < BRIDGE.z0 && z > BRIDGE.z1) put(deckY(z), 'rock'); return { h, kind };
 }
-export const surfaceAt = (x, z, y, kind) => (kind !== 'grass' ? kind : y < -0.02 ? 'water' : inland(x, z) < 3 ? 'path' : 'grass');
+export const surfaceAt = (x, z, y, kind) => (kind !== 'grass' ? kind : y < -0.02 || flow(x, z).d < BROOK.w && y < flow(x, z).y ? 'water' : inland(x, z) < 3 ? 'path' : 'grass');
 /** На якому камені стоїть гравець; −1 — на жодному. */
 export const stoneAt = (p) => (p.grounded ? STONES.findIndex((s) => D(p.x, p.z, s) < STONE.r + 0.25 && p.y > s.top - 0.3) : -1);
 export const onDais = (p) => p.grounded && Math.hypot(p.x, p.z) < 1.7 && p.y > 0.3;

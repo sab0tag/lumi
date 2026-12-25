@@ -3,6 +3,8 @@ import * as W from './lake-world.js';
 import { createLake, lakeState } from './lake.js';
 import { buildLake } from './lake-view.js';
 import { runMap } from './map-shell.js';
+import { MODELS } from './lush.js';
+import { VALE } from './lighting.js';
 import * as A from './audio.js';
 const HELLO = ['Камені порожні. А у воді? Поглянь на відображення.', 'На березі мушлі немає, а у воді є! Запам\'ятай, що росте поруч.', 'Зірочка живе лише у воді. Стань на камінь і постій тихо.'];
 const THANKS = ['Пляшечка зі світлом знову справжня!', 'Мушля повернулася на берег!', 'Зірочка знову світить над водою!'], NOTES = [[62, 66, 69], [66, 69, 74], [69, 74, 78]], SCALE = [62, 64, 66, 69, 71, 74, 76, 78, 81, 83, 86, 88, 90];
@@ -17,7 +19,7 @@ function react(X, e) {
 }
 let splash = 0, show = null;
 await runMap({
-  id: 'lake', W, beats: 1, read: lakeState, create: createLake, build: buildLake,
+  id: 'lake', W, beats: 1, read: lakeState, create: createLake, build: buildLake, models: MODELS, day: { ...VALE, high: 0.3 },
   text: { first: 'Озеро пам\'ятає те, чого вже немає на березі. Поглянь у воду.', back: 'Озеро пам\'ятає тебе. Знайдене вже на арці.', full: 'Озеро все згадало. Гуляй, де хочеш.', forget: 'Справді забути озеро?', end: 'Озеро згадало', endNote: 'Усі три речі вдома. Нижче — для дорослого, який спостерігав.', head: ['Річ', 'Секунд', 'Порожній камінь', 'Підказок'] },
   goal({ G }) { const n = G.next; if (n < 0) return 'Озеро все згадало. Гуляй, де хочеш'; if (n === 3) return 'Міст справжній. Іди до арки'; return `${G.zone < 0 ? 'Шукай у воді те, чого немає на березі.' : ['Під яким каменем пляшечка?', 'Де на березі місце мушлі?', 'Стань на камінь і постій тихо.'][G.zone]} Знайдено:\u00a0${G.found}\u00a0з\u00a03`; },
   reset(X) { splash = 0; X.view.reset(X.G); if (show) X.rig.dist = show.dist; show = null; },
@@ -35,6 +37,6 @@ await runMap({
     if (e.how === 'empty') { A.miss(66); say(e.g ? 'Тут мушлі немає. Глянь з води ще раз: що росте біля неї?' : 'Під цим каменем порожньо. Поглянь у воду поруч.', 4); }
     if (e.how === 'wait') { A.miss(74); once('wait', 'Зірочка ще пливе. Постій тихо, вона почує.', 4); } X.persist();
   },
-  look: ({ G }) => (G.next < 0 ? null : G.next === 3 ? { x: 0, z: 0 } : G.where(G.next)), dawn: (G) => (G.done ? 1 : 0.7 + G.found * 0.05), vitality: (G) => G.found / 4 + (G.done ? 0.25 : 0),
+  look: ({ G }) => (G.next < 0 ? null : G.next === 3 ? { x: 0, z: 0 } : G.where(G.next)), dawn: (G) => (G.done ? 1 : 0.86 + G.found * 0.04), vitality: (G) => G.found / 4 + (G.done ? 0.25 : 0),
   rest: (G) => [...W.LOST.map((l, i) => ({ x: l.eye.x, z: l.eye.z, to: G.got[i] ? 24 : 0, sec: 4 })), { x: 0, z: 0, to: G.done ? 80 : 0, sec: 8 }],
 });

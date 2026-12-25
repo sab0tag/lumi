@@ -1,48 +1,41 @@
-// Вигляд макета лісу: прості форми замість моделей. Мета — перевірити гру, а не красу.
+// Вигляд лісу: природа — зі спільного набору lush.js, тут лише те, що є тільки в цій мапі.
 import * as THREE from 'three';
-import { crown, trunk } from './tree.js';
 import { mat, halo, paint, paintSmooth, merge, limb, xf } from './gfx.js';
 import * as W from './forest-world.js';
-import { damp, smooth } from './world.js';
+import { damp } from './world.js';
+import { species } from './biome.js';
+import * as Lush from './lush.js';
 const C = (c) => new THREE.Color(c);
 export const NOTE = { 62: '#6fd3ff', 66: '#ffd45e', 69: '#ff8fc0', 74: '#a6e88a', 78: '#c9a8ff' };
 const ball = (r, c, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => paintSmooth(new THREE.SphereGeometry(r, 16, 12).scale(sx, sy, sz).translate(x, y, z), c), cone = (r, h, c, x, y, z, rx = 0, rz = 0) => paint(xf(new THREE.ConeGeometry(r, h, 7), x, y, z, rx, 0, rz), c);
-function ground() {
-  const g = new THREE.PlaneGeometry(116, 116, 150, 150).rotateX(-Math.PI / 2), p = g.attributes.position, col = [], c = C(0), a = C('#4a7a45'), b = C('#76a052'), path = C('#ecd9b4'), idx = [], I = g.index.array;
-  const inside = (i) => Math.hypot(p.getX(i), p.getZ(i)) < W.edge(Math.atan2(p.getZ(i), p.getX(i))) + 0.4; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, W.terrainRaw(x, z)); c.lerpColors(a, b, W.noise(x * 0.14, z * 0.14)).lerp(path, smooth(1.9, 0.9, W.pathDist(x, z)) * 0.9); col.push(c.r, c.g, c.b); }
-  for (let i = 0; i < I.length; i += 3) if (inside(I[i]) && inside(I[i + 1]) && inside(I[i + 2])) idx.push(I[i], I[i + 1], I[i + 2]); g.setIndex(idx); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+/** Природа лісу: смарагдові дуби, гліцинії біля води, медові просвіти. */
+export function wild() {
+  const y0 = W.terrainRaw(W.ORGAN.x, W.ORGAN.z), O = [W.ORGAN.x, y0 + 14.2, W.ORGAN.z], puffs = [[0, 17.6, 0, 3.1], ...Array.from({ length: 9 }, (_, i) => { const a = i * 0.698 + 0.3; return [Math.cos(a) * 3.9, 14.9 + (i % 3) * 0.7, Math.sin(a) * 3.9, 2.5]; })];
+  return Lush.world(W, { seed: 41, trees: species(W.TREES, [['oak', 0.6, 0.86], ['gold', 0.2, 1.12], ['wisteria', 0.2, 1.05]], { near: (x, z) => W.flow(x, z).d, wet: ['wisteria', 1, 1.05] }), keep: [[W.ORGAN.x, W.ORGAN.z, 8.4, 0.82], [W.GATE.x, W.GATE.z, 4], ...W.GLADES.slice(0, 3).map((g) => [g.x, g.z, 6.2, 0.66])], count: { bushes: 60, rocks: 120, ferns: 420 },
+    CROWNS: { oak: { lo: '#24603a', hi: '#9ecb55' }, wisteria: { lo: '#3b6f45', hi: '#a5cf7e' } }, CLUMPS: puffs.map(([x, y, z, R], i) => [[O[0] + x, y0 + y, O[2] + z], R, '#7a5cc4', i % 3 ? '#cdb4ff' : '#ffc6ea', 'blossom', 95, 1.25, O]), PETALS: [3, 5, 2, 0], FLOWERS: { all: 1300, dense: 1900, R: 52 }, SWAY: true, grassTone: Lush.toned('#2f7a3e', 0.42, '#a8b24a') });
 }
-const bark = (pts, r0, r1, seg = 9) => paintSmooth(limb(pts, r0, r1, seg, 9), '#7a5c48');
-/** Три різні силуети: розлоге дерево, плакуча крона, висока крапля. */
-const treeGeo = (k) => merge([
-  () => [trunk([[0, 0, 0], [0.12, 1.2, 0.03], [-0.04, 2.3, 0], [0.05, 3.4, 0]], 0.21, 0.12), bark([[0, 1.7, 0], [0.4, 2.3, 0.15], [0.95, 2.9, 0.25]], 0.1, 0.05, 5), crown([-0.1, 3.95, 0], [1.75, 1.15], '#4f8f5a', '#a9cf86', { shape: (y) => 1 + 0.18 * smooth(0.3, -0.5, y), seed: 1 }), crown([1.05, 3.15, 0.3], [0.85, 0.55], '#4b8a57', '#8fc07a', { seed: 4, detail: 3 })],
-  () => [trunk([[0, 0, 0], [-0.14, 1.2, 0], [0.02, 2.4, 0.05], [0, 3.6, 0]], 0.2, 0.11), crown([0, 3.55, 0], [1.45, 1.6], '#7f74bb', '#d3c0f2', { shape: (y) => 0.86 + 0.42 * smooth(0.35, -0.75, y), wave: 0.1, seed: 2.4 })],
-  () => [trunk([[0, 0, 0], [0.07, 1.1, 0], [0, 2.2, 0.04], [0, 3.3, 0]], 0.18, 0.1), crown([0, 3.95, 0], [1.2, 2.05], '#5f9f6c', '#c0d98c', { shape: (y) => 1.12 - 0.42 * smooth(-0.35, 1, y), wave: 0.08, seed: 5 })],
-][k]());
 const BEAST = [
   () => merge([ball(0.46, '#5aa9e6', 0, 0.62, 0, 1, 0.95, 1.08), ball(0.34, '#ffffff', 0, 0.52, 0.2), ball(0.33, '#5aa9e6', 0, 1.14, 0.08), cone(0.1, 0.24, '#ffb347', 0, 1.12, 0.46, 1.57), ball(0.055, '#1a1430', 0.14, 1.2, 0.36), ball(0.055, '#1a1430', -0.14, 1.2, 0.36), ball(0.26, '#3f86c9', 0.42, 0.68, -0.04, 0.4, 1, 1.1), ball(0.26, '#3f86c9', -0.42, 0.68, -0.04, 0.4, 1, 1.1), cone(0.16, 0.5, '#3f86c9', 0, 0.6, -0.62, -1.9)]),
   () => { const q = [ball(0.56, '#8a6246', 0, 0.55, -0.05, 1, 0.92, 1.1), ball(0.36, '#f0cfa6', 0, 0.5, 0.42), ball(0.08, '#1a1430', 0, 0.56, 0.78), ball(0.05, '#1a1430', 0.15, 0.68, 0.68), ball(0.05, '#1a1430', -0.15, 0.68, 0.68)]; for (let i = 0; i < 26; i++) { const a = i * 2.4, u = i / 26, y = Math.cos(u * 1.5), r = Math.sin(u * 1.5), x = Math.cos(a) * r, z = Math.sin(a) * r; if (z > 0.55) continue; const g = new THREE.ConeGeometry(0.09, 0.34, 5); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(x, y + 0.2, z - 0.25).normalize())); q.push(paint(g.translate(x * 0.58, 0.55 + y * 0.52, z * 0.62 - 0.05), '#5c3f2e')); } return merge(q); },
   () => merge([ball(0.44, '#d9a878', 0, 1.02, -0.1, 0.85, 0.85, 1.3), ...[[0.2, 0.25], [-0.2, 0.25], [0.2, -0.45], [-0.2, -0.45]].map(([x, z]) => paint(new THREE.CylinderGeometry(0.075, 0.055, 0.9, 7).translate(x, 0.45, z), '#c08c5e')), paint(limb([[0, 1.15, 0.3], [0, 1.6, 0.46], [0, 1.9, 0.5]], 0.17, 0.12, 6, 7), '#d9a878'), ball(0.24, '#e6bc90', 0, 2.0, 0.6, 0.9, 0.9, 1.2), ball(0.07, '#3a2418', 0, 1.98, 0.88), ball(0.05, '#1a1430', 0.17, 2.08, 0.7), ball(0.05, '#1a1430', -0.17, 2.08, 0.7), ...[-1, 1].flatMap((s) => [paint(limb([[s * 0.1, 2.15, 0.5], [s * 0.3, 2.55, 0.4], [s * 0.28, 2.95, 0.42]], 0.045, 0.02, 6, 5), '#8a6246'), paint(limb([[s * 0.28, 2.5, 0.4], [s * 0.55, 2.8, 0.45]], 0.035, 0.015, 4, 5), '#8a6246')])]),
 ];
 /** Дерево-Орган: стовбур і труби-гілки. */
-function organGeo() { const q = [paintSmooth(limb([[0, -1, 0], [0.3, 4, 0], [-0.3, 9, 0], [0, 14, 0]], 2.5, 1.1, 14, 16), '#6d5140')]; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, h = 9 + (i * 5 % 7) * 1.1; q.push(paintSmooth(limb([[Math.cos(a) * 1.6, 3, Math.sin(a) * 1.6], [Math.cos(a) * 3.1, 6, Math.sin(a) * 3.1], [Math.cos(a) * 3.3, h, Math.sin(a) * 3.3]], 0.5, 0.62, 10, 9), '#8a6a4e'), paint(new THREE.CylinderGeometry(0.72, 0.6, 0.5, 10, 1, true).translate(Math.cos(a) * 3.3, h, Math.sin(a) * 3.3), '#e8c98a')); } q.push(crown([0, 15.2, 0], [4.9, 3.3], '#8a78c9', '#dccbff', { shape: (y) => 1 + 0.16 * smooth(0.3, -0.6, y), wave: 0.09, seed: 3, detail: 8 })); return merge(q); }
+function organGeo() { const q = [paintSmooth(limb([[0, -1, 0], [0.3, 4, 0], [-0.3, 9, 0], [0, 14, 0]], 2.5, 1.1, 14, 16), '#a07a5c')]; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, h = 9 + (i * 5 % 7) * 1.1; q.push(paintSmooth(limb([[Math.cos(a) * 1.6, 3, Math.sin(a) * 1.6], [Math.cos(a) * 3.1, 6, Math.sin(a) * 3.1], [Math.cos(a) * 3.3, h, Math.sin(a) * 3.3]], 0.5, 0.62, 10, 9), '#b98d66'), paint(new THREE.CylinderGeometry(0.72, 0.6, 0.5, 10, 1, true).translate(Math.cos(a) * 3.3, h, Math.sin(a) * 3.3), '#e8c98a')); } return merge(q); }
 /** Хмаринка з кружечками: скільки нот у пісні й скільки вже повернуто. */
 function bubble() { const c = document.createElement('canvas'); c.width = 384; c.height = 128; const g = c.getContext('2d'), map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false, fog: false })); m.center.set(0.5, 0); m.renderOrder = 5; let key = '';
   return { m, on: 0, set(cols, k, lit) { const q = `${k}${lit}`; if (q === key) return; key = q; g.clearRect(0, 0, 384, 128); g.fillStyle = '#fffaf0'; g.beginPath(); g.roundRect(4, 4, 376, 96, 44); g.fill(); g.beginPath(); g.moveTo(176, 98); g.lineTo(192, 124); g.lineTo(208, 98); g.fill(); cols.forEach((col, i) => { const x = 192 + (i - (cols.length - 1) / 2) * 56; g.lineWidth = 6; g.beginPath(); g.arc(x, 52, 19, 0, 7); g.strokeStyle = i < k ? '#5d389c' : lit ? col : '#a79cc9'; g.setLineDash(i < k ? [] : [9, 9]); if (i < k) { g.fillStyle = col; g.fill(); } g.stroke(); }); map.needsUpdate = true; } }; }
 
-export function buildForest(scene) {
+export function buildForest(scene, { Q, G }) {
   const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; scene.add(o); return o; };
-  const land = mesh(ground(), mat()); land.castShadow = false; mesh(paint(new THREE.CylinderGeometry(52, 18, 30, 40, 1, true).translate(0, -15.6, 0), '#6f6478'), mat({ side: THREE.DoubleSide }));
-  const dummy = new THREE.Object3D(), tm = mat({ rim: 0.15 }), sets = [0, 1, 2].map((k) => { const l = W.TREES.filter((t) => t.k === k), m = new THREE.InstancedMesh(treeGeo(k), tm, l.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; l.forEach((t, i) => { t.set = m; t.i = i; }); scene.add(m); return m; });
-  const plant = (t, k = 0) => { dummy.position.set(t.x, t.y, t.z); dummy.rotation.set(Math.sin(k * 26) * k * 0.1, t.a, Math.cos(k * 22) * k * 0.08); dummy.scale.set(t.s, t.s * (0.92 + 0.22 * (t.a % 1)), t.s); dummy.updateMatrix(); t.set.setMatrixAt(t.i, dummy.matrix); t.set.instanceMatrix.needsUpdate = true; }; W.TREES.forEach((t) => plant(t));
-  const organ = mesh(organGeo(), mat({ rim: 0.2 }), W.ORGAN.x, W.terrainRaw(W.ORGAN.x, W.ORGAN.z), W.ORGAN.z), trunk = merge([paint(new THREE.CylinderGeometry(W.STUMP.r, W.STUMP.r + 0.1, 0.9, 18).translate(0, -0.04, 0), '#7a563b'), paint(new THREE.ConeGeometry(W.STUMP.skirt, 0.62, 18, 1, true).translate(0, 0.02, 0), '#5f8a4c')]);
+  const lush = Lush.grow(scene, wild(), G, Q);
+  const organ = mesh(organGeo(), mat({ std: true, detail: 'bark' }), W.ORGAN.x, W.terrainRaw(W.ORGAN.x, W.ORGAN.z), W.ORGAN.z), trunk = merge([paint(new THREE.CylinderGeometry(W.STUMP.r, W.STUMP.r + 0.1, 0.9, 18).translate(0, -0.04, 0), '#7a563b'), paint(new THREE.ConeGeometry(W.STUMP.skirt, 0.62, 18, 1, true).translate(0, 0.02, 0), '#5f8a4c')]);
   const stumps = W.STUMPS.map((s) => { mesh(trunk, mat(), s.x, s.y, s.z); const m = mat({ alive: true, vc: false, color: NOTE[s.note] }), top = mesh(new THREE.CylinderGeometry(W.STUMP.r * 0.86, W.STUMP.r * 0.86, 0.05, 24), m, s.x, s.y + W.STUMP.h, s.z), h = halo(NOTE[s.note], 3.4, 0); top.castShadow = false; h.position.set(s.x, s.y + 0.8, s.z); scene.add(h); return { ...s, m, h, top, f: 0, base: C(NOTE[s.note]), off: C(NOTE[s.note]).lerp(C('#8d86a0'), 0.72) }; });
   const beasts = BEAST.map((g, i) => { const s = W.SINGERS[i], o = mesh(g(), mat({ alive: true, rim: 0.25 }), s.x, s.y, s.z); o.rotation.y = s.yaw; return { o, s, hop: 0 }; }), bubbles = W.GLADES.map(() => { const b = bubble(); scene.add(b.m); return b; });
   // коло, що розходиться від голосу: видно те, що чути
   const rings = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.visible = false; scene.add(m); return { m, t: 9 }; }); let ri = 0;
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 46, 16, 1, true).translate(0, 23, 0), new THREE.MeshBasicMaterial({ color: '#ffe2a0', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })); beam.visible = false; scene.add(beam);
-  return { warm() { beam.visible = true; for (const s of stumps) s.h.visible = true; }, organ, stumps, beasts, bubbles, beam, shaking: new Map(),
-    flash(s, k = 1) { s.f = Math.max(s.f, k); }, hop(i) { if (beasts[i]) beasts[i].hop = 0.4; }, shake(t) { this.shaking.set(t, 1); },
+  return { lush, warm() { beam.visible = true; for (const s of stumps) s.h.visible = true; }, organ, stumps, beasts, bubbles, beam, 
+    flash(s, k = 1) { s.f = Math.max(s.f, k); }, hop(i) { if (beasts[i]) beasts[i].hop = 0.4; }, shake(t) { lush.shake(t); },
     ring(x, y, z, color = '#fff3c4', big = 9) { const r = rings[ri++ % rings.length]; r.t = 0; r.big = big; r.m.position.set(x, y + 0.25, z); r.m.material.color.set(color); },
     draw(F, cam, t, dt) {
       for (const s of stumps) { s.f = Math.max(0, s.f - dt * 1.9); const e = F.E[s.g], live = F.open(s.g) && (e.lit || e.state === 'done'), k = Math.min(1, s.f * 1.4); s.m.color.lerpColors(s.off, s.base, live ? 0.55 + 0.45 * k : k); s.m.userData.glow.value.copy(s.base).multiplyScalar(k * 0.8); s.h.material.opacity = k * 0.9; s.h.visible = k > 0.01; s.top.position.y = s.y + W.STUMP.h - k * 0.05; }
@@ -50,6 +43,5 @@ export function buildForest(scene) {
       bubbles.forEach((b, i) => { const s = W.SINGERS[i], e = F.E[i], show = e.state === 'sing' || e.state === 'wait'; b.on = damp(b.on, show ? 1 : 0, 7, dt); b.m.visible = b.on > 0.02; if (!b.m.visible) return; b.set(e.song.map((n) => NOTE[W.GLADES[i].notes[n]]), e.k, false); const z = i === 3 ? s.z + 4.4 : s.z, y = s.y + [1.8, 1.5, 3.2, 4.2][i], d = Math.hypot(cam.position.x - s.x, cam.position.z - z), k = Math.min(5, Math.max(1.6, d * 0.32)) * b.on; b.m.position.set(s.x, y, z); b.m.scale.set(k, k / 3, 1); });
       for (const r of rings) { r.t += dt; r.m.visible = r.t < 1.6; if (r.m.visible) { const k = r.t / 1.6; r.m.scale.setScalar(0.6 + k * r.big); r.m.material.opacity = (1 - k) ** 2 * 0.85; } }
       const nx = F.next, want = nx >= 0 && F.lost > 30 ? 0.24 : 0; beam.material.opacity = damp(beam.material.opacity, want, 1.5, dt); beam.visible = beam.material.opacity > 0.005; if (nx >= 0 && want) { const s = W.SINGERS[nx]; beam.position.set(s.x, s.y, s.z); }
-      for (const [q, k] of this.shaking) { const n = k - dt * 1.3; plant(q, Math.max(0, n)); if (n <= 0) this.shaking.delete(q); else this.shaking.set(q, n); }
     } };
 }
