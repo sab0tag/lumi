@@ -63,15 +63,15 @@ test('старе збереження без нових полів лишаєт�
 
 const fakeStorage = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), has: (k) => m.has(k) }; };
 
-test('старе lumi.v1 (без chapter) і стара спільна позначка гостя разом: прогрес цілий, гостем не стає', () => {
+test('старе lumi.v1 (без chapter) і стара спільна позначка гостя разом: прогрес цілий, перший isGuest() — false', () => {
   const ls = fakeStorage(), ss = fakeStorage();
   const oldSave = { v: 1, stones: [0, 1], visits: 7, bonds: { Совеня: 2 } }; // формат до запровадження chapter/guest
   ls.setItem('lumi.v1', JSON.stringify(oldSave)); ls.setItem('lumi.guest.v1', '1'); // стара версія могла лишити обидва
   withStorage(ls, ss, () => {
     const loaded = sanitize(JSON.parse(ls.getItem('lumi.v1')));
     assert.equal(loaded.visits, 7); assert.deepEqual(loaded.stones, [0, 1]); assert.equal(loaded.bonds['Совеня'], 2); // нічого не втрачено
-    isGuest(); // міграція старого прапорця гостя відбувається незалежно від lumi.v1
-    assert.equal(JSON.parse(ls.getItem('lumi.v1')).visits, 7); // lumi.v1 не чіпали при перенесенні прапорця
+    assert.equal(isGuest(), false); // перший виклик: старий прапорець нікого не робить гостем заднім числом
+    assert.equal(JSON.parse(ls.getItem('lumi.v1')).visits, 7); // lumi.v1 не чіпали при прибиранні застарілого ключа
   });
 });
 const withStorage = (ls, ss, f) => { const pl = globalThis.localStorage, ps = globalThis.sessionStorage; globalThis.localStorage = ls; globalThis.sessionStorage = ss; try { f(); } finally { globalThis.localStorage = pl; globalThis.sessionStorage = ps; } };
@@ -85,12 +85,22 @@ test('isGuest/setGuest: прапорець вкладки, окремий від
   });
 });
 
-test('стару версію прапорця (спільний localStorage) переносимо в sessionStorage цієї вкладки й прибираємо зі спільного сховища', () => {
-  const ls = fakeStorage(), ss = fakeStorage(); ls.setItem('lumi.guest.v1', '1'); // так писала версія до цього виправлення
+test('старий прапорець у localStorage на чистій вкладці: прибираємо, а не всиновлюємо — перший і другий isGuest() однаково false', () => {
+  const ls = fakeStorage(), ss = fakeStorage(); ls.setItem('lumi.guest.v1', '1'); // так писала версія до цього виправлення, активної сесії цієї вкладки немає
   withStorage(ls, ss, () => {
-    assert.equal(isGuest(), true); // прапорець підхоплено
-    assert.equal(ls.getItem('lumi.guest.v1'), null); // і прибрано зі спільного сховища
-    assert.equal(ss.getItem('lumi.guest.v1'), '1');
+    assert.equal(isGuest(), false); // саме ПЕРШИЙ виклик — дефект був у розбіжності першого й другого
+    assert.equal(ls.getItem('lumi.guest.v1'), null); // застарілий ключ прибрано зі спільного сховища
+    assert.equal(ss.getItem('lumi.guest.v1'), null); // і НЕ перенесено в sessionStorage цієї вкладки
+    assert.equal(isGuest(), false); // другий виклик дає той самий результат — різниці більше немає
+  });
+});
+
+test('старий прапорець у localStorage поруч із чинною гостьовою сесією вкладки: сесія не губиться', () => {
+  const ls = fakeStorage(), ss = fakeStorage(); ss.setItem('lumi.guest.v1', '1'); ls.setItem('lumi.guest.v1', '1'); // ця вкладка вже гість, застарілий ключ теж лишився
+  withStorage(ls, ss, () => {
+    assert.equal(isGuest(), true); // перший виклик: чинна сесія вкладки головніша за застарілий ключ
+    assert.equal(ls.getItem('lumi.guest.v1'), null); // застарілий ключ усе одно прибрано зі спільного сховища
+    assert.equal(ss.getItem('lumi.guest.v1'), '1'); // сесія вкладки лишилась як була, не перезаписана
   });
 });
 
