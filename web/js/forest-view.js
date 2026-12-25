@@ -1,6 +1,6 @@
 // Вигляд макета лісу: прості форми замість моделей. Мета — перевірити гру, а не красу.
 import * as THREE from 'three';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { crown, trunk } from './tree.js';
 import { mat, halo, paint, paintSmooth, merge, limb, xf } from './gfx.js';
 import * as W from './forest-world.js';
 import { damp, smooth } from './world.js';
@@ -12,15 +12,7 @@ function ground() {
   const inside = (i) => Math.hypot(p.getX(i), p.getZ(i)) < W.edge(Math.atan2(p.getZ(i), p.getX(i))) + 0.4; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, W.terrainRaw(x, z)); c.lerpColors(a, b, W.noise(x * 0.14, z * 0.14)).lerp(path, smooth(1.9, 0.9, W.pathDist(x, z)) * 0.9); col.push(c.r, c.g, c.b); }
   for (let i = 0; i < I.length; i += 3) if (inside(I[i]) && inside(I[i + 1]) && inside(I[i + 2])) idx.push(I[i], I[i + 1], I[i + 2]); g.setIndex(idx); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
 }
-/** Цільна м'яка крона замість купки кульок. shape(y) — ширина на висоті −1…1, wave — наскільки нерівний край. */
-function crown([x, y, z], [rx, ry], lo, hi, { shape = () => 1, wave = 0.07, seed = 0, detail = 5 } = {}) {
-  let g = new THREE.IcosahedronGeometry(1, detail); g.deleteAttribute('uv'); g.deleteAttribute('normal'); g = mergeVertices(g); const p = g.attributes.position, a = C(lo), b = C(hi);
-  for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), t = Math.atan2(Z, X), side = Math.hypot(X, Z), w = 1 + wave * side * (Math.sin(t * 3 + seed + Y * 1.4) + 0.55 * Math.sin(t * 5 - seed * 2 + Y * 3)), k = rx * w * shape(Y); p.setXYZ(i, x + X * k, y + Y * ry * (1 + wave * 0.6 * Math.sin(t * 2 + seed)), z + Z * k); }
-  g.computeVertexNormals(); return paintSmooth(g, (vx, vy, vz, c) => c.copy(a).lerp(b, smooth(y - ry * 0.7, y + ry * 0.95, vy)));
-}
 const bark = (pts, r0, r1, seg = 9) => paintSmooth(limb(pts, r0, r1, seg, 9), '#7a5c48');
-/** Стовбур плавно ширшає до землі. */
-function trunk(pts, r0, r1) { const g = limb([[0, -0.4, 0], ...pts], r0, r1, 14, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + 0.95 * smooth(0.95, -0.1, p.getY(i)) ** 2; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } g.computeVertexNormals(); return paintSmooth(g, '#7a5c48'); }
 /** Три різні силуети: розлоге дерево, плакуча крона, висока крапля. */
 const treeGeo = (k) => merge([
   () => [trunk([[0, 0, 0], [0.12, 1.2, 0.03], [-0.04, 2.3, 0], [0.05, 3.4, 0]], 0.21, 0.12), bark([[0, 1.7, 0], [0.4, 2.3, 0.15], [0.95, 2.9, 0.25]], 0.1, 0.05, 5), crown([-0.1, 3.95, 0], [1.75, 1.15], '#4f8f5a', '#a9cf86', { shape: (y) => 1 + 0.18 * smooth(0.3, -0.5, y), seed: 1 }), crown([1.05, 3.15, 0.3], [0.85, 0.55], '#4b8a57', '#8fc07a', { seed: 4, detail: 3 })],
