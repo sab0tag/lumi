@@ -20,6 +20,8 @@ import { hear } from './hear.js';
 import * as Road from './road.js';
 export async function runMap(M) {
   const { W, id, text: T } = M, $ = (n) => document.getElementById(n), STEP = 1 / 60, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
+  // Гостьова прогулянка — лише долина: прямий вхід на будь-яку іншу мапу не пускає й нічого не записує в збереження.
+  if (Save.isGuest() && !Road.canEnter(id, { valley: Save.load(), stops: Road.road() }, 'guest').allowed) { location.replace('index.html'); return; }
   const models = await loadModels(() => {}, M.models?.(touch) ?? ['bunny'], 'bunny', (f) => (f.endsWith('-lo') ? '_lo' : '')), canvas = $('view'), gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 0.12, 900), post = new Post(gl), light = new Lighting(scene, post, M.day), rig = new CameraRig(cam, calm, W); scene.background = scene.fog.color;
   const dbg = gl.getContext().getExtension('WEBGL_debug_renderer_info'), choice = readChoice(), level = choice === 'auto' ? guess(dbg ? String(gl.getContext().getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '', touch) : choice, Q = PROFILES[level]; LOOK.lite = !!Q.lite; light.size(Q.shadow);

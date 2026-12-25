@@ -216,7 +216,7 @@ $('wipeY').onclick = () => { const m = S.mute; S = Save.wipe(); way = Road.road(
 function enter(walk) { const m = S.mute; walking = walk; S = Save.load(walk ? 'walk' : 'story'); S.mute = m; P = createPlayer(); voice.stop(); fullT = -1; if (!walk) place(); hints.clear(); quiet.clear(); born.length = 0; resetToys(); toys.clear(); toys.root.visible = walk; factory.show.lotus = factory.show.owl = walk ? 1 : 0; wake = 0; eveT = -1; H.say('', '', 0, true); applyState(); }
 function toTitle() { persist(); enter(false); input.clear(); mode = 'title'; document.body.className = 'ready'; $('veil').className = ''; A.pause(true); $('start').textContent = S.visits ? 'Повернутися' : 'Прокинутися'; $('walk').focus(); }
 function begin() {
-  voice.mute(S.mute); voice.prime();
+  Save.setGuest(walking); voice.mute(S.mute); voice.prime();
   if (walking) { S.visits++; A.start(S.mute); mode = 'play'; document.body.className = 'playing walk'; wake = 1; rig.yaw = P.yaw; rig.pitch = 0.2; rig.cut = true; persist(); canvas.focus?.(); return; }
   const back = S.visits > 0; S.visits++; A.start(S.mute); mode = 'play'; document.body.className = 'playing'; wake = back ? 0 : 1; rig.yaw = P.yaw; rig.pitch = 0.2; rig.cut = true;
   if (back) { const n = S.blossoms.length; H.say('Світ пам\'ятає тебе', n ? `На твоїх стежках цвіте квітів: ${n}. За цей час вони підросли.` : 'Іскра чекала на тебе.', 6); hints.add('move'); }
