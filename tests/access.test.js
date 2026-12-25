@@ -61,15 +61,49 @@ test('старе збереження без нових полів лишаєт�
   assert.equal(v.visits, 2); assert.equal(v.stones.length, 2);
 });
 
-test('isGuest/setGuest: прапорець окремий від lumi.v1, вмикається й вимикається явно', () => {
-  const store = new Map();
-  const fake = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
-  const prev = globalThis.localStorage; globalThis.localStorage = fake;
-  try {
+const fakeStorage = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), has: (k) => m.has(k) }; };
+
+test('старе lumi.v1 (без chapter) і стара спільна позначка гостя разом: прогрес цілий, гостем не стає', () => {
+  const ls = fakeStorage(), ss = fakeStorage();
+  const oldSave = { v: 1, stones: [0, 1], visits: 7, bonds: { Совеня: 2 } }; // формат до запровадження chapter/guest
+  ls.setItem('lumi.v1', JSON.stringify(oldSave)); ls.setItem('lumi.guest.v1', '1'); // стара версія могла лишити обидва
+  withStorage(ls, ss, () => {
+    const loaded = sanitize(JSON.parse(ls.getItem('lumi.v1')));
+    assert.equal(loaded.visits, 7); assert.deepEqual(loaded.stones, [0, 1]); assert.equal(loaded.bonds['Совеня'], 2); // нічого не втрачено
+    isGuest(); // міграція старого прапорця гостя відбувається незалежно від lumi.v1
+    assert.equal(JSON.parse(ls.getItem('lumi.v1')).visits, 7); // lumi.v1 не чіпали при перенесенні прапорця
+  });
+});
+const withStorage = (ls, ss, f) => { const pl = globalThis.localStorage, ps = globalThis.sessionStorage; globalThis.localStorage = ls; globalThis.sessionStorage = ss; try { f(); } finally { globalThis.localStorage = pl; globalThis.sessionStorage = ps; } };
+
+test('isGuest/setGuest: прапорець вкладки, окремий від lumi.v1, вмикається й вимикається явно', () => {
+  const ls = fakeStorage(), ss = fakeStorage();
+  withStorage(ls, ss, () => {
     assert.equal(isGuest(), false);
-    setGuest(true); assert.equal(isGuest(), true); assert.equal(store.has('lumi.v1'), false);
+    setGuest(true); assert.equal(isGuest(), true); assert.equal(ls.has('lumi.v1'), false); assert.equal(ls.has('lumi.guest.v1'), false);
     setGuest(false); assert.equal(isGuest(), false);
-  } finally { globalThis.localStorage = prev; }
+  });
+});
+
+test('стару версію прапорця (спільний localStorage) переносимо в sessionStorage цієї вкладки й прибираємо зі спільного сховища', () => {
+  const ls = fakeStorage(), ss = fakeStorage(); ls.setItem('lumi.guest.v1', '1'); // так писала версія до цього виправлення
+  withStorage(ls, ss, () => {
+    assert.equal(isGuest(), true); // прапорець підхоплено
+    assert.equal(ls.getItem('lumi.guest.v1'), null); // і прибрано зі спільного сховища
+    assert.equal(ss.getItem('lumi.guest.v1'), '1');
+  });
+});
+
+test('дві вкладки: гість в одній не замикає штатну гру в іншій, і навпаки', () => {
+  const ls = fakeStorage(), ssA = fakeStorage(), ssB = fakeStorage();
+  const prevL = globalThis.localStorage, prevS = globalThis.sessionStorage;
+  globalThis.localStorage = ls;
+  try {
+    globalThis.sessionStorage = ssA; setGuest(true); assert.equal(isGuest(), true); // вкладка A: гість
+    globalThis.sessionStorage = ssB; assert.equal(isGuest(), false); // вкладка B: своя сесія, не гість
+    setGuest(false); // штатний старт сюжету у вкладці B
+    globalThis.sessionStorage = ssA; assert.equal(isGuest(), true); // вкладка A лишається гостем — її ніхто не чіпав
+  } finally { globalThis.localStorage = prevL; globalThis.sessionStorage = prevS; }
 });
 
 test('STOPS і road() лишаються джерелом порядку для canEnter: немає другого списку мап', () => {
