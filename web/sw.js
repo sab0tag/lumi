@@ -1,7 +1,7 @@
 // Гра без мережі. Поки мережа є, файли завжди свіжі з сервера; коли її немає — із запасу на пристрої.
 // Перелік між позначками складає `npm run offline`; без нього тести не пройдуть.
 /* files:start */
-const VERSION = 'b1fdef5ec584';
+const VERSION = 'f97aed7e76c3';
 const FILES = [
  "assets/beasts-lo.glb",
  "assets/beasts.glb",
