@@ -25,7 +25,7 @@ export function hint(kind, got = []) {
 /** Що вже зроблено: [{ name, rows: [[заголовок, [{ label, have, need, done }]]] }]. */
 export function progress(maps) {
   const row = ([t, l]) => `<dt>${t}</dt><dd>${l.map((r) => `<span class="${r.done ? 'ok' : ''}">${r.label} ${r.need > 1 ? `${r.have}/${r.need}` : r.done ? '✓' : '…'}</span>`).join('')}</dd>`;
-  $('prog').innerHTML = maps.map((m) => `<h3>${m.name}</h3><dl>${m.rows.filter(([, l]) => l.length).map(row).join('')}</dl>`).join('');
+  $('prog').innerHTML = maps.map((m) => `<h3>${m.name}${m.go ? ` <button type="button" class="go" data-go="${m.go}" aria-label="${m.name}: піти">Піти</button>` : ''}</h3><dl>${m.rows.filter(([, l]) => l.length).map(row).join('')}</dl>`).join('');
 }
 export function finale(on, title, text) { if (on && title) voice.read(title, text); if (title) { $('finale').children[0].textContent = title; $('finale').children[1].textContent = text; } $('finale').className = on ? 'on' : ''; }
 

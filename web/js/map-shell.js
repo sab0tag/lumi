@@ -17,6 +17,7 @@ import { PROFILES, readChoice, guess } from './quality.js';
 import * as A from './audio.js';
 import { soundUi } from './sound-ui.js';
 import { hear } from './hear.js';
+import * as Road from './road.js';
 export async function runMap(M) {
   const { W, id, text: T } = M, $ = (n) => document.getElementById(n), STEP = 1 / 60, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
   const models = await loadModels(() => {}, ['bunny']), canvas = $('view'), gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -54,11 +55,12 @@ export async function runMap(M) {
     view.draw(G, cam, t, dt, X); light.update(dawn, t, R, false, 0); const sp = Math.hypot(P.vx, P.vz); if (on) A.tick(M.vitality(G), clamp(sp / 30), M.quiet?.(G) ?? false, P.gliding ? 0.4 : 0, 0);
     gl.shadowMap.autoUpdate = Q.shadowEvery === 1 || rig.cut || (draw.n = (draw.n || 0) + 1) % Q.shadowEvery === 0; cam.updateMatrixWorld(); post.render(scene, cam);
   }
-  /** Додому крізь браму. */
-  function home() { if (leaving) return; leaving = true; X.persist(); $('veil').className = 'on'; [81, 74, 69, 62].forEach((m, k) => A.bell(m, 0.14, k * 0.16, 3)); setTimeout(() => { home.to = 'index.html?from=' + id; if (!home.hold) location.href = home.to; }, 1100); }
+  /** Додому крізь браму або, якщо мапу пройдено, просто далі. */
+  function home(stop = null) { if (leaving) return; leaving = true; X.persist(); $('veil').className = 'on'; [81, 74, 69, 62].forEach((m, k) => A.bell(m, 0.14, k * 0.16, 3)); setTimeout(() => { home.to = stop ? Road.link(stop, id) : 'index.html?from=' + id; if (!home.hold) location.href = home.to; }, 1100); }
   addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); }); addEventListener('pagehide', () => { if (started) X.persist(); });
+  const onward = document.createElement('button'); onward.id = 'onward'; onward.hidden = true; $('back').after(' ', onward); onward.onclick = () => { const n = onward.stop; pause(false); home(n); };
   const cells = (tag, row) => `<tr>${row.map((c) => `<${tag}>${c}</${tag}>`).join('')}</tr>`;
-  function pause(v, end = false) { if (v && started) X.persist(); sure = false; $('again').textContent = 'Почати знову'; on = !v; I.clear(); A.pause(v); $('pause').hidden = !v; $('goal').hidden = $('menu').hidden = $('jump').hidden = v; if (v && $('act')) $('act').hidden = true; if (!v) { canvas.focus(); return; } $('pT').textContent = end ? T.end : 'Перепочинок'; $('pP').textContent = end ? T.endNote : ''; $('head').innerHTML = cells('th', T.head); $('rep').innerHTML = G.report().map((r) => cells('td', r)).join(''); $('back').focus(); }
+  function pause(v, end = false) { if (v && started) X.persist(); sure = false; $('again').textContent = 'Почати знову'; on = !v; I.clear(); A.pause(v); $('pause').hidden = !v; $('goal').hidden = $('menu').hidden = $('jump').hidden = v; if (v && $('act')) $('act').hidden = true; if (!v) { canvas.focus(); return; } $('pT').textContent = end ? T.end : 'Перепочинок'; $('pP').textContent = end ? T.endNote : ''; $('head').innerHTML = cells('th', T.head); $('rep').innerHTML = G.report().map((r) => cells('td', r)).join(''); const n = Road.after(Road.road(), id); onward.hidden = !n; onward.stop = n; onward.textContent = n ? 'Далі: ' + n.name : ''; (end && n ? onward : $('back')).focus(); }
   const label = () => { $('mute').textContent = muted ? 'Увімкнути звук' : 'Вимкнути звук'; }; label();
   function mute() { muted = !muted; A.mute(muted); label(); const s = Save.load(); s.mute = muted; Save.store(s); }
   $('go').onclick = () => { $('intro').hidden = true; started = true; A.start(muted); pause(false); $('veil').className = ''; if (G.done) X.say(T.full, 5); else if (G.begun) X.say(T.back, 6); else X.once('go', T.first, 7); }; $('menu').onclick = () => pause(true); $('back').onclick = () => pause(false); $('home').onclick = () => { pause(false); home(); }; $('mute').onclick = mute;

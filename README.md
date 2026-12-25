@@ -29,6 +29,7 @@ python3 tools/serve.py
 - Перший розділ: троє мешканців (Рося, Сплюша, Клен) просять про допомогу й змінюють долину; логіка в `chapter.js`, вигляд у `chapter-view.js`, опис у [docs/1.2/chapter-1.md](docs/1.2/chapter-1.md)
 - Коли мапу пройдено: критерії в `mission.js`; плани для всіх семи мап у [docs/1.2/maps.md](docs/1.2/maps.md)
 - Озвучення: `voice.js` програє записи з `assets/voice`; сценарій для запису: [docs/1.2/voice-script.md](docs/1.2/voice-script.md); записує їх `tools/voice-make.js` (ElevenLabs, ключ у змінній середовища або в `~/.lumi.env`; додати: `node tools/voice-make.js --key`, перевірити: `--check`)
+- Дорога між мапами: `road.js`, правила в [docs/1.2/maps.md](docs/1.2/maps.md)
 - Нові мапи: спільна основа `map-shell.js`, як додати — [docs/1.2/map-kit.md](docs/1.2/map-kit.md)
 - Макет п'ятої мапи: `map.html?m=isles`, [docs/1.2/isles-greybox.md](docs/1.2/isles-greybox.md)
 - Макет четвертої мапи: `map.html?m=village`, [docs/1.2/village-greybox.md](docs/1.2/village-greybox.md)
