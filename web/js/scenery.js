@@ -6,7 +6,7 @@ import * as N from './nature.js';
 import { buildMaps, grassColor, grassField } from './environment.js';
 import { createWater } from './water.js';
 import { buildLand } from './valley-view.js';
-const { instanced, blob, leafCloud } = N, { rng, noise, smooth } = W, col = (h) => new THREE.Color(h);
+const { instanced } = N, { rng, noise, smooth } = W, col = (h) => new THREE.Color(h);
 function ground() {
   const rings = 144, segs = 340, pos = [], idx = [];
   for (let i = 0; i <= rings; i++) for (let j = 0; j <= segs; j++) {
@@ -40,12 +40,11 @@ function islets(root) {
   const tm = new THREE.Mesh(merge(tops), mat({ std: true, detail: 'soft' })); tm.receiveShadow = true; root.add(tm);
   const m = new THREE.Mesh(merge(geos), mat({ std: true, detail: 'cliff' })); m.receiveShadow = true; root.add(m);
   // далекі острови на обрії
-  const r = rng(5), far = W.FAR; for (let i = 0; i < far.length * 4; i++) r(); // ті самі випадкові числа, що й раніше: листя не змінюється
+  const far = W.FAR;
   const rim = (a, s) => 1 + 0.07 * Math.sin(a * 2 + s) + 0.05 * Math.sin(a * 5 + s), cap = (s) => { const g = new THREE.SphereGeometry(1, 36, 8, 0, 6.2832, 0, Math.PI / 2).scale(1, W.FAR_CAP, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), k = rim(Math.atan2(z, x), s) * 1.01, e = Math.hypot(x, z) > 0.995; p.setXYZ(i, x * k, p.getY(i) - (e ? 0.05 : 0), z * k); } g.computeVertexNormals(); return g; };
-  const forms = [3, 11, 27].map((seed, k) => merge([paintSmooth(cap(seed), (x, y, z, c) => c.set('#5f8f3c').lerp(col('#9fb550'), noise(x * 3 + seed, z * 3))), underside((a) => rim(a, seed), () => 0, [1.9, 1.35, 2.5][k], 36, 12, seed)])), lv = [], bl = [], C2 = [['#2c5a26', '#93b84a'], ['#e78ab2', '#ffdbe8'], ['#3a6a2a', '#a9c052'], ['#c9812e', '#f7cb62']];
-  far.forEach((o, i) => { for (let k = 0, n = 3 + i % 4; k < n; k++) { const a = o.a + k * 2.4, d = (0.15 + 0.17 * k) * o.s, big = k === i % n ? 1.5 : 0.85, h = C2[(k + i) % 4], x = o.x + Math.cos(a) * d, z = o.z + Math.sin(a) * d, y = o.y + W.FAR_CAP * o.s * Math.sqrt(1 - (d / o.s) ** 2), R = 0.17 * o.s * big; for (let q = 0; q < 3; q++) blob((k + i) % 4 === 1 ? bl : lv, r, x + Math.cos(q * 2.1 + a) * R * 0.6, y + R * (1.35 + q * 0.35), z + Math.sin(q * 2.1 + a) * R * 0.6, R * (1 - q * 0.17), 9, R * 1.25, ...h); } });
-  leafCloud(root, bl, { grow: 0.8, size: 400, tex: 'blossom', shadow: false });
-  leafCloud(root, lv, { grow: 0.8, size: 400, shadow: false });
+  // верх — трава в справжньому розмірі, низ — скеля: на острів можна сісти, і зблизька він має бути лукою, а не каменем
+  const SEEDS = [3, 11, 27], caps = far.map((o, i) => { const g = xf(cap(SEEDS[i % 3]), o.x, o.y, o.z, 0, o.a, 0, o.s); return paintSmooth(g, (x, y, z, c) => c.set('#5f8f3c').lerp(col('#9fb550'), noise(x * 0.2, z * 0.2))); }), tops2 = new THREE.Mesh(merge(caps), mat({ std: true, detail: 'soft' })); tops2.receiveShadow = true; root.add(tops2);
+  const forms = SEEDS.map((seed, k) => underside((a) => rim(a, seed), () => 0, [1.9, 1.35, 2.5][k], 36, 12, seed));
   forms.forEach((g, k) => root.add(instanced(g, mat({ std: true, detail: 'cliff', rough: 1 }), far.filter((_, i) => i % 3 === k), (o, d) => { d.position.set(o.x, o.y, o.z); d.scale.setScalar(o.s); d.rotation.y = o.a; })));
 }
 
