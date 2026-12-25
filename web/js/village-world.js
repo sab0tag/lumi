@@ -35,7 +35,7 @@ export const SOLIDS = [
   { x: LANTERN.x, z: LANTERN.z, r: LANTERN.r, y0: -9, top: 12 }, { x: WELL.x, z: WELL.z, r: WELL.r, y0: -9, top: 6.5 }, { x: MILL.x, z: MILL.z, r: MILL.r, y0: -9, top: terrainRaw(MILL.x, MILL.z) + 12 },
   ...LAMPS.map((l) => ({ x: l.x, z: l.z, r: 0.18, y0: l.y - 1, top: l.y + 2.9 })), ...TREES.map((t) => ({ x: t.x, z: t.z, r: 0.34 * t.s, y0: t.y - 1, top: t.y + 3.4 * t.s })),
 ];
-export const GATE = makeGate(0, 48, Math.PI, terrainRaw); SOLIDS.push(...gatePosts(GATE)); export { inGate };
+export const GATE = makeGate(0, 45.5, Math.PI, terrainRaw); SOLIDS.push(...gatePosts(GATE)); export { inGate };
 export const roofAt = (h, d) => h.y + HOUSE.eave + (HOUSE.peak - HOUSE.eave) * (1 - (d / HOUSE.roof) ** 1.6);
 export function groundAt(x, z, y = 999) { let h = terrain(x, z), kind = 'grass'; for (const o of HOUSES) { const d = D(x, z, o); if (d < HOUSE.roof) { const t = roofAt(o, d); if (t <= y + 0.6 && t > h) { h = t; kind = 'rock'; } } } return { h, kind }; }
 export const surfaceAt = (x, z, y, kind) => (kind !== 'grass' ? kind : pathDist(x, z) < 1.3 || Math.hypot(x, z) < SQUARE - 1 ? 'path' : 'grass');
