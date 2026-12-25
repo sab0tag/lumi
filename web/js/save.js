@@ -33,8 +33,9 @@ export const wipe = () => { MAPS.forEach(wipeMap); try { localStorage.removeItem
 /** Режим входу: гостьова прогулянка — лише долина, нічого з сюжету не записується.
  * Належить вкладці, не всьому браузеру: sessionStorage, а не localStorage, інакше гість в одній
  * вкладці замикає штатну гру в іншій і навпаки. Стара версія писала прапорець у спільний localStorage —
- * раз у раз переносимо його в sessionStorage цієї вкладки й прибираємо, щоб він не тримав чужі вкладки замкненими. */
+ * цей застарілий ключ лише прибираємо, а не всиновлюємо: сам факт його існування нікого не робить
+ * гостем заднім числом, а чинна сесія вкладки (якщо вона вже є в sessionStorage) лишається як є. */
 const GUEST_KEY = 'lumi.guest.v1';
-const migrateGuest = () => { try { const old = localStorage.getItem(GUEST_KEY); if (old !== null) { localStorage.removeItem(GUEST_KEY); if (sessionStorage.getItem(GUEST_KEY) === null) sessionStorage.setItem(GUEST_KEY, old); } } catch { /* сховище недоступне */ } };
-export const isGuest = () => { migrateGuest(); try { return sessionStorage.getItem(GUEST_KEY) === '1'; } catch { return false; } };
-export const setGuest = (v) => { migrateGuest(); try { v ? sessionStorage.setItem(GUEST_KEY, '1') : sessionStorage.removeItem(GUEST_KEY); } catch { /* сховище недоступне */ } };
+const dropOldGuest = () => { try { if (localStorage.getItem(GUEST_KEY) !== null) localStorage.removeItem(GUEST_KEY); } catch { /* сховище недоступне */ } };
+export const isGuest = () => { dropOldGuest(); try { return sessionStorage.getItem(GUEST_KEY) === '1'; } catch { return false; } };
+export const setGuest = (v) => { dropOldGuest(); try { v ? sessionStorage.setItem(GUEST_KEY, '1') : sessionStorage.removeItem(GUEST_KEY); } catch { /* сховище недоступне */ } };
