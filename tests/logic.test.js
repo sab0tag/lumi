@@ -83,7 +83,7 @@ test('крізь скелясту частину острова не проле�
     for (let i = 0; i < 180; i++) { stepPlayer(p, { ...idle, x: -c, z: -s, hold: true }, dt, 0); for (const b of ALL) { const q = W.SOLIDS.find((v) => v.taper && v.x === b.x && v.z === b.z), d = Math.hypot(p.x - b.x, p.z - b.z); assert.ok(!(p.y > q.y0 && p.y < q.top) || d > W.girth(q, p.y) - 0.3, `усередині острова ${b.x.toFixed(0)},${b.z.toFixed(0)}`); } } }
 });
 
-import { missing, nextOrb, pointer, beamWidth, orbGoal } from '../web/js/guide.js';
+import { missing, nextOrb, pointer, beamWidth, orbGoal, route, VIA } from '../web/js/guide.js';
 import { GUIDE } from '../web/js/config.js';
 const lone = [27, 28, 29]; // одиночні острівці, куди сюжет не веде
 test('Іскра мовчить, доки світлячків багато, і веде до найближчого з останніх', () => {
@@ -113,6 +113,29 @@ test('підказки не називають сторін світу: дити
   assert.equal(orbGoal(3, at(50, -50, 26), p), 'Залишилося 3 світлячки. Стрілка веде до найближчого'); assert.equal(orbGoal(5, at(0, 50), p), 'Залишилося 5 світлячків. Стрілка веде до найближчого'); assert.equal(orbGoal(1, at(0, 50), p), 'Залишився 1 світлячок. Стрілка веде до нього');
   assert.deepEqual([26, 10, 1].map((y) => orbGoal(2, at(3, 0, y), p)), ['Світлячок зовсім поруч, угорі', 'Світлячок зовсім поруч', 'Світлячок зовсім поруч, унизу']);
   for (const l of voiceLines()) assert.doesNotMatch(l.text, /північ|півноч|півден|півдн|на сход|на заход/i, l.text);
+});
+/** Гравець, що знає лише підказку: біжить за стрілкою, у потоці тримає крила, у падінні неквапно махає. */
+function obey(i, from) {
+  const p = createPlayer(), o = W.ORBS[i], seen = []; Object.assign(p, { x: from.x, z: from.z, y: W.groundAt(from.x, from.z).h }); p.maxBeats = p.beats = beats(3) + Math.floor(25 / LIGHT.orbsPerBeat); let how = 'go', falls = 0, last = 0, stuck = 0, side = 0, bx = p.x, bz = p.z;
+  for (let k = 0; k < 150 * 60; k++) {
+    const r = route(i, W.ORBS, W.UPDRAFTS, p, how); if (r.how !== how) seen.push(how = r.how); if (Math.hypot(p.x - o.x, p.y + 0.7 - o.y, p.z - o.z) < 1.55) return { seen, falls, t: k / 60 };
+    if (k % 30 === 0) { const mv = Math.hypot(p.x - bx, p.z - bz); stuck = mv < 0.8 ? stuck + 1 : 0; if (stuck === 2) side = side > 0 ? -1.1 : 1.1; if (!stuck) side *= 0.7; bx = p.x; bz = p.z; }
+    const a = Math.atan2(r.at.x - p.x, r.at.z - p.z) + (how === 'rise' ? 0 : side), d = Math.hypot(r.at.x - p.x, r.at.z - p.z), m = how === 'rise' ? Math.min(1, d) : 1, edge = !Number.isFinite(W.groundAt(p.x + Math.sin(a) * 2.5, p.z + Math.cos(a) * 2.5, p.y + 1).h);
+    const flap = !p.grounded && p.vy < -1 && k - last > 50 && (how === 'go' || how === 'draft' || p.y < o.y + 1), jump = flap || (p.grounded && k - last > 20 && (how === 'rise' || (how === 'draft' && d < 3) || stuck > 0 || (edge && how !== 'draft'))); if (jump) last = k;
+    if (stepPlayer(p, { x: Math.sin(a) * m, z: Math.cos(a) * m, jump, hold: !p.grounded && !flap && !(how !== 'draft' && how !== 'rise' && d < 3 && p.y > o.y), sprint: false }, dt, 3).includes('caught')) falls++;
+  }
+  return null;
+}
+test('за підказкою можна дістатися кожного світлячка за краєм долини', () => {
+  const off = W.ORBS.map((_, i) => i).filter((i) => Math.hypot(W.ORBS[i].x, W.ORBS[i].z) > W.edge(Math.atan2(W.ORBS[i].z, W.ORBS[i].x))); assert.deepEqual(Object.keys(VIA).map(Number), off, 'шлях записано для кожного');
+  for (const i of off) for (const from of [W.SPAWN, { x: 56, z: -44 }, { x: 34, z: 42 }, { x: -40, z: 30 }, ...[0, 1, 2, 3, 4, 5, 6].map((k) => W.ISLETS[k]).filter((s) => Math.hypot(s.x - W.ORBS[i].x, s.z - W.ORBS[i].z) > 20)]) { const r = obey(i, from); assert.ok(r, `світлячок ${i} із (${from.x}, ${from.z})`); assert.ok(r.falls <= 1, `світлячок ${i}: падінь ${r.falls}`); }
+});
+test('до високого острівця стрілка веде через потік, а не з краю в порожнечу', () => {
+  const at = (x, z, y, q = {}) => ({ x, z, y, beats: 7, grounded: true, inDraft: false, ...q }), go = (i, p, was) => route(i, W.ORBS, W.UPDRAFTS, p, was), u = W.UPDRAFTS[1];
+  const e = go(27, at(58, -47, 1.8)); assert.equal(e.how, 'draft'); assert.deepEqual([e.at.x, e.at.z], [u.x, u.z]);
+  assert.equal(go(27, at(u.x, u.z, 5, { inDraft: true, grounded: false }), 'draft').how, 'rise'); assert.equal(go(27, at(u.x, u.z, u.top - 2, { inDraft: true, grounded: false }), 'rise').how, 'fly');
+  assert.equal(go(27, at(40, -65, 20, { grounded: false, beats: 0 }), 'fly').how, 'fly', 'у польоті не повертає назад'); assert.equal(go(27, at(71, -70, 25)).how, 'go'); assert.match(orbGoal(2, W.ORBS[27], at(70, -70, 30), 'fly'), /Відпусти пробіл/); assert.equal(go(27, at(u.x + u.r + 1, u.z, 9, { grounded: false }), 'rise').how, 'rise', 'знесло з потоку — порада та сама'); assert.equal(go(29, at(36, 46, 1.2)).how, 'leap'); assert.equal(go(0, at(0, 0, 1)).how, 'go');
+  for (const how of ['draft', 'rise', 'leap', 'fly']) for (const touch of [false, true]) { const t = orbGoal(2, W.ORBS[27], at(0, 0, 0), how, touch); assert.ok(t.length < 90); if (touch) assert.doesNotMatch(t, /пробіл/); }
 });
 test('до світлячків на одиночних острівцях можна долетіти', () => {
   const n = beats(3) + Math.floor(29 / LIGHT.orbsPerBeat);
