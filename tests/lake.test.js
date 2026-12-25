@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as W from '../web/js/lake-world.js';
+import { RULE, createLake, lakeState } from '../web/js/lake.js';
+import { createPlayer, stepPlayer } from '../web/js/player.js';
+const dt = 1 / 60, far = (p, o) => Math.hypot(p.x - o.x, p.z - o.z), still = { x: 0, z: 0, jump: false, hold: false };
+/** Бот справжньої фізики: іде просто на точку; застряг — підстрибує й обходить, як дитина. */
+function bot(G) {
+  const p = createPlayer(W), log = [], tick = (i) => { stepPlayer(p, i, dt, 0, W); for (const e of G.step(p, dt)) log.push(e); };
+  const walk = (o, r = 0.5, max = 40, jump = true) => { let best = 99, idle = 0; for (let i = 0; i < max * 60; i++) { const d = far(p, o); if (d < r) return true; if (d < best - 0.05) { best = d; idle = 0; } else idle++; const a = Math.atan2(o.x - p.x, o.z - p.z) + (idle > 60 ? 1.1 * Math.sign(Math.sin(i / 90)) : 0); if (idle > 240) best = 99; tick({ ...still, x: Math.sin(a), z: Math.cos(a), jump: jump && idle > 60 && i % 30 === 0 }); } return false; };
+  return { p, log, tick, walk, wait: (s) => { for (let i = 0; i < s * 60; i++) tick(still); } };
+}
+test('озеро: усе стоїть на своєму місці, камені й брама вільні', () => {
+  assert.ok(W.TREES.length > 55 && W.REEDS.length > 80 && W.PADS.length > 30); for (const o of [...W.TREES, ...W.STONES, ...W.MARKS, W.SPAWN, W.GATE.front]) assert.ok(Number.isFinite(W.terrain(o.x, o.z)));
+  W.STONES.forEach((s, i) => { for (const q of W.STONES.slice(i + 1)) assert.ok(far(s, q) > 2 * W.STONE.skirt, `камені ${i}`); for (const o of W.SOLIDS) assert.ok(far(s, o) > o.r + W.STONE.skirt, `перешкода біля каменя ${i}`); });
+  for (const s of W.STONES) assert.equal(W.inland(s.x, s.z) > 0, s.g === 1, 'мушля — на березі, решта — у воді'); for (const o of [W.SPAWN, W.GATE.front]) for (const s of W.SOLIDS) assert.ok(far(s, o) > s.r + 0.6);
+  assert.ok(!W.inGate(W.GATE, { ...W.SPAWN, y: W.GATE.y }) && !W.inGate(W.GATE, { ...W.GATE.front, y: W.GATE.y }));
+});
+test('уся історія проходиться пішки в будь-якому порядку й назад крізь браму', () => {
+  for (const order of [[0, 1, 2], [2, 1, 0], [1, 0, 2]]) {
+    const G = createLake(), b = bot(G); assert.equal(W.BRIDGE.on, false); assert.equal(W.groundAt(0, 15).kind, 'grass', 'мосту ще немає');
+    for (const g of order) {
+      assert.ok(b.walk(W.LOST[g].eye, 1.5, 60), `оглядове місце ${g}`); assert.equal(G.zone, g); const S = W.stonesOf(g), s = S[g === 2 ? 1 : W.LOST[g].right], no = S.find((q) => q !== s);
+      if (g < 2) { assert.ok(b.walk(no)); b.tick(still); assert.equal(G.call().how, 'empty'); assert.equal(G.got[g], 0); } assert.ok(b.walk(s, 0.4), `камінь ${g}`); b.wait(g === 2 ? 9 : 0.5); const e = G.call(); assert.equal(e?.how, 'got', `річ ${g}`); assert.equal(G.stone, null); assert.equal(e.open, g === order[2]);
+    }
+    assert.ok(G.open && G.next === 3); assert.ok(b.walk({ x: 0, z: 31 }, 1.2, 90), 'до мосту'); assert.ok(b.walk({ x: 0, z: 27 }, 0.6)); assert.ok(b.walk(W.ARCH, 1, 30, false), 'мостом до арки без стрибків'); b.wait(0.2);
+    assert.ok(G.done); assert.equal(G.next, -1); assert.deepEqual(b.log.filter((e) => e.kind === 'plank').map((e) => e.k), [...Array(W.BRIDGE.n).keys()], 'дошки засвічуються по черзі'); assert.equal(b.log.filter((e) => e.kind === 'done').length, 1);
+    assert.ok(b.walk({ x: 0, z: 30 }, 0.8)); assert.ok(b.walk(W.GATE.front, 1)); let ok = false; for (let i = 0; i < 600 && !ok; i++) { b.tick({ ...still, z: 1, x: -b.p.x * 0.3 }); ok = W.inGate(W.GATE, b.p); } assert.ok(ok, 'брама додому');
+  }
+});
+test('вода безпечна: звідусіль можна вийти на берег, на камінь і на острівець без стрибків', () => {
+  createLake(); let swam = 0;
+  for (let k = 0; k < 48; k++) { const a = k * 0.1309, p = createPlayer(W); Object.assign(p, { x: Math.cos(a) * 9, z: Math.sin(a) * 9, y: -0.62 }); let d = 0; for (let i = 0; i < 20 * 60 && d < 1.5; i++) { stepPlayer(p, { ...still, x: Math.cos(a), z: Math.sin(a) }, dt, 0, W); swam += p.swimming; assert.ok(p.y > -0.7 && Number.isFinite(p.y)); d = W.inland(p.x, p.z); } assert.ok(d >= 1.5, `берег ${Math.round(a * 57.3)}°: спинився на ${d.toFixed(1)}`); }
+  for (let k = 0; k < 12; k++) { const a = k * 0.5236 + 0.26, p = createPlayer(W); Object.assign(p, { x: Math.cos(a) * 10, z: Math.sin(a) * 10, y: -0.62 }); for (let i = 0; i < 900 && !W.onDais(p); i++) stepPlayer(p, { ...still, x: -p.x / 9, z: -p.z / 9 }, dt, 0, W); assert.ok(W.onDais(p), `острівець ${k}`); }
+  for (const s of W.STONES) for (let k = 0; k < 8; k++) { const a = k * 0.785, x = s.x + Math.cos(a) * 3, z = s.z + Math.sin(a) * 3, p = createPlayer(W); Object.assign(p, { x, z, y: W.groundAt(x, z).h }); for (let i = 0; i < 300 && far(p, s) > 0.4; i++) stepPlayer(p, { ...still, x: s.x - p.x, z: s.z - p.z }, dt, 0, W); assert.ok(far(p, s) <= 0.4 && p.y > s.top - 0.05, `на камінь ${s.g}/${s.k} з боку ${k}`); }
+  assert.ok(swam > 1000);
+});
+test('політ: з арки чи моста можна зістрибнути у воду й вийти; з краю світу повертає', () => {
+  const G = createLake({ v: 1, got: [1, 1, 1] }), b = bot(G); assert.ok(W.BRIDGE.on); Object.assign(b.p, { x: 0, z: 14, y: W.deckY(14) }); b.p.maxBeats = b.p.beats = 1; for (let i = 0; i < 240; i++) b.tick({ x: 1, z: 0, jump: i === 5 || i === 40, hold: i > 40 }); b.wait(2); assert.ok(b.p.grounded); assert.ok(b.walk({ x: 0, z: 33 }, 1.5, 60));
+  Object.assign(b.p, { x: 56, z: 0, y: 3, grounded: false, safe: { x: 32, y: W.terrain(32, 0), z: 0 } }); b.wait(9); assert.ok(b.p.grounded && Number.isFinite(W.terrain(b.p.x, b.p.z)));
+  // під мостом пропливти теж можна
+  Object.assign(b.p, { x: 6, z: 14, y: -0.62, vx: 0, vz: 0 }); assert.ok(b.walk({ x: -6, z: 14 }, 1, 20));
+});
+test('зірочка припливає до того, хто стоїть тихо, і лишається', () => {
+  const G = createLake(), S = W.stonesOf(2), p = { x: S[4].x, z: S[4].z, y: S[4].top, vx: 0, vz: 0, grounded: true }, run = (s) => { const o = []; for (let i = 0; i < s * 60; i++) o.push(...G.step(p, dt)); return o; };
+  run(0.1); assert.equal(G.call().how, 'wait'); assert.equal(G.misses[2], 0, 'чекати — не помилка'); assert.ok(run(9).some((e) => e.kind === 'come' && e.k === 4)); run(20); assert.equal(G.star.at, 4, 'не втікає'); assert.equal(G.call().how, 'got');
+  const F = createLake(), seen = new Set(), q = { x: 0, z: 36, y: 1, vx: 5, vz: 0, grounded: true }; for (let i = 0; i < 60 * 60; i++) { F.step(q, dt); if (F.star.at >= 0) seen.add(F.star.at); } assert.equal(seen.size, 5, 'без гравця обходить усі камені');
+});
+test('промінь: здалеку веде туди, звідки видно відображення, зблизька показує камінь', () => {
+  const G = createLake(), p = { x: 0, z: 36, y: 1, vx: 0, vz: 0, grounded: true }, run = (s) => { for (let i = 0; i < s * 60; i++) G.step(p, dt); }; run(RULE.lost - 1); assert.equal(G.hint, null); run(2); assert.equal(G.hint.x, W.LOST[0].eye.x); assert.equal(G.hints[0], 1);
+  Object.assign(p, W.LOST[1].eye); run(1); assert.equal(G.next, 1, 'ціль там, де гравець'); assert.equal(G.hint, null); const S = W.stonesOf(1); for (const k of [0, 1, 2]) { Object.assign(p, { x: S[k].x, z: S[k].z, y: S[k].top }); run(0.1); G.call(); } assert.ok(G.hint.near); assert.equal(G.hint.x, S[3].x);
+});
+test('озеро пам\'ятає знайдене, а пошкоджене збереження безпечне', () => {
+  const raw = JSON.parse(JSON.stringify({ ...createLake({ v: 1, got: [1, 0, 1], misses: [2, 1, 0, 0], spent: [5, 6, 7, 0], hints: [0, 1, 0, 0], visits: 3 }).state({ x: 1.234, z: 5 }) })); assert.deepEqual(raw.pos, [1.23, 5]); assert.equal(raw.visits, 3); const B = createLake(raw); assert.equal(B.next, 1); assert.ok(B.begun && !B.open); assert.deepEqual(B.state({ x: 1.234, z: 5 }), raw);
+  for (const bad of [null, undefined, 5, 'x', [], { v: 2 }, { v: 1 }, { v: 1, got: 'ab', misses: null, pos: [1] }, { v: 1, got: [NaN, -4, 'q'], done: true, pos: ['a', 1], spent: { 0: Infinity } }]) { const S = lakeState(bad); assert.deepEqual(S.got, [0, 0, 0]); assert.equal(S.done, false); assert.equal(S.pos, null); const G = createLake(bad); assert.equal(W.BRIDGE.on, false); G.step(createPlayer(W), dt); assert.equal(G.report().length, 4); }
+  const full = createLake({ v: 1, got: [1, 1, 1], done: true }); assert.equal(full.next, -1); assert.equal(full.planks, W.BRIDGE.n); assert.ok(W.BRIDGE.on); createLake(null); assert.equal(W.BRIDGE.on, false, 'почати знову ховає міст');
+});
