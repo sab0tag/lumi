@@ -1,0 +1,48 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "sha", "created_at", "environment", "checks", "files", "preview_url", "performance", "missing", "known_issues"],
+  "properties": {
+    "schema": { "type": "integer", "enum": [1] },
+    "sha": { "type": "string" },
+    "created_at": { "type": "string" },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["device", "gpu", "browser", "quality", "viewport"],
+      "properties": {
+        "device": { "type": "string" }, "gpu": { "type": "string" }, "browser": { "type": "string" },
+        "quality": { "type": "string" }, "viewport": { "type": "string" }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "command", "exit_code", "seconds", "tail"],
+        "properties": {
+          "id": { "type": "string" }, "command": { "type": "string" }, "exit_code": { "type": "integer" },
+          "seconds": { "type": "number" }, "tail": { "type": "string" }
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "kind", "sha256", "bytes", "caption"],
+        "properties": {
+          "path": { "type": "string" },
+          "kind": { "type": "string", "enum": ["screenshots", "before_after", "references", "motion", "video", "performance", "other"] },
+          "sha256": { "type": "string" }, "bytes": { "type": "integer" }, "caption": { "type": "string" }
+        }
+      }
+    },
+    "preview_url": { "type": ["string", "null"] },
+    "performance": { "type": "array", "items": { "type": "string" } },
+    "missing": { "type": "array", "items": { "type": "string" } },
+    "known_issues": { "type": "array", "items": { "type": "string" } }
+  }
+}
