@@ -1,0 +1,34 @@
+# Перевірки коду PR. Тут немає секретів, і токен лише читає: код PR вважається ненадійним.
+name: lumi-evidence
+on: { pull_request: {} }
+permissions: { contents: read }
+concurrency: { group: "evidence-${{ github.event.pull_request.number }}", cancel-in-progress: true }
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy: { fail-fast: false, matrix: { part: [game, orchestration] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.pull_request.head.sha }}", persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - if: matrix.part == 'game'
+        run: npm test
+      - if: matrix.part == 'orchestration' && hashFiles('orchestration/package-lock.json') != ''
+        working-directory: orchestration
+        run: npm ci --ignore-scripts && npm run typecheck && npm test
+  screens:
+    # Програмний рендер: знімки придатні для порівняння вигляду, але не швидкості.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.pull_request.head.sha }}", persist-credentials: false }
+      - id: tool
+        run: test -f tools/evidence.py && echo "yes=1" >> "$GITHUB_OUTPUT" || echo "У цій гілці немає tools/evidence.py" >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.tool.outputs.yes
+        run: pip install playwright==1.55.0 pillow && playwright install --with-deps chromium && python3 tools/evidence.py ci out
+      - if: steps.tool.outputs.yes && !cancelled()
+        uses: actions/upload-artifact@v4
+        with: { name: "evidence-${{ github.event.pull_request.head.sha }}", path: out, retention-days: 30, if-no-files-found: error }
