@@ -1,0 +1,29 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["sha", "verdict", "findings", "missing_evidence", "summary"],
+  "properties": {
+    "sha": { "type": "string", "description": "Full 40-character commit SHA that was reviewed" },
+    "verdict": { "type": "string", "enum": ["PASS", "CHANGES_REQUESTED", "BLOCKED"] },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "severity", "criterion", "evidence", "location", "expected", "actual", "proposed_fix"],
+        "properties": {
+          "id": { "type": "string" },
+          "severity": { "type": "string", "enum": ["P0", "P1", "P2", "P3"] },
+          "criterion": { "type": "string" },
+          "evidence": { "type": "string", "description": "File name of the screenshot, report or diff hunk that shows it" },
+          "location": { "type": "string" },
+          "expected": { "type": "string" },
+          "actual": { "type": "string" },
+          "proposed_fix": { "type": "string" }
+        }
+      }
+    },
+    "missing_evidence": { "type": "array", "items": { "type": "string" } },
+    "summary": { "type": "string" }
+  }
+}
