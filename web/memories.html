@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>LUMI: книга спогадів</title>
+<link rel="stylesheet" href="vendor/fonts/fonts.css">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/icons/180.png"><link rel="icon" href="assets/icons/192.png"><meta name="theme-color" content="#241d4d"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LUMI"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}body{color:#fff;font:600 17px/1.5 Nunito,system-ui,sans-serif;background:linear-gradient(#241d4d,#3b2f7d 60%,#5c4a95);-webkit-tap-highlight-color:transparent}
+h1,h2{font-family:Philosopher,Georgia,serif;font-weight:700;margin:0}
+a,button{font:inherit;color:inherit}button{border:0;cursor:pointer;min-height:46px;border-radius:26px;padding:10px 22px;font-weight:700}
+button:focus-visible,a:focus-visible{outline:3px solid #ffe08a;outline-offset:3px}
+header{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:max(14px,env(safe-area-inset-top)) 20px 14px;background:#1a143dcc;backdrop-filter:blur(6px)}
+header h1{font-size:clamp(24px,4vw,34px);color:#fff7e2}
+header a{margin-left:auto;background:#ffd778;color:#33205c;text-decoration:none;padding:9px 20px;border-radius:24px}
+.wrap{max-width:760px;margin:0 auto;padding:12px 20px 40px}
+.place{background:#ffffff12;border-radius:22px;padding:18px 20px;margin:0 0 16px}
+.place.locked{opacity:.55}
+.place h2{font-size:21px;color:#ffe3a1}
+.state{display:inline-block;margin-left:10px;font-size:13px;font-weight:700;padding:2px 11px;border-radius:12px;background:#ffffff1f;vertical-align:middle}
+.mem{margin:12px 0 0;padding:12px 14px;border-radius:14px;background:#ffffff10}
+.mem b{display:block;font-family:Philosopher,Georgia,serif;font-size:17px;color:#fff7e2;margin-bottom:4px}
+.mem p{margin:0}
+.mem.empty{opacity:.65;font-style:italic}
+.note{margin:10px 0 0;opacity:.75;font-size:14px}
+</style></head>
+<body>
+<header><h1>Книга спогадів</h1><a href="site.html">На сайт</a></header>
+<div class="wrap" id="places"></div>
+<script type="module" src="js/memories.js"></script>
+<script type="module" src="js/offline.js"></script>
+</body></html>
