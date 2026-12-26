@@ -1,8 +1,8 @@
 """Перевірка в браузері на справжньому GPU (Firefox без вікна).
-python3 tests/browser.py story|shots|perf <тека> [desktop|phone] [знімки...]"""
+python3 tests/browser.py story|shots|perf <тека> [desktop|phone] [low|medium|high] [знімки...]"""
 import sys,http.server,threading,functools,os,glob,time
 from playwright.sync_api import sync_playwright
-what,out=sys.argv[1:3]; rest=sys.argv[3:]; os.makedirs(out,exist_ok=True); phone='phone' in rest; only=[r for r in rest if r not in('phone','desktop')]
+what,out=sys.argv[1:3]; rest=sys.argv[3:]; os.makedirs(out,exist_ok=True); phone='phone' in rest; Q3=('low','medium','high'); prof=next((r for r in rest if r in Q3),None); only=[r for r in rest if r not in('phone','desktop')+Q3]
 web=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','web')
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*a):pass
@@ -13,14 +13,24 @@ bad=[]
 SH={
  'title':(0,"L.hold(true);L.draw()"),
  'wake':(0,"L.begin();L.hold(true);L.run(5);L.cam(Math.PI,.2,6);L.draw()"),
- 'front':(1,"L.begin();L.hold(true);L.run(8);L.tp(0,40);L.cam(0.5,.1,3.4);L.run(1);L.draw()"),
- 'valley':(1,"L.begin();L.hold(true);L.run(8);L.tp(0,44);L.cam(Math.PI,.2,7);L.run(1);L.draw()"),
- 'pond':(1,"L.begin();L.hold(true);L.run(8);L.tp(-20,26);L.cam(Math.PI+.8,.25,7);L.run(1);L.draw()"),
+ 'night':(0,"L.begin();L.hold(true);L.run(5);L.tp(-3,34);L.cam(Math.PI+.7,.16,6);L.live(true);L.run(1,{my:-1});L.shot()"),
+ 'hero':(1,"L.begin();L.hold(true);L.run(8);L.tp(0,40);L.cam(0.5,.06,3.2);L.run(1);L.draw()"),
+ 'front':(1,"L.begin();L.hold(true);L.run(8);L.tp(0,40);L.s.P.yaw=.35;L.cam(0.35+Math.PI-.35,.02,3.2);L.run(.4);L.live(true);L.run(.4);L.shot();L.rig.yaw+=0;L.bunny.st.blink=3;L.shot()"),
+ 'back':(1,"L.begin();L.hold(true);L.run(8);L.tp(0,40);L.cam(Math.PI-.4,.12,3.4);L.run(1);L.draw()"),
+ 'run':(1,"L.begin();L.hold(true);L.run(8);L.tp(1.5,46);L.cam(Math.PI+1.2,.1,4.6);L.live(true);L.run(1.3,{mx:-1,my:-.4});L.shot()"),
+ 'jump':(1,"L.begin();L.hold(true);L.run(8);L.tp(1.5,46);L.cam(Math.PI+1.1,.08,4.6);L.live(true);L.run(.9,{mx:-1,my:-.4});L.run(.02,{mx:-1,my:-.4,jump:true,hold:true});L.run(.3,{mx:-1,my:-.4,hold:true});L.shot()"),
+ 'land':(1,"L.begin();L.hold(true);L.run(8);L.tp(2,46);L.cam(Math.PI+1.1,.08,4.6);L.draw(20);Object.assign(L.s.P,{y:L.s.P.y+5,grounded:false,airT:1});L.live(true);let n=0;while(!L.s.P.grounded&&n++<200)L.run(1/60);L.run(.05);L.shot()"),
+ 'valley':(1,"L.begin();L.hold(true);L.run(8);L.tp(1,48);L.cam(Math.PI,.14,7);L.run(1);L.draw()"),
+ 'pond':(1,"L.begin();L.hold(true);L.run(8);L.tp(-20,24);L.cam(Math.PI+.75,.2,7);L.run(1);L.draw()"),
+ 'swim':(1,"L.begin();L.hold(true);L.run(8);L.tp(-24,18);L.cam(Math.PI+.75,.24,6);L.live(true);L.run(2.2,{my:-1});L.shot()"),
+ 'bush':(1,"L.begin();L.hold(true);L.run(8);const b=W.BUSHES.reduce((a,c)=>Math.hypot(a.x,a.z-40)<Math.hypot(c.x,c.z-40)?a:c);L.tp(b.x+2.5,b.z);L.cam(-Math.PI/2+.5,.12,5);L.live(true);L.run(.62,{my:-1,mx:.5});L.shot()"),
+ 'glide':(1,"L.begin();L.hold(true);L.run(8);L.tp(-2,44);L.draw(20);Object.assign(L.s.P,{x:4,z:52,y:13,grounded:false,airT:1,yaw:Math.PI+.4,vy:-1});L.cam(Math.PI+.5,.22,6);L.live(true);L.run(1.1,{hold:true,my:-1,mx:-.35});L.shot()"),
+ 'houses':(1,"L.begin();L.hold(true);L.run(8);L.tp(12,41);L.cam(2.0,.16,7);L.run(1);L.draw()"),
  'mush':(1,"L.begin();L.hold(true);L.run(8);L.tp(21,-10);L.cam(Math.PI,.2,8);L.run(1);L.draw()"),
- 'glide':(1,"L.begin();L.hold(true);L.run(8);Object.assign(L.s.P,{x:-10,z:-50,y:27,grounded:false,airT:1,yaw:Math.PI+.4,vy:-1});L.cam(Math.PI+.5,.2,6);L.run(1.0,{hold:true,my:-1});L.draw()"),
- 'houses':(1,"L.begin();L.hold(true);L.run(8);L.tp(12,41);L.cam(2.0,.2,7);L.run(1);L.draw()"),
+ 'islands':(1,"L.begin();L.hold(true);L.run(8);Object.assign(L.s.P,{x:-10,z:-50,y:27,grounded:false,airT:1,yaw:Math.PI+.4,vy:-1});L.cam(Math.PI+.5,.2,6);L.live(true);L.run(1.0,{hold:true,my:-1});L.shot()"),
  'duet':(0,"L.begin();L.hold(true);L.run(5);L.tp(-16,25);L.run(.5);L.act();L.run(9);L.draw()"),
  'wave':(0,"L.begin();L.hold(true);L.run(5);L.tp(-16,25);L.run(.5);L.act();L.run(6.4);L.s.duet.d.filled.fill(true);L.s.duet.end=L.s.t;L.run(2.6);L.cam(Math.PI+.7,.4,9);L.draw()"),
+ 'dawn':(0,"L.begin();L.hold(true);L.run(5);L.s.S.stones.push(0,1,2);[0,1,2].forEach(i=>Object.assign(L.s.rest[i],{r:39,to:40}));L.run(14);L.tp(1,48);L.cam(Math.PI,.14,7);L.run(1);L.draw()"),
  'finale':(1,"L.begin();L.hold(true);const S=L.s.S;S.finale=false;Object.assign(L.s.rest[3],{r:0,to:0});L.tp(0,-0.5);L.run(12);L.act();L.run(5.5);L.s.duet.d.filled.fill(true);L.s.duet.end=L.s.t;L.run(10);L.draw()"),
  'menu':(0,"L.begin();L.run(1);document.getElementById('menuB').click()"),
 }
@@ -45,17 +55,20 @@ with sync_playwright() as p:
         g.on('console',lambda m:(m.type=='error' or 'ERROR' in m.text or 'INVALID' in m.text) and bad.append(m.text[:500]));g.on('pageerror',lambda e:bad.append('PE '+str(e)))
         if phone: g.add_init_script("const mm=matchMedia.bind(window);window.matchMedia=q=>q.includes('coarse')?{matches:true}:mm(q)")
         if full: g.add_init_script(f"if(!localStorage['lumi.v1'])localStorage['lumi.v1']='{FULL}'")
-        g.goto(f'http://127.0.0.1:{srv.server_port}/');g.wait_for_function('window.__lumi',timeout=25000);return g
+        if prof: g.add_init_script(f"localStorage['lumi.quality']='{prof}'")
+        g.goto(f'http://127.0.0.1:{srv.server_port}/');g.wait_for_function('window.__lumi',timeout=45000);return g
     if what=='shots':
+        keep=None # світ після фіналу однаковий, тож сторінку не перезавантажуємо
         for k in only or SH:
-            t=time.time();g=page(SH[k][0]);g.evaluate("()=>{const L=__lumi;"+SH[k][1]+"}");g.wait_for_timeout(1100);g.screenshot(path=f'{out}/{k}{"-phone" if phone else ""}.png');print(k,round(time.time()-t,1),'с',flush=True);g.context.close()
+            t=time.time();full=SH[k][0] and k!='finale';g=keep if full and keep else page(SH[k][0]);keep=g if full else keep;g.evaluate("()=>{const L=__lumi,W=L.W;"+SH[k][1]+"}");g.wait_for_timeout(1100 if g is not keep or k==(only or list(SH))[0] else 300);g.screenshot(path=f'{out}/{k}{"-phone" if phone else ""}.png');print(k,round(time.time()-t,1),'с',flush=True);full or g.context.close()
     if what=='story':
         g=page(0);r=g.evaluate(STORY);print('\n'.join(r));g.reload();g.wait_for_function('window.__lumi');s=g.evaluate("()=>{const s=__lumi.s;return [s.S.stones.length,s.S.finale,s.S.blossoms.length,s.dawn,document.getElementById('start').textContent,s.S.visits]}")
         print('ok  ' if s[0]==3 and s[1] and s[2]>2 and s[3]==1 else 'FAIL','після перезавантаження світ пам\'ятає:',s)
         if any('FAIL' in x for x in r): bad.append('story')
-    if what=='perf':
-        g=page(1);g.evaluate("()=>{window.K=[];addEventListener('keydown',e=>K.push(e.code))}");g.click('#start');g.wait_for_timeout(3000);g.keyboard.down('w')
-        for i in range(5): g.wait_for_timeout(2500);print(g.evaluate("()=>{const s=__lumi.s;return `${s.ms.toFixed(1)} мс  dpr ${s.dpr.toFixed(2)}  x ${s.P.x.toFixed(1)} z ${s.P.z.toFixed(1)}  трик. ${__lumi.info().triangles}  виклики ${__lumi.info().calls} клавіші ${K.join()}`}"),flush=True)
-        g.keyboard.up('w');g.screenshot(path=f'{out}/perf.png')
+    if what=='perf': # живий біг і політ; число — середній і 95-й процентиль тривалості кадру
+        M="""async(sec)=>{const a=[];let l=performance.now();await new Promise(r=>{const e=l+sec*1000;const f=n=>{a.push(n-l);l=n;n<e?requestAnimationFrame(f):r()};requestAnimationFrame(f)});a.shift();a.sort((x,y)=>x-y);const s=__lumi.s,m=a.reduce((x,y)=>x+y,0)/a.length;return `${m.toFixed(1)} мс (${(1000/m).toFixed(0)} к/с), p95 ${a[a.length*.95|0].toFixed(1)}, профіль ${s.level}×${s.res.toFixed(2)}, трик. ${(__lumi.info().triangles/1000|0)}k, виклики ${__lumi.info().calls}`}"""
+        for q in ([prof] if prof else Q3):
+            prof=q;g=page(1);g.click('#start');g.wait_for_timeout(1500);g.evaluate("()=>{__lumi.tp(1,48);__lumi.cam(Math.PI,.16,6.4)}");print(q,'стоїть ',g.evaluate(M,4),flush=True)
+            g.keyboard.down('w');g.wait_for_timeout(600);print(q,'біжить ',g.evaluate(M,3.5),flush=True);g.keyboard.up('w');g.evaluate("()=>{__lumi.tp(-20,24);__lumi.cam(Math.PI+.75,.2,7)}");print(q,'озеро  ',g.evaluate(M,3),flush=True);g.context.close()
     b.close()
 print('помилки консолі:',bad or 'немає');sys.exit(bool(bad))

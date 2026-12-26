@@ -24,19 +24,24 @@ cd web && python3 -m http.server 8123
 
 ## Будова
 
-- `web/js/config.js`: усі числа для налаштування відчуття руху, ритму й відновлення
-- `world.js`, `player.js`, `resonance.js`, `save.js`: логіка без Three.js, її переносити в C#
-- `gfx.js`, `scenery.js`, `bunny.js`, `audio.js`, `hud.js`, `main.js`: вигляд, звук, інтерфейс, цикл
+- `config.js`: числа для налаштування руху, польоту, ритму й відновлення
+- `world.js`, `player.js`, `flight.js`, `resonance.js`, `save.js`: логіка без Three.js
+- `gfx.js`, `post.js`, `lighting.js`, `quality.js`: матеріали, обробка кадру, світло, профілі якості
+- `scenery.js`, `nature.js`, `water.js`, `environment.js`: світ і його реакції на гравця
+- `bunny.js`, `camera.js`, `audio.js`, `hud.js`, `main.js`: герой, камера, звук, інтерфейс, цикл
+- `web/assets/*.glb` збирає `node tools/build-assets.js [bunny|nature|tree|house]`; переглянути: `models.html`
+
+Графіка: Меню → Авто, Низька, Середня, Висока. Стан версії 1.1 і заміри: [docs/audit-1.1.md](docs/audit-1.1.md).
 
 ## Перевірки
 
 ```
-npm test                                   # логіка; бот проходить усю історію
+npm test                                   # логіка й фізика; бот проходить усю історію
 python3 tests/browser.py story /tmp/out    # уся історія в браузері + перезавантаження
-python3 tests/browser.py shots /tmp/out desktop   # або phone
-python3 tests/browser.py perf /tmp/out
+python3 tests/browser.py shots /tmp/out desktop high   # або phone; low, medium, high
+python3 tests/browser.py perf /tmp/out     # усі три профілі
 ```
 
 ## Чого тут немає
 
-Мультиплеєра (Party і Global State), кастомізації, сервера, інших регіонів, агентного Harness. Уся графіка процедурна, фінальних моделей немає. Збереження лежить у браузері гравця.
+Мультиплеєра (Party і Global State), кастомізації, сервера, інших регіонів, агентного Harness. Моделі згенеровані кодом, їх можна замінити авторськими GLB з тими самими назвами. Збереження лежить у браузері гравця.

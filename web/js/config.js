@@ -1,11 +1,23 @@
 // Усі числа, які варто крутити на плейтестах. Без залежності від рушія.
 export const MOVE = {
-  run: 7.2, sprint: 10.5, accel: 11, airAccel: 4.2, turn: 11,
+  run: 7.2, sprint: 10.5, turn: 9.5,
+  accel: 24, brake: 30, response: 7.5, airAccel: 13, // межі сили розгону й гальмування, м/с²
   gravity: 23, jump: 9.4, maxFall: 26, coyote: 0.14, buffer: 0.14,
-  glideFall: 2.1, glideSpeed: 12.5, glideTurn: 3.2,
+  prep: 0.07, // присідання перед поштовхом, с
+  landFrom: 7.5, landMax: 0.24, landSlow: 0.4, // з якої швидкості удару лапам потрібна пауза
   flap: 9.2, flapForward: 3.5, rechargeDelay: 0.25,
-  updraft: 12, bounce: 17, stepUp: 0.6, maxSlope: 1.7,
+  updraft: 12, bounce: 17, stepUp: 0.6, maxSlope: 1.7, uphill: 0.42, downhill: 0.22,
   voidY: -30,
+};
+/** Швидкість і зчеплення лап залежно від поверхні. */
+export const SURFACE = {
+  grass: { speed: 1, grip: 1 }, path: { speed: 1.07, grip: 1.12 }, sand: { speed: 0.84, grip: 0.7 },
+  rock: { speed: 0.96, grip: 1.05 }, water: { speed: 0.62, grip: 0.34 }, cap: { speed: 1, grip: 1 },
+};
+export const FLIGHT = {
+  sink: 2.1, trim: 12.5, slow: 7.5, max: 21, dive: 11.5, // зниження, крейсерська, повільна, найбільша швидкість, швидкість піке
+  low: 0.72, high: 1.12, ground: 2.6, // множники зниження біля землі та вгорі; висота повітряної подушки
+  bank: 0.92, roll: 4.5, steer: 1.5, keep: 0.78, decel: 7, // крен і частка енергії, що повертається у висоту
 };
 export const DUET = { bpm: 88, beats: 8, window: 0.25, assistAfter: 4, assistWindow: 0.33 };
 export const RESTORE = { stoneRadius: 40, treeRadius: 330, seconds: 6, treeSeconds: 11 };

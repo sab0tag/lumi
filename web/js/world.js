@@ -74,11 +74,13 @@ export const MUSHROOMS = [
 ].map(([x, z, r, h]) => ({ x, z, r, h, y: terrainRaw(x, z) + h }));
 export const HOUSES = [[25, 36, 2.6, 2.6], [32, 27, 2.1, 2.1], [18, 43, 1.8, 2.9]].map(([x, z, r, a]) => ({ x, z, r, a }));
 
+const BOULDERS = []; // валуни, на які можна застрибнути
 /** Найвища поверхня, на яку можна стати з висоти y. */
 export function groundAt(x, z, y = 999) {
   let h = terrain(x, z), kind = 'grass';
   for (const o of ISLETS) { const d = D(x, z, o); if (d < o.r) { const t = isletTop(o, d); if (t <= y + 0.6 && t > h) h = t; } }
   for (const m of MUSHROOMS) { const d = D(x, z, m); if (d < m.r) { const t = m.y + 0.5 * m.r * (1 - (d / m.r) ** 2); if (t <= y + 0.6 && t > h) { h = t; kind = 'cap'; } } }
+  for (const o of BOULDERS) { const d = D(x, z, o); if (d < o.r) { const t = o.top - (d / o.r) ** 2 * o.dome; if (t <= y + 0.6 && t > h) { h = t; kind = 'rock'; } } }
   return { h, kind };
 }
 for (const s of STONES) s.y = groundAt(s.x, s.z).h;
@@ -125,3 +127,20 @@ export const SOLIDS = [
   ...HOUSES.map((h) => ({ x: h.x, z: h.z, r: h.r * 0.95, y0: -9, top: terrainRaw(h.x, h.z) + h.r * 2.4 })),
   ...MUSHROOMS.map((m) => ({ x: m.x, z: m.z, r: m.r * 0.24, y0: -9, top: m.y - 0.6 })),
 ];
+
+// ---------- демо-ділянка 1.1: від місця пробудження до озера й хатинок ----------
+export const SLICE = { x: -5, z: 32, r: 33 };
+const free = (x, z, pad) => Math.hypot(x, z) < edge(Math.atan2(z, x)) - 2.5 && D(x, z, POND) > POND.r + 1 && !STONES.some((o) => D(x, z, o) < 3.2 + pad) && !HOUSES.some((o) => D(x, z, o) < o.r * 1.6 + pad) && !TREES.some((o) => D(x, z, o) < 1 + pad) && !MEMORIES.some((o) => D(x, z, o) < 2 + pad) && D(x, z, SPAWN) > 4 && !CREATURES.some((o) => D(x, z, o) < 1.5 + pad);
+const q = rng(404), scatter = (n, path, pad, make, near = 0) => { const out = []; for (let k = 0; k < 9000 && out.length < n; k++) { const a = q() * 6.283, d = Math.sqrt(q()) * SLICE.r, x = SLICE.x + Math.cos(a) * d, z = SLICE.z + Math.sin(a) * d, pd = pathDist(x, z); if (pd < path || (near && pd > near && D(x, z, POND) > POND.r + 5) || !free(x, z, pad) || out.some((o) => D(x, z, o) < 1.1 + pad)) continue; out.push({ x, z, y: terrainRaw(x, z), ...make() }); } return out; };
+/** Валуни: великі мають тверді межі, малі — оздоблення. */
+export const ROCKS = [...scatter(17, 2.6, 1, () => ({ s: 0.85 + q() * 0.75, k: (q() * 4) | 0, a: q() * 6.28 }), 7), ...scatter(60, 1.5, 0, () => ({ s: 0.14 + q() * 0.24, k: (q() * 4) | 0, a: q() * 6.28 }), 4.5)];
+export const BUSHES = scatter(34, 2.4, 0.7, () => ({ s: 0.75 + q() * 0.6, c: (q() * 3) | 0 }));
+export const FERNS = scatter(80, 2, 0, () => ({ s: 0.7 + q() * 0.7, a: q() * 6.28 }));
+for (const r of ROCKS) if (r.s > 0.6) { const h = [1, 0.95, 0.72, 0.95][r.k], top = r.y + h * r.s; SOLIDS.push({ x: r.x, z: r.z, r: 0.72 * r.s, y0: r.y - 1, top: top - 0.35 * r.s, rock: true }); BOULDERS.push({ x: r.x, z: r.z, r: 0.85 * r.s, top, dome: 0.32 * r.s }); }
+
+/** Тип поверхні під лапами: grass | path | sand | rock | cap | water. */
+export function surfaceAt(x, z, y, kind) {
+  if (kind !== 'grass') return kind; if (y > terrain(x, z) + 0.5) return 'grass';
+  const e = 0.5; if (Math.hypot(terrainRaw(x + e, z) - terrainRaw(x - e, z), terrainRaw(x, z + e) - terrainRaw(x, z - e)) > 1.15) return 'rock';
+  if (D(x, z, POND) < POND.r + 2.2) return 'sand'; return pathDist(x, z) < 1.35 ? 'path' : 'grass';
+}
