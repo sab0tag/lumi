@@ -17,8 +17,10 @@ const capeTex = canvasTex(512, (g, s) => {
 class Cape {
   constructor(v2) {
     this.v2 = v2; const X = this.X = 13, Y = this.Y = 9, n = X * Y, g = new THREE.BufferGeometry(), uv = [], id = []; this.n = n; this.p = new Float32Array(n * 3); this.o = new Float32Array(n * 3); this.t = new Float32Array(n * 3);
+    // буфер відмальовки окремий від буфера фізики: фізика лишається на кроці 1/60, а рендер — щокадру (рядок 0 завжди точний, вільні ряди — інтерполяція в координатах груди, див. update())
+    this.rp = new Float32Array(n * 3); this.lp0 = new Float32Array(n * 3); this.lp1 = new Float32Array(n * 3); this.Minv = new THREE.Matrix4();
     for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) { uv.push(i / (X - 1), 1 - j / (Y - 1)); if (i < X - 1 && j < Y - 1) { const k = j * X + i; id.push(k, k + 1, k + X, k + 1, k + X + 1, k + X); } }
-    g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setIndex(id);
+    g.setAttribute('position', new THREE.BufferAttribute(this.rp, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setIndex(id);
     this.mat = mat({ std: true, rough: 0.72, vc: false, map: v2 ? capeTex2() : capeTex, detail: 'cloth', clothUV: true, alive: true, rim: 0.35, side: THREE.DoubleSide, sss: 0.35, uniforms: v2 ? { uEdge: this.edge = { value: 0 } } : undefined, head: v2 ? ['uniform float uEdge;', ''] : undefined, fragment: 'if(!gl_FrontFacing)gl_FragColor.rgb*=vec3(.95,.72,1.05);' + (v2 ? 'float eg=max(smoothstep(.9,1.,abs(vGC.x*2.-1.)),smoothstep(.11,.0,vGC.y)),ew=max(smoothstep(.55,1.,abs(vGC.x*2.-1.)),smoothstep(.5,.0,vGC.y));gl_FragColor.rgb+=uEdge*(eg*vec3(2.6,1.35,.4)+ew*ew*vec3(.8,.34,.3));' : '') }); this.m = new THREE.Mesh(g, this.mat); this.m.frustumCulled = false; this.m.castShadow = this.m.receiveShadow = true;
     const L = (i, j, a, b) => { const A = this.shape(i / (X - 1), j / (Y - 1), 0, 0, 0), B = this.shape(a / (X - 1), b / (Y - 1), 0, 0, 0), C = this.shape(i / (X - 1), j / (Y - 1), 1, 0, 0), D = this.shape(a / (X - 1), b / (Y - 1), 1, 0, 0), d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); this.c.push([j * X + i, b * X + a, d(A, B), d(C, D)]); }; this.c = [];
     for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) { if (i < X - 1) L(i, j, i + 1, j); if (j < Y - 1) L(i, j, i, j + 1); if (i < X - 1 && j < Y - 1) { L(i, j, i + 1, j + 1); L(i + 1, j, i, j + 1); } if (j < Y - 2) L(i, j, i, j + 2); }
@@ -31,8 +33,12 @@ class Cape {
     const top = v === 0 && au < 0.35; return [top ? x0 : wx, top ? y0 : 0.66 - (-wz - 0.17) * 0.92, top ? z0 : -0.24 - (wy - 0.74)];
   }
   update(dt, body, M, w, flap, t, air, spheres, teleport) {
-    const { X, Y, p, o, v } = this, n = this.n; for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) { const q = this.shape(i / (X - 1), j / (Y - 1), j === 0 && w < 0.02 ? 0 : w > 0.02 ? 1 : 0, flap, t), r = w > 0.02 && w < 0.98 ? this.shape(i / (X - 1), j / (Y - 1), 0, 0, 0) : null, k = (j * X + i) * 3; if (r) for (let c = 0; c < 3; c++) q[c] = r[c] + (q[c] - r[c]) * w; v.set(q[0], q[1], q[2]).applyMatrix4(M); this.t[k] = v.x; this.t[k + 1] = v.y; this.t[k + 2] = v.z; }
-    if (this.first || teleport) { p.set(this.t); o.set(this.t); this.first = false; } this.acc = Math.min(this.acc + dt, 0.05); const h = 1 / 60;
+    const { X, Y, p, o, v, lp0, lp1, rp, Minv } = this, n = this.n; for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) { const q = this.shape(i / (X - 1), j / (Y - 1), j === 0 && w < 0.02 ? 0 : w > 0.02 ? 1 : 0, flap, t), r = w > 0.02 && w < 0.98 ? this.shape(i / (X - 1), j / (Y - 1), 0, 0, 0) : null, k = (j * X + i) * 3; if (r) for (let c = 0; c < 3; c++) q[c] = r[c] + (q[c] - r[c]) * w; v.set(q[0], q[1], q[2]).applyMatrix4(M); this.t[k] = v.x; this.t[k + 1] = v.y; this.t[k + 2] = v.z; }
+    Minv.copy(M).invert();
+    // знімок вільних рядів у координатах груди: лишається чинним, поки не порахований наступний крок фізики
+    const snapshot = (dst) => { for (let k = X * 3; k < n * 3; k += 3) { v.set(p[k], p[k + 1], p[k + 2]).applyMatrix4(Minv); dst[k] = v.x; dst[k + 1] = v.y; dst[k + 2] = v.z; } };
+    if (this.first || teleport) { p.set(this.t); o.set(this.t); this.first = false; snapshot(lp0); lp1.set(lp0); this.acc = 0; } // скидаємо інтерполяцію, інакше тканина потягнеться через усю карту
+    this.acc = Math.min(this.acc + dt, 0.05); const h = 1 / 60;
     while (this.acc >= h) {
       this.acc -= h; for (let k = X; k < n; k++) { const a = k * 3, jv = ((k / X) | 0) / (Y - 1), gu = Math.sin(t * 5.1 + p[a] * 3 + jv * 4) * 0.5 + Math.sin(t * 2.3 + p[a + 2] * 2) * 0.5, D = 0.955; for (let c = 0; c < 3; c++) { let vel = (p[a + c] - o[a + c]) * D; const m = 0.32; vel = vel > m ? m : vel < -m ? -m : vel; o[a + c] = p[a + c]; p[a + c] += vel; }
         p[a] += (air[0] * 0.55 + 1.6 * gu) * h * h * 2.4; p[a + 1] += (-21 * (1 - w * 0.85)) * h * h; p[a + 2] += (air[2] * 0.55 + 1.1 * gu) * h * h * 2.4; if (w > 0.02) { const f = 0.34 * w; for (let c = 0; c < 3; c++) p[a + c] += (this.t[a + c] - p[a + c]) * f; } }
@@ -40,8 +46,12 @@ class Cape {
         for (const [a, b, r0, r1] of this.c) { const i = a * 3, j = b * 3, dx = p[j] - p[i], dy = p[j + 1] - p[i + 1], dz = p[j + 2] - p[i + 2], d = Math.hypot(dx, dy, dz) || 1e-4, r = (r0 + (r1 - r0) * w) * this.sc, f = (d - r) / d * (a < X ? 0.9 : 0.5), g = a < X ? 0 : 1; p[i] += dx * f * g; p[i + 1] += dy * f * g; p[i + 2] += dz * f * g; p[j] -= dx * f; p[j + 1] -= dy * f; p[j + 2] -= dz * f; }
         for (const s of spheres) for (let k = X; k < n; k++) { const a = k * 3, dx = p[a] - s.x, dy = p[a + 1] - s.y, dz = p[a + 2] - s.z, d = Math.hypot(dx, dy, dz); if (d < s.r) { const f = (s.r - d) / (d || 1); p[a] += dx * f; p[a + 1] += dy * f; p[a + 2] += dz * f; } } }
       const fl = this.floor; for (let k = X; k < n; k++) if (p[k * 3 + 1] < fl) { p[k * 3 + 1] = fl; }
+      lp0.set(lp1); snapshot(lp1); // крок фізики завершено: попередня поза відсувається, нова стає ціллю інтерполяції
     }
-    for (let k = 0; k < X * 3; k++) p[k] = this.t[k]; // верхній ряд завжди на актуальній позі груди цього кадру, а не на тій, що лишилась з останнього кроку фізики
+    // рендер щокадру: верхній ряд — точна поза груди цього кадру; вільні ряди — інтерполяція між двома останніми позами фізики
+    // в координатах груди, перенесена на актуальну M цього кадру, тож уся тканина рухається разом із тілом, а не лише кріплення
+    const alpha = this.acc / h; for (let k = 0; k < X * 3; k++) rp[k] = this.t[k];
+    for (let k = X * 3; k < n * 3; k += 3) { v.set(lp0[k] + (lp1[k] - lp0[k]) * alpha, lp0[k + 1] + (lp1[k + 1] - lp0[k + 1]) * alpha, lp0[k + 2] + (lp1[k + 2] - lp0[k + 2]) * alpha).applyMatrix4(M); rp[k] = v.x; rp[k + 1] = v.y; rp[k + 2] = v.z; }
     const g = this.m.geometry; g.attributes.position.needsUpdate = true; g.computeVertexNormals();
   }
 }
