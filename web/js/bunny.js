@@ -41,6 +41,7 @@ class Cape {
         for (const s of spheres) for (let k = X; k < n; k++) { const a = k * 3, dx = p[a] - s.x, dy = p[a + 1] - s.y, dz = p[a + 2] - s.z, d = Math.hypot(dx, dy, dz); if (d < s.r) { const f = (s.r - d) / (d || 1); p[a] += dx * f; p[a + 1] += dy * f; p[a + 2] += dz * f; } } }
       const fl = this.floor; for (let k = X; k < n; k++) if (p[k * 3 + 1] < fl) { p[k * 3 + 1] = fl; }
     }
+    for (let k = 0; k < X * 3; k++) p[k] = this.t[k]; // верхній ряд завжди на актуальній позі груди цього кадру, а не на тій, що лишилась з останнього кроку фізики
     const g = this.m.geometry; g.attributes.position.needsUpdate = true; g.computeVertexNormals();
   }
 }
