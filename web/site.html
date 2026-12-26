@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>LUMI: вхід у світ</title>
+<link rel="stylesheet" href="vendor/fonts/fonts.css">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/icons/180.png"><link rel="icon" href="assets/icons/192.png"><meta name="theme-color" content="#2c2a6b"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LUMI"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff6e4;color:#40275c;font:600 17px/1.5 Nunito,system-ui,sans-serif}
+h1,h2{margin:0}
+.wrap{max-width:960px;margin:auto;padding:0 20px}
+#hero{
+  position:relative;isolation:isolate;display:grid;align-items:center;
+  min-height:100vh;min-height:100svh;
+  padding:max(28px,env(safe-area-inset-top)) 0 max(28px,env(safe-area-inset-bottom));
+  background:linear-gradient(#ffead9,#f7cdcb 60%,#a998ca);
+}
+#scene,#scene img,#hero::before{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+#scene img{object-fit:cover;object-position:54% 5%}
+#hero::before{
+  content:"";z-index:-1;
+  background:radial-gradient(ellipse 24% 42% at 24% 57%,#fff5df99 5%,#fff3df77 48%,transparent);
+}
+.intro{width:46%;margin-left:1%;text-align:center}
+h1 svg{display:block;width:min(76%,56vh,510px);margin:auto;overflow:visible}
+#sub{font:700 clamp(22px,2.1vw,34px)/1.2 Philosopher,Georgia,serif;margin:1vh 0 4vh}
+#cta{display:grid;gap:10px;width:min(94%,310px);margin:auto}
+button,a{color:inherit;font:inherit;font-weight:700;cursor:pointer}
+button{font-size:19px;background:#fff6e4;border:2px solid #633f85;border-radius:18px;padding:11px 12px;min-height:52px}
+#guest{color:white;background:#663999;border-color:#663999}
+#guest:hover{background:#4d246e}
+#story:hover{background:#ffe1a2}
+:focus-visible{outline:3px solid #321052;outline-offset:3px;box-shadow:0 0 0 4px white}
+#nav{display:flex;justify-content:center;flex-wrap:wrap;gap:0 1.2em;margin-top:2vh}
+#nav a{display:flex;align-items:center;gap:6px;text-decoration:none;min-height:44px}
+#nav a:hover{text-decoration:underline;text-underline-offset:4px}
+#nav svg{width:1.65em;fill:#ffdb92;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+@media(7/6 < aspect-ratio <= 3/2){
+  h1 svg{width:68%}
+  #scene img{object-position:60% 5%}
+  .intro{margin-left:0;width:36%}
+  #cta{max-width:clamp(235px,25vw,310px)}
+  #nav{font-size:clamp(14px,1.28vw,17px);column-gap:.8em}
+}
+@media(max-aspect-ratio:7/6){
+  #hero{align-items:start;padding-top:max(4svh,env(safe-area-inset-top));padding-bottom:51svh}
+  #scene img{object-position:42% 48%}
+  #hero::before{background:linear-gradient(#fff2dd80,#fff3e1ed 36%,transparent 51%)}
+  .intro{margin:auto;width:96%}
+  h1 svg{width:min(75%,33svh)}
+  #sub{margin:.5svh 0 2.4svh;font-size:clamp(21px,3svh,32px)}
+  #nav{margin-top:1svh;font-size:clamp(14px,4vw,18px)}
+  #cta{gap:8px;width:min(88%,288px)}
+  button{font-size:17px;min-height:46px;padding:8px}
+}
+@media(max-height:740px){
+  #hero{padding-top:max(12px,env(safe-area-inset-top))}
+  #sub{margin:4px 0 12px}
+  #nav{margin-top:4px;font-size:14px;column-gap:10px}
+  #cta{gap:6px}
+  button{padding:6px;min-height:44px;font-size:17px}
+}
+@media(max-height:540px) and (aspect-ratio > 7/6){
+  #hero{padding-bottom:10px}
+  .intro{width:41%;margin-left:0}
+  h1 svg{width:min(32vh,66%)}
+  #nav{margin-top:10px}
+  #sub{font-size:17px}
+}
+@media(max-height:540px) and (13/10 <= aspect-ratio <= 7/5){
+  #scene img{object-position:49% 5%}
+}
+#soon{padding:42px 0 12px}
+#soon h2{text-align:center;font:700 30px Philosopher,Georgia,serif}
+.note,footer{text-align:center;font-size:15px}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:24px;margin-top:28px}
+.card{border-top:1px solid #ceaf99;padding-top:14px}
+.card b{font:700 21px Philosopher,Georgia,serif}
+.card p{margin:6px 0;font-size:16px}
+.card span{font-size:14px;color:#754780}
+footer{padding:22px 16px max(22px,env(safe-area-inset-bottom))}
+</style></head>
+<body>
+<main id="hero">
+  <picture id="scene">
+    <source media="(max-aspect-ratio:7/6)" srcset="assets/cover-tall.jpg">
+    <img src="assets/cover-wide.jpg" fetchpriority="high" alt="Лумі у фіолетовому плащі тягнеться до пушинки кульбаби" width="1672" height="941">
+  </picture>
+  <div class="intro">
+    <h1>
+      <svg viewBox="0 0 400 150" role="img" aria-label="LUMI">
+        <defs>
+          <linearGradient id="ink" x2="0" y2="1">
+            <stop stop-color="#8950b0"/><stop offset="1" stop-color="#48206e"/>
+          </linearGradient>
+        </defs>
+        <path fill="none" stroke="url(#ink)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"
+          d="M27 37Q20 76 24 121Q50 126 80 117 M109 41C104 84 103 126 145 126S184 77 181 35 M226 121L237 37L276 106L310 34L323 121 M366 72L368 119"/>
+        <path fill="#ffbd50" stroke="#a15046" stroke-width="3" d="M365 5Q369 29 390 32Q368 36 365 58Q361 36 340 32Q361 29 365 5Z"/>
+        <path fill="#804299" d="M8 12Q11 23 21 24Q10 26 8 35Q6 26 -4 24Q6 22 8 12Z"/>
+      </svg>
+    </h1>
+    <p id="sub">Ходімо ловити пушинки!</p>
+    <div id="cta">
+      <button id="guest" class="big">Гуляти безкоштовно</button>
+      <button id="story" class="ghost">Почати Книгу I</button>
+    </div>
+    <nav id="nav" aria-label="Світ Лумі">
+      <a href="atlas.html?from=site">
+        <svg aria-hidden="true" viewBox="0 0 32 32">
+          <path d="M2 8L11 4L21 8L30 4V24L21 28L11 24L2 28Z"/>
+          <path fill="#fff6de" d="M11 4L21 8V28L11 24Z"/>
+          <path fill="none" stroke-dasharray="2 4" d="M5 21Q9 10 15 16T25 14"/>
+          <path d="M23 10L27 14M27 10L23 14"/>
+        </svg>Мапа світу
+      </a>
+      <a href="memories.html?from=site">
+        <svg aria-hidden="true" viewBox="0 0 32 32">
+          <path d="M2 8Q10 6 16 10Q22 6 30 8V27Q22 25 16 29Q10 25 2 27Z"/>
+          <path fill="#fff6de" d="M4 4Q10 3 16 8Q22 3 28 4V23Q22 22 16 26Q10 22 4 23ZM16 8V26"/>
+          <path fill="#eb987e" d="M20 6V17L22.5 14L25 16V4Z"/>
+        </svg>Книга спогадів
+      </a>
+    </nav>
+  </div>
+</main>
+<section id="soon"><div class="wrap">
+  <h2>Що буде далі</h2>
+  <p class="note">Це задумка, не кнопки: тут поки нема куди заходити.</p>
+  <div id="cards"></div>
+</div></section>
+<footer>Локальний прототип LUMI. Працює офлайн, без мережі й акаунтів.</footer>
+<script type="module" src="js/site.js"></script>
+<script type="module" src="js/offline.js"></script>
+</body></html>

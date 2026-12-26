@@ -15,7 +15,7 @@ export async function serve(dir = WEB) {
 }
 /** visible: true — справжнє вікно з вертикальною синхронізацією, для замірів частоти кадрів. */
 export async function launch({ visible = false, uncapped = false } = {}) {
-  const dir = await mkdtemp(join(tmpdir(), 'lumi-chrome-')), args = [`--user-data-dir=${dir}`, '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', '--mute-audio', '--use-angle=metal', '--hide-scrollbars', '--force-device-scale-factor=1', '--window-size=1280,800', '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'];
+  const dir = await mkdtemp(join(tmpdir(), 'lumi-chrome-')), args = [`--user-data-dir=${dir}`, '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', '--mute-audio', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader']), '--hide-scrollbars', '--force-device-scale-factor=1', '--window-size=1280,800', '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'];
   if (!visible) args.push('--headless=new'); if (uncapped) args.push('--disable-gpu-vsync', '--disable-frame-rate-limit');
   const proc = spawn(BIN, [...args, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const ws = await new Promise((ok, no) => { let b = ''; const t = setTimeout(() => no(new Error('Chrome не запустився\n' + b)), 20000); proc.stderr.on('data', (d) => { b += d; const m = b.match(/ws:\/\/\S+/); if (m) { clearTimeout(t); ok(m[0]); } }); proc.on('error', no); });
