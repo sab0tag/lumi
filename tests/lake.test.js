@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as W from '../web/js/lake-world.js';
-import { RULE, createLake, lakeState } from '../web/js/lake.js';
+import { RULE, createLake, lakeState, canNest, sanitizeNest } from '../web/js/lake.js';
 import { createPlayer, stepPlayer } from '../web/js/player.js';
 const dt = 1 / 60, far = (p, o) => Math.hypot(p.x - o.x, p.z - o.z), still = { x: 0, z: 0, jump: false, hold: false };
 /** Бот справжньої фізики: іде просто на точку; застряг — підстрибує й обходить, як дитина. */
@@ -54,4 +54,19 @@ test('озеро пам\'ятає знайдене, а пошкоджене зб
   const raw = JSON.parse(JSON.stringify({ ...createLake({ v: 1, got: [1, 0, 1], misses: [2, 1, 0, 0], spent: [5, 6, 7, 0], hints: [0, 1, 0, 0], visits: 3 }).state({ x: 1.234, z: 5 }) })); assert.deepEqual(raw.pos, [1.23, 5]); assert.equal(raw.visits, 3); const B = createLake(raw); assert.equal(B.next, 1); assert.ok(B.begun && !B.open); assert.deepEqual(B.state({ x: 1.234, z: 5 }), raw);
   for (const bad of [null, undefined, 5, 'x', [], { v: 2 }, { v: 1 }, { v: 1, got: 'ab', misses: null, pos: [1] }, { v: 1, got: [NaN, -4, 'q'], done: true, pos: ['a', 1], spent: { 0: Infinity } }]) { const S = lakeState(bad); assert.deepEqual(S.got, [0, 0, 0]); assert.equal(S.done, false); assert.equal(S.pos, null); const G = createLake(bad); assert.equal(W.BRIDGE.on, false); G.step(createPlayer(W), dt); assert.equal(G.report().length, 4); }
   const full = createLake({ v: 1, got: [1, 1, 1], done: true }); assert.equal(full.next, -1); assert.equal(full.planks, W.BRIDGE.n); assert.ok(W.BRIDGE.on); createLake(null); assert.equal(W.BRIDGE.on, false, 'почати знову ховає міст');
+});
+test('гніздо: перший постійний слід — лише на траві, лише після арки, лише раз', () => {
+  assert.equal(canNest(false, 'grass', false), false, 'історію ще не пройдено');
+  assert.equal(canNest(true, 'grass', true), false, 'уже стоїть — вдруге не можна');
+  for (const surf of ['water', 'rock', 'path']) assert.equal(canNest(true, surf, false), false, surf);
+  assert.equal(canNest(true, 'grass', false), true, 'пройдено, трава, ще не ставили');
+  // справжнє місце на березі, яким скористається живий Chrome-сценарій: далеко від каменів, міток і берега
+  const x = 32, z = 0, g = W.groundAt(x, z), surf = W.surfaceAt(x, z, g.h, g.kind);
+  assert.equal(g.kind, 'grass'); assert.equal(surf, 'grass'); assert.ok(W.inland(x, z) > 3, 'не смуга стежки біля води');
+  for (const o of [...W.STONES, ...W.MARKS, ...W.LOST.map((l) => l.eye), W.SPAWN]) assert.ok(Math.hypot(x - o.x, z - o.z) > 5, 'не заважає жодному орієнтиру');
+  assert.equal(canNest(true, surf, false), true);
+});
+test('гніздо: безпечне місце зі сховища', () => {
+  assert.deepEqual(sanitizeNest([32, 0]), [32, 0]); assert.deepEqual(sanitizeNest([1.5, -6.25]), [1.5, -6.25]);
+  for (const bad of [null, undefined, 5, 'x', [], [1], [1, 2, 3], [1, 'a'], [NaN, 1], { 0: 1, 1: 2 }]) assert.equal(sanitizeNest(bad), null, JSON.stringify(bad));
 });
