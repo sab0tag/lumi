@@ -1,0 +1,24 @@
+# Пробний запуск рев'ю: збирає запит і оцінює ціну, але модель не викликає. Ключів тут немає навмисно.
+# Живий запуск із ключем робить власник у себе, доки пілот не пройдено (orchestration/README.md).
+name: lumi-review
+on:
+  workflow_dispatch:
+    inputs:
+      pr: { description: Номер PR, required: true, type: string }
+permissions: { contents: read, pull-requests: read, actions: read }
+concurrency: { group: "review-${{ inputs.pr }}", cancel-in-progress: false }
+jobs:
+  dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { GH_TOKEN: "${{ github.token }}", PR: "${{ inputs.pr }}", REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.repository.default_branch }}", persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: |
+          [[ "$PR" =~ ^[0-9]+$ ]] || exit 1
+          sha=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
+          gh run download --repo "$REPO" --name "evidence-$sha" --dir "$RUNNER_TEMP/evidence" || mkdir -p "$RUNNER_TEMP/evidence"
+          node orchestration/src/cli.ts review --pr "$PR" --dir "$RUNNER_TEMP/evidence" | tee -a "$GITHUB_STEP_SUMMARY"

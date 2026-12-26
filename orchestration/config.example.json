@@ -1,0 +1,20 @@
+{
+  "repo": "sab0tag/lumi",
+  "dry_run": true,
+  "reviewer": { "provider": "openai", "model": null, "price_per_mtok": { "input": null, "output": null }, "max_output_tokens": 12000 },
+  "implementer": { "provider": "manual" },
+  "limits": {
+    "max_rounds": 3,
+    "max_cost_usd_per_run": null,
+    "max_cost_usd_per_pr": null,
+    "timeout_seconds": 600,
+    "max_diff_chars": 300000,
+    "max_images": 16,
+    "max_image_bytes": 6000000
+  },
+  "allowed_paths": ["web/**", "assets-src/**", "tools/**", "tests/**", "docs/**", "orchestration/**", ".github/workflows/**", "references/**", "*"],
+  "mandatory_evidence": ["tests", "screenshots", "before_after", "motion", "performance", "preview"],
+  "evidence_commands": [
+    { "id": "logic-tests", "argv": ["npm", "test"] }
+  ]
+}
