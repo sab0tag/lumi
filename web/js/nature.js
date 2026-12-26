@@ -1,6 +1,7 @@
-// Рослини, каміння, дерева й хатинки. Форми — з web/assets/*.glb (див. tools/build-assets.js).
+// Рослини, каміння, дерева й хатинки. Форми — з web/assets/*.glb (tools/build-assets.js → tools/pack-assets.js).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mat, paint, paintSmooth, merge, xf, limb, canvasTex, halo, shader, SIZE } from './gfx.js';
 import { treeLayout } from './layout.js';
 import * as W from './world.js';
@@ -33,9 +34,12 @@ const lods = []; export function lodScale(h) { for (const l of lods) l.levels[1]
 function lod(hi, lo, material, dist) { const l = new THREE.LOD(); for (const [g, d] of [[hi, 0], [lo, dist]]) { const m = new THREE.Mesh(g, material); m.castShadow = m.receiveShadow = true; l.addLevel(m, d, 0.06); } l.userData.d = dist; lods.push(l); return l; }
 // ---------- завантаження ----------
 export async function loadModels(progress) {
-  const L = new GLTFLoader(), names = ['bunny', 'nature', 'tree', 'house'], done = {}; let n = 0; const out = {};
+  const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), names = ['bunny', 'nature', 'tree', 'house'], done = {}; let n = 0; const out = {};
   await Promise.all(names.map(async (f) => { const g = await L.loadAsync(`assets/${f}.glb`); progress(++n / names.length); if (f === 'bunny') { out.bunny = g; return; }
-    g.scene.traverse((o) => { if (!o.isMesh) return; const a = o.geometry.attributes, p = new Float32Array(a.position.count * 3), s = o.scale.x; for (let i = 0; i < a.position.count; i++) { p[i * 3] = a.position.getX(i) * s; p[i * 3 + 1] = a.position.getY(i) * s; p[i * 3 + 2] = a.position.getZ(i) * s; } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(p, 3)); q.setAttribute('normal', a.normal); const c = new Uint8Array(a._c.count * 4); for (let i = 0; i < a._c.count; i++) for (let k = 0; k < 3; k++) c[i * 4 + k] = a._c.getComponent(i, k) * 255; const cb = new THREE.InterleavedBuffer(c, 4); q.setAttribute('color', new THREE.InterleavedBufferAttribute(cb, 3, 0, true)); q.setIndex(o.geometry.index); done[o.name] = q; }); }));
+    // gltfpack зберігає цілі координати, а масштаб і зсув — у матриці вузла; ім'я сітки стоїть на батьківському вузлі
+    g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (!o.isMesh) return; const a = o.geometry.attributes, n = a.position.count, p = new Float32Array(n * 3), c = new Uint8Array(n * 4), v = new THREE.Vector3();
+      for (let i = 0; i < n; i++) { v.fromBufferAttribute(a.position, i).applyMatrix4(o.matrixWorld).toArray(p, i * 3); for (let k = 0; k < 3; k++) c[i * 4 + k] = Math.round(a.color.getComponent(i, k) * 255); }
+      const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(p, 3)); q.setAttribute('normal', a.normal); q.setAttribute('color', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(c, 4), 3, 0, true)); q.setIndex(o.geometry.index); done[o.parent.name || o.name] = q; }); }));
   out.geo = done; return out;
 }
 // ---------- листя ----------

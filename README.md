@@ -29,19 +29,22 @@ cd web && python3 -m http.server 8123
 - `gfx.js`, `post.js`, `lighting.js`, `quality.js`: матеріали, обробка кадру, світло, профілі якості
 - `scenery.js`, `nature.js`, `water.js`, `environment.js`: світ і його реакції на гравця
 - `bunny.js`, `camera.js`, `audio.js`, `hud.js`, `main.js`: герой, камера, звук, інтерфейс, цикл
-- `web/assets/*.glb` збирає `node tools/build-assets.js [bunny|nature|tree|house]`; переглянути: `models.html`
+- Моделі збираються у два окремі кроки: `node tools/build-assets.js [bunny|nature|tree|house]` пише оригінали в `assets-src/`, `npm run pack` стискає їх gltfpack у `web/assets/` і звіряє з оригіналами. Переглянути: `models.html`
 
-Графіка: Меню → Авто, Низька, Середня, Висока. Стан версії 1.1 і заміри: [docs/audit-1.1.md](docs/audit-1.1.md).
+Графіка: Меню → Авто, Низька, Середня, Висока. Стан версії 1.1 і заміри: [docs/audit-1.1.md](docs/audit-1.1.md). Відео, порівняння з версією 1, P95 і браузери: [docs/review-1.1.md](docs/review-1.1.md).
 
 Перевірка сторонніх технологій (фізика, ефекти, стиснення моделей): [docs/tech-spike.md](docs/tech-spike.md).
 
 ## Перевірки
 
 ```
+npm ci --ignore-scripts                    # лише для збірки моделей; сама гра залежностей не має
+npm run pack:check                         # чи збігаються стиснені моделі з оригіналами
 npm test                                   # логіка й фізика; бот проходить усю історію
 python3 tests/browser.py story /tmp/out    # уся історія в браузері + перезавантаження
 python3 tests/browser.py shots /tmp/out desktop high   # або phone; low, medium, high
-python3 tests/browser.py perf /tmp/out     # усі три профілі
+python3 tools/device-check.py              # адреса для ноутбука чи телефона в тій самій мережі: гра і замір із P95
+python3 tools/device-check.py firefox      # той самий замір тут, без вікна
 ```
 
 ## Чого тут немає

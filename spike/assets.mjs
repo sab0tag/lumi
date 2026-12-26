@@ -1,6 +1,6 @@
 // gltfpack: розмір, цілісність і рівні деталізації. Атрибут _C (колір+затінення) спершу перейменовуємо в COLOR_0, інакше gltfpack його викидає.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; import { gzipSync, brotliCompressSync } from 'node:zlib';
-mkdirSync('out', { recursive: true }); const A = '../web/assets/', run = (i, o, ...fl) => execFileSync(process.execPath, ['node_modules/gltfpack/cli.js', '-i', i, '-o', o, '-kn', '-km', ...(i.includes('bunny') ? ['-vpf'] : ['-vp', '14']), ...fl], { stdio: ['ignore', 'pipe', 'pipe'] });
+mkdirSync('out', { recursive: true }); const A = '../assets-src/', run = (i, o, ...fl) => execFileSync(process.execPath, ['node_modules/gltfpack/cli.js', '-i', i, '-o', o, '-kn', '-km', ...(i.includes('bunny') ? ['-vpf'] : ['-vp', '14']), ...fl], { stdio: ['ignore', 'pipe', 'pipe'] });
 const parse = (b) => { const n = b.readUInt32LE(12); return JSON.parse(b.subarray(20, 20 + n)); }, tris = (j) => j.meshes.reduce((a, m) => a + m.primitives.reduce((x, p) => x + j.accessors[p.indices].count / 3, 0), 0), rows = [];
 for (const f of ['bunny', 'nature', 'tree', 'house']) {
   const src = readFileSync(A + f + '.glb'), n = src.readUInt32LE(12), js = JSON.parse(src.subarray(20, 20 + n)); for (const m of js.meshes) for (const p of m.primitives) if (p.attributes._C !== undefined) { p.attributes.COLOR_0 = p.attributes._C; delete p.attributes._C; }
