@@ -79,3 +79,14 @@ test('гніздо: «Забути все» (wipe) прибирає й гніз�
     assert.equal(ls.getItem('lumi.v1'), null);
   });
 });
+
+test('гніздо на межі трави: точне місце переживає повтор, округлене вже на стежці', () => {
+  withStorage(fakeStorage(), () => {
+    const pos = [5, 28.564];
+    assert.equal(storeLakeNest(pos), true);
+    assert.deepEqual(loadLakeNest(), pos);
+    assert.equal(storeLakeNest([5, 28.56]), false);
+    wipeMap('lake');
+    assert.deepEqual(loadLakeNest(), pos);
+  });
+});

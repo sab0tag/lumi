@@ -31,7 +31,8 @@ const MARK = [ // гриб, кущ-куля, вежа з камінців, ви�
 const NEST_LIFT = 0.3;
 const nestGeo = () => merge([
   paint(new THREE.TorusGeometry(0.46, 0.16, 8, 20).rotateX(Math.PI / 2).translate(0, 0.14, 0), '#9c7248'),
-  ball(0.4, '#7a5636', 0, 0.02, 0, 1, 0.5, 1),
+  // Основа заходить у ґрунт і тримає обідок над травою навіть на схилі.
+  cyl(0.52, 0.34, NEST_LIFT + 0.32, '#7a5636', 0, -NEST_LIFT / 2 - 0.04, 0, 20),
   ball(0.12, '#cfe8f0', -0.14, 0.2, 0.08), ball(0.12, '#d8ecec', 0.13, 0.19, -0.09), ball(0.12, '#e3f1e0', 0.02, 0.21, 0.13),
 ]);
 const starShape = () => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r = i % 2 ? 0.27 : 0.62; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); } return new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 2 }).translate(0, 0.62, -0.06); };

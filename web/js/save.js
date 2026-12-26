@@ -34,7 +34,11 @@ export const loadForest = () => loadMap('forest', forestState);
  * тож «Почати знову» (wipeMap) його не чіпає — слід лишається навіть після повторного проходження глави. */
 const NEST_KEY = 'lumi.lake.nest.v1';
 export const loadLakeNest = () => { try { return sanitizeNest(JSON.parse(localStorage.getItem(NEST_KEY))); } catch { return null; } };
-export const storeLakeNest = (pos) => { try { localStorage.setItem(NEST_KEY, JSON.stringify(pos)); return true; } catch { return false; } };
+export const storeLakeNest = (pos) => {
+  const valid = sanitizeNest(pos);
+  if (!valid) return false;
+  try { localStorage.setItem(NEST_KEY, JSON.stringify(valid)); return true; } catch { return false; }
+};
 export const wipe = () => { MAPS.forEach(wipeMap); try { localStorage.removeItem(KEY); localStorage.removeItem(NEST_KEY); } catch { /* сховище недоступне */ } return blank(); };
 /** Режим входу: гостьова прогулянка — лише долина, нічого з сюжету не записується.
  * Належить вкладці, не всьому браузеру: sessionStorage, а не localStorage, інакше гість в одній
