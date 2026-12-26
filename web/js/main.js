@@ -229,6 +229,7 @@ function begin() {
   persist(); canvas.focus?.();
 }
 $('world').onclick = $('worldM').onclick = () => { if (mode === 'leave') return; if (mode !== 'title') persist(); travel('atlas.html?at=valley'); }; $('start').onclick = begin; $('walk').onclick = () => { enter(true); begin(); };
+$('siteT').onclick = $('siteM').onclick = () => { if (mode === 'leave') return; if (mode !== 'title') persist(); travel('site.html'); };
 
 // ---------- кроки світу ----------
 function sim(dt) {
