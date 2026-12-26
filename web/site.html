@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>LUMI: вхід у світ</title>
+<link rel="stylesheet" href="vendor/fonts/fonts.css">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/icons/180.png"><link rel="icon" href="assets/icons/192.png"><meta name="theme-color" content="#2c2a6b"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LUMI"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}body{color:#fff;font:600 17px/1.5 Nunito,system-ui,sans-serif;background:linear-gradient(#3b2f7d,#8f74c4 42%,#f0b9c9 76%,#ffdcc0);-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+h1,h2{font-family:Philosopher,Georgia,serif;font-weight:700;margin:0}
+a,button{font:inherit;color:inherit}
+button{border:0;cursor:pointer;min-height:48px;border-radius:30px;font-weight:700}button:focus-visible,a:focus-visible{outline:3px solid #ffe08a;outline-offset:3px}
+.wrap{max-width:860px;margin:0 auto;padding:0 20px}
+#hero{position:relative;padding:max(28px,env(safe-area-inset-top)) 0 0}
+#scene{position:relative;width:100%;aspect-ratio:16/10;max-height:70vh;overflow:hidden}
+#scene svg{display:block;width:100%;height:100%}
+#tag{text-align:center;padding:4px 0 10px}
+#tag h1{font-size:clamp(52px,11vw,110px);line-height:.9;color:#fff7e2;text-shadow:0 4px 30px #2a1c6a}
+#tag p{margin:12px auto 0;max-width:30em;font-size:clamp(16px,2vw,20px);text-shadow:0 1px 10px #2a1c6a}
+#cta{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:22px 0 8px}
+#cta .big{background:#ffd778;color:#33205c;font-size:19px;padding:13px 30px;box-shadow:0 6px 26px #ffcf6b55}
+#cta .big:hover{background:#ffe6a6}
+#cta .ghost{background:#ffffff26;border:2px solid #fff7e2a8;color:#fff7e2;font-size:17px;padding:11px 26px}
+#cta .ghost:hover{background:#ffffff40}
+#nav{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:4px 0 36px}
+#nav a{display:inline-block;padding:9px 20px;border-radius:24px;background:#241c5280;text-decoration:none;font-weight:700;font-size:15px}
+#nav a:hover{background:#241c52b0}
+section{padding:26px 0}
+#soon{background:#1a143d80;border-radius:28px 28px 0 0}
+#soon h2{font-size:clamp(24px,4vw,30px);color:#ffe3a1;text-align:center}
+#soon .note{text-align:center;opacity:.8;font-size:15px;margin:8px 0 22px}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+.card{background:#ffffff14;border:1px dashed #ffffff48;border-radius:18px;padding:16px;filter:saturate(.55) brightness(.86);opacity:.8}
+.card b{display:block;font-family:Philosopher,Georgia,serif;font-size:19px;color:#e9e3ff;margin-bottom:6px}
+.card span{display:inline-block;margin-top:10px;font-size:12px;padding:2px 10px;border-radius:12px;background:#ffffff1f;letter-spacing:.02em}
+.card p{margin:0;font-size:14px;line-height:1.4;opacity:.92}
+footer{text-align:center;font-size:13px;opacity:.75;padding:18px 0 max(18px,env(safe-area-inset-bottom))}
+@media(max-width:560px){#cta .big,#cta .ghost{width:100%;text-align:center}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important}}
+.fly{animation:fly 7s ease-in-out infinite}@keyframes fly{50%{transform:translateY(-3%)}}
+</style></head>
+<body>
+<div id="hero">
+  <div id="scene"><svg viewBox="0 0 400 250" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Лумі стоїть на стежці серед трав і кульбаб">
+    <ellipse cx="200" cy="330" rx="340" ry="130" fill="#6fae8b"/><ellipse cx="200" cy="300" rx="300" ry="100" fill="#8fc79a"/>
+    <path d="M225 250C210 236 232 226 216 214C202 204 222 199 208 193" fill="none" stroke="#efe0b8" stroke-width="6" stroke-linecap="round" stroke-dasharray="0.01 10" opacity=".92"/>
+    <g class="fly" style="animation-delay:-1.4s"><circle cx="300" cy="150" r="2.3" fill="#fff7e2"/><circle cx="312" cy="140" r="1.6" fill="#fff7e2" opacity=".8"/><circle cx="292" cy="134" r="1.4" fill="#fff7e2" opacity=".7"/></g>
+    <g class="fly" style="animation-delay:-4s"><circle cx="90" cy="110" r="1.8" fill="#fff7e2" opacity=".85"/></g>
+    <g transform="translate(272 214)"><rect x="-1.6" y="-40" width="3.2" height="40" rx="1.6" fill="#6d9a45"/>
+      <g class="fly" style="animation-delay:-2.6s"><circle r="17" cy="-52" fill="#fdfdfa" opacity=".92"/>
+        <g stroke="#f2f2ec" stroke-width="1.1" stroke-linecap="round">
+          <path d="M0-52 0-69M0-52 12-64M0-52 -12-64M0-52 15-55M0-52 -15-55M0-52 15-49M0-52 -15-49M0-52 9-38M0-52 -9-38M0-52 0-35"/>
+        </g>
+      </g>
+    </g>
+    <g transform="translate(148 220) scale(1.5)">
+      <g fill="#f6efff"><ellipse cx="-7" cy="-27" rx="5" ry="13.5" transform="rotate(-10 -7 -27)"/><ellipse cx="7" cy="-27" rx="5" ry="13.5" transform="rotate(10 7 -27)"/><circle cy="-8" r="14"/><ellipse cx="-6" cy="16.5" rx="6" ry="3.2"/><ellipse cx="6" cy="16.5" rx="6" ry="3.2"/></g>
+      <path fill="#5b49c4" d="M-9-2h18l5.5 21q-14.5 5-29 0z"/>
+      <g fill="#ffc4dc"><ellipse cx="-7" cy="-27" rx="2.1" ry="9" transform="rotate(-10 -7 -27)"/><ellipse cx="7" cy="-27" rx="2.1" ry="9" transform="rotate(10 7 -27)"/></g>
+      <g fill="#33205c"><circle cx="-5.5" cy="-8" r="2.1"/><circle cx="5.5" cy="-8" r="2.1"/></g>
+    </g>
+  </svg></div>
+  <div id="tag" class="wrap"><h1>LUMI</h1><p id="sub">У історії є фінал. У Лумі лишається свій світ. Заходь погуляти, повертайся до своєї історії, зазирай у мапу й спогади — коли захочеш.</p></div>
+  <div id="cta" class="wrap">
+    <button class="big" id="guest">Гуляти безкоштовно</button>
+    <button class="ghost" id="story">Книга I</button>
+  </div>
+  <nav id="nav" class="wrap" aria-label="Світ Лумі">
+    <a href="atlas.html?from=site">Мапа світу</a>
+    <a href="memories.html?from=site">Книга спогадів</a>
+  </nav>
+</div>
+<section id="soon"><div class="wrap">
+  <h2>Що буде далі</h2>
+  <p class="note">Це задумка, не кнопки: тут поки нема куди заходити.</p>
+  <div id="cards"></div>
+</div></section>
+<footer>Локальний прототип LUMI. Працює офлайн, без мережі й акаунтів.</footer>
+<script type="module" src="js/site.js"></script>
+<script type="module" src="js/offline.js"></script>
+</body></html>
