@@ -31,10 +31,15 @@ await runMap({
     // фінал: камера відходить убік, щоб було видно все коло, арку й відображення; пішов далі — повертається
     if (show && Math.hypot(P.x, P.z) > 3) { rig.dist = show.dist; show = null; } if (show && show.t > 0) { show.t -= dt; const k = 1 - Math.exp(-1.4 * dt); rig.dist += (12.5 - rig.dist) * k; rig.pitch += (0.14 - rig.pitch) * k; rig.yaw += Math.atan2(Math.sin(show.yaw - rig.yaw), Math.cos(show.yaw - rig.yaw)) * k; }
   },
-  action: ({ G, P }) => (canNest(G.done, P.surf, !!nest) ? 'Звити гніздо' : G.stone ? 'Покликати' : ''),
+  action: ({ G, P }) => (canNest(G.done, P.surf, P.grounded, !!nest) ? 'Звити гніздо' : G.stone ? 'Покликати' : ''),
   act(X) {
     const { G, view, say, once, P } = X;
-    if (canNest(G.done, P.surf, !!nest)) { nest = [+P.x.toFixed(2), +P.z.toFixed(2)]; Save.storeLakeNest(nest); view.nest(nest); A.sfx.bloom([62, 67, 71]); say('Тут назавжди лишиться гніздо.', 6); return; }
+    if (canNest(G.done, P.surf, P.grounded, !!nest)) {
+      const pos = [+P.x.toFixed(2), +P.z.toFixed(2)];
+      if (Save.storeLakeNest(pos)) { nest = pos; view.nest(nest); A.sfx.bloom([62, 67, 71]); say('Тут назавжди лишиться гніздо.', 6); }
+      else say('Не вдалося зберегти гніздо. Спробуй ще раз.', 5);
+      return;
+    }
     const e = G.call(); if (!e) return; view.ring(e.x, e.y + 0.05, e.z, e.how === 'got' ? TINT[e.g] : '#ffffff', e.how === 'got' ? 9 : 3);
     if (e.how === 'got') { view.rise(e.g, e.g === 2 ? { ...G.star, y: e.y + 0.6 } : e); A.sfx.splash(); A.sfx.bloom(NOTES[e.g]); X.aim({ x: e.x, y: e.y + 2, z: e.z }, 3); say(THANKS[e.g], 5); if (e.open) X.after(5, () => { say('Вода повернула міст. Він веде до арки.', 7); A.sfx.memory(); X.aim({ x: 0, y: 2, z: 27 }, 4); }); }
     if (e.how === 'empty') { A.miss(66); say(e.g ? 'Тут мушлі немає. Глянь з води ще раз: що росте біля неї?' : 'Під цим каменем порожньо. Поглянь у воду поруч.', 4); }
