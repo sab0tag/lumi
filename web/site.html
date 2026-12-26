@@ -34,10 +34,12 @@ button{font-size:19px;background:#fff6e4;border:2px solid #633f85;border-radius:
 #nav a{display:flex;align-items:center;gap:6px;text-decoration:none;min-height:44px}
 #nav a:hover{text-decoration:underline;text-underline-offset:4px}
 #nav svg{width:1.65em;fill:#ffdb92;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
-@media(max-aspect-ratio:7/5){
-  h1 svg{width:64%}
-  #scene img{object-position:78% 5%}
-  .intro{margin-left:0}
+@media(7/6 < aspect-ratio <= 3/2){
+  h1 svg{width:68%}
+  #scene img{object-position:60% 5%}
+  .intro{margin-left:0;width:36%}
+  #cta{max-width:clamp(235px,25vw,310px)}
+  #nav{font-size:clamp(14px,1.28vw,17px);column-gap:.8em}
 }
 @media(max-aspect-ratio:7/6){
   #hero{align-items:start;padding-top:max(4svh,env(safe-area-inset-top));padding-bottom:51svh}
@@ -57,11 +59,15 @@ button{font-size:19px;background:#fff6e4;border:2px solid #633f85;border-radius:
   #cta{gap:6px}
   button{padding:6px;min-height:44px;font-size:17px}
 }
-@media(max-height:540px) and (orientation:landscape){
+@media(max-height:540px) and (aspect-ratio > 7/6){
   #hero{padding-bottom:10px}
-  .intro{width:50%;margin-left:1%}
-  h1 svg{width:47vh}
-  #sub{font-size:19px}
+  .intro{width:41%;margin-left:0}
+  h1 svg{width:min(32vh,66%)}
+  #nav{margin-top:10px}
+  #sub{font-size:17px}
+}
+@media(max-height:540px) and (13/10 <= aspect-ratio <= 7/5){
+  #scene img{object-position:49% 5%}
 }
 #soon{padding:42px 0 12px}
 #soon h2{text-align:center;font:700 30px Philosopher,Georgia,serif}
