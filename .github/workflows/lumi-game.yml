@@ -1,0 +1,29 @@
+name: LUMI game
+on:
+  pull_request:
+    branches:
+      - main
+      - feat/1.1-visual-slice
+      - spike/tech-eval
+      - feat/1.1-review
+      - feat/1.2-phase0-audit
+      - feat/1.2-phase1-prototypes
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - if: hashFiles('package-lock.json') != ''
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
