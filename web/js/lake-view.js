@@ -26,7 +26,9 @@ const MARK = [ // гриб, кущ-куля, вежа з камінців, ви�
   () => merge([cyl(0.05, 0.07, 2, '#5d9b63', 0, 0.95, 0, 6), ...Array.from({ length: 10 }, (_, i) => ball(0.2, '#ffcf4a', Math.cos(i * 0.628) * 0.52, 2.05 + Math.sin(i * 0.628) * 0.52, 0.1, 1.15, 1.15, 0.35)), ball(0.36, '#8a5a3c', 0, 2.05, 0.16, 1, 1, 0.4), ball(0.3, '#5d9b63', 0.3, 0.8, 0, 1.2, 0.3, 0.6)]),
   () => merge([paint(new THREE.ConeGeometry(0.85, 1.9, 9).translate(0, 0.95, 0), '#dcb878'), cyl(0.9, 0.9, 0.12, '#b98d54', 0, 0.35, 0), ball(0.14, '#ff9ec4', 0, 1.98, 0)]),
 ];
-/** Гніздо: перший постійний слід гравця у світі. Сплетений обідок і троє яєць, лише примітиви, без моделі. */
+/** Гніздо: перший постійний слід гравця у світі. Сплетений обідок і троє яєць, лише примітиви, без моделі.
+ * NEST_LIFT піднімає його над килимом трави: без цього в густих місцях берега гніздо тоне в стеблах. */
+const NEST_LIFT = 0.3;
 const nestGeo = () => merge([
   paint(new THREE.TorusGeometry(0.46, 0.16, 8, 20).rotateX(Math.PI / 2).translate(0, 0.14, 0), '#9c7248'),
   ball(0.4, '#7a5636', 0, 0.02, 0, 1, 0.5, 1),
@@ -93,7 +95,7 @@ export function buildLake(scene, { level, Q, G }) {
     reset(G) { lost.forEach((q, i) => { q.t = G.got[i] ? 99 : 0; }); grow = G.open ? 1 : 0; k0.fill(0).forEach((_, i) => { k0[i] = i < G.planks ? 1 : 0; }); fill.value = G.done ? 1 : 0; full = G.done ? 1 : 0; bloom = G.done ? 60 : 0; petals(bloom); },
     rise(i, p) { lost[i].t = 0; lost[i].from = { x: p.x, y: p.y, z: p.z }; },
     /** pos — [x, z] гнізда або null, поки його ще не поставили. Місце не рухається, тож достатньо виставити раз. */
-    nest(pos) { if (!pos) { nestPair.forEach((o) => { o.visible = false; }); return; } const y = W.terrainRaw(pos[0], pos[1]); nestPair.forEach((o) => { o.visible = true; o.position.set(pos[0], y, pos[1]); }); },
+    nest(pos) { if (!pos) { nestPair.forEach((o) => { o.visible = false; }); return; } const y = W.terrainRaw(pos[0], pos[1]) + NEST_LIFT; nestPair.forEach((o) => { o.visible = true; o.position.set(pos[0], y, pos[1]); }); },
     ring(x, y, z, color = '#ffffff', big = 4, sec = 1.6) { const r = waves[wi++ % waves.length]; Object.assign(r, { t: 0, big, sec }); r.m.position.set(x, Math.max(0.03, y), z); r.m.material.color.set(color); },
     draw(G, cam, t, dt, X) {
       // камера не пірнає: під водою лежать перевернуті копії, і казка б зламалася
