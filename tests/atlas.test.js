@@ -15,5 +15,5 @@ test('мапа світу: відкрито лише те, до чого дій�
 test('мапа світу: де вже були, туди можна, навіть якщо долину почато знову', () => assert.deepEqual(see(sanitize(null), ['forest']).slice(0, 3).map((p) => p.state), ['open', 'done', 'open']));
 test('гра працює без мережі: перелік файлів свіжий, зовнішніх адрес немає', () => {
   assert.ok(fresh(), 'перелік застарів: npm run offline');
-  for (const f of ['index', 'forest', 'map', 'atlas']) assert.doesNotMatch(fs.readFileSync(new URL(`../web/${f}.html`, import.meta.url), 'utf8').replaceAll('http://www.w3.org', ''), /(src|href|:)\s*=?\s*"https?:/, f);
+  for (const f of ['index', 'forest', 'map', 'atlas', 'site', 'memories']) assert.doesNotMatch(fs.readFileSync(new URL(`../web/${f}.html`, import.meta.url), 'utf8').replaceAll('http://www.w3.org', ''), /(src|href|:)\s*=?\s*"https?:/, f);
 });

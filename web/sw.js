@@ -1,11 +1,13 @@
 // Гра без мережі. Поки мережа є, файли завжди свіжі з сервера; коли її немає — із запасу на пристрої.
 // Перелік між позначками складає `npm run offline`; без нього тести не пройдуть.
 /* files:start */
-const VERSION = 'f97aed7e76c3';
+const VERSION = '96fe6b176c1c';
 const FILES = [
  "assets/beasts-lo.glb",
  "assets/beasts.glb",
  "assets/bunny.glb",
+ "assets/cover-tall.jpg",
+ "assets/cover-wide.jpg",
  "assets/factory/lotus.glb",
  "assets/factory/owl.glb",
  "assets/homes-lo.glb",
@@ -77,6 +79,7 @@ const FILES = [
  "js/biome.js",
  "js/bunny.js",
  "js/camera.js",
+ "js/catalog.js",
  "js/chapter-view.js",
  "js/chapter.js",
  "js/config.js",
@@ -112,6 +115,7 @@ const FILES = [
  "js/lush.js",
  "js/main.js",
  "js/map-shell.js",
+ "js/memories.js",
  "js/mission.js",
  "js/nature.js",
  "js/offline.js",
@@ -126,6 +130,8 @@ const FILES = [
  "js/road.js",
  "js/save.js",
  "js/scenery.js",
+ "js/site-access.js",
+ "js/site.js",
  "js/slice-heights.js",
  "js/slice-play.js",
  "js/slice-world.js",
@@ -144,6 +150,8 @@ const FILES = [
  "js/world.js",
  "manifest.webmanifest",
  "map.html",
+ "memories.html",
+ "site.html",
  "vendor/fonts/OFL.txt",
  "vendor/fonts/fonts.css",
  "vendor/fonts/nunito-500-700-cyrillic.woff2",

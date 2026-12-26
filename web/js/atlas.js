@@ -1,6 +1,7 @@
 // Мапа світу: сім місцевостей і дорога між ними. Без рушія, тож відкривається одразу; малюнки — прості SVG.
 import * as Save from './save.js';
 import { road, atlas, current } from './road.js';
+import { placeById } from './catalog.js';
 import { ready } from './offline.js';
 const $ = (id) => document.getElementById(id), at = new URLSearchParams(location.search).get('at');
 // місця у відсотках екрана: [широкий екран, високий екран]
@@ -21,7 +22,7 @@ const LOCK = (c, d) => `<svg class="badge" viewBox="0 0 48 56" aria-hidden="true
 const LUMI = '<g transform="translate(34 42) scale(.62)"><g fill="#f6efff"><ellipse cx="21" cy="15" rx="6" ry="16" transform="rotate(-9 21 15)"/><ellipse cx="39" cy="15" rx="6" ry="16" transform="rotate(9 39 15)"/><circle cx="30" cy="38" r="16.500"/><ellipse cx="22" cy="77" rx="7" ry="3.600"/><ellipse cx="38" cy="77" rx="7" ry="3.600"/></g><path fill="#5b49c4" d="M19 50h22l7 26q-18 6-36 0z"/><g fill="#ffc4dc"><ellipse cx="21" cy="15" rx="2.600" ry="10.500" transform="rotate(-9 21 15)"/><ellipse cx="39" cy="15" rx="2.600" ry="10.500" transform="rotate(9 39 15)"/></g><g fill="#33205c"><circle cx="24" cy="38" r="2.600"/><circle cx="36" cy="38" r="2.600"/></g></g>';
 const STATE = { done: 'Пройдено', on: 'Триває', open: 'Можна йти', shut: 'Зачинено', soon: 'Скоро' };
 const places = atlas(Save.load(), road(), Save.isGuest() ? 'guest' : 'story'), here = places.find((p) => p.id === at && !['shut', 'soon'].includes(p.state)) ?? current(places);
-$('isles').innerHTML = places.map((p, i) => `<li class="${p.state}" style="--d:${-i * 0.9}s"><button data-id="${p.id}" aria-label="${p.name}: ${STATE[p.state].toLowerCase()}"><span class="art"><svg class="land" viewBox="0 0 200 146" aria-hidden="true">${LAND[p.id]}${p === here ? LUMI : ''}</svg>${p.state === 'shut' ? LOCK('#ffc95f', '#6b4a1c') : p.state === 'soon' ? LOCK('#b9b3d6', '#4a4270') : ''}</span><span class="nm">${p.name}</span><span class="st">${STATE[p.state]}</span></button></li>`).join('');
+$('isles').innerHTML = places.map((p, i) => `<li class="${p.state}" style="--d:${-i * 0.9}s"><button data-id="${p.id}" aria-label="${p.name}: ${STATE[p.state].toLowerCase()}"><span class="art"><svg class="land" viewBox="0 0 200 146" aria-hidden="true">${LAND[p.id]}${p === here ? LUMI : ''}</svg>${p.state === 'shut' ? LOCK('#ffc95f', '#6b4a1c') : p.state === 'soon' ? LOCK('#b9b3d6', '#4a4270') : ''}</span><span class="nm">${p.name}</span><span class="st">${STATE[p.state]}</span></button>${placeById(p.id) ? `<a class="mem" href="memories.html?place=${p.id}&from=atlas" aria-label="Спогади: ${p.name}">Спогади</a>` : ''}</li>`).join('');
 const tip = (t) => { $('tip').textContent = t; }, li = [...$('isles').children]; tip('Торкнися острова, куди хочеш піти.');
 /** Дорога: золота там, де вже можна йти, бліда — далі. */
 function lay() {
