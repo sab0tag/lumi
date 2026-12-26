@@ -26,6 +26,15 @@ const MARK = [ // гриб, кущ-куля, вежа з камінців, ви�
   () => merge([cyl(0.05, 0.07, 2, '#5d9b63', 0, 0.95, 0, 6), ...Array.from({ length: 10 }, (_, i) => ball(0.2, '#ffcf4a', Math.cos(i * 0.628) * 0.52, 2.05 + Math.sin(i * 0.628) * 0.52, 0.1, 1.15, 1.15, 0.35)), ball(0.36, '#8a5a3c', 0, 2.05, 0.16, 1, 1, 0.4), ball(0.3, '#5d9b63', 0.3, 0.8, 0, 1.2, 0.3, 0.6)]),
   () => merge([paint(new THREE.ConeGeometry(0.85, 1.9, 9).translate(0, 0.95, 0), '#dcb878'), cyl(0.9, 0.9, 0.12, '#b98d54', 0, 0.35, 0), ball(0.14, '#ff9ec4', 0, 1.98, 0)]),
 ];
+/** Гніздо: перший постійний слід гравця у світі. Сплетений обідок і троє яєць, лише примітиви, без моделі.
+ * NEST_LIFT піднімає його над килимом трави: без цього в густих місцях берега гніздо тоне в стеблах. */
+const NEST_LIFT = 0.3;
+const nestGeo = () => merge([
+  paint(new THREE.TorusGeometry(0.46, 0.16, 8, 20).rotateX(Math.PI / 2).translate(0, 0.14, 0), '#9c7248'),
+  // Основа заходить у ґрунт і тримає обідок над травою навіть на схилі.
+  cyl(0.52, 0.34, NEST_LIFT + 0.32, '#7a5636', 0, -NEST_LIFT / 2 - 0.04, 0, 20),
+  ball(0.12, '#cfe8f0', -0.14, 0.2, 0.08), ball(0.12, '#d8ecec', 0.13, 0.19, -0.09), ball(0.12, '#e3f1e0', 0.02, 0.21, 0.13),
+]);
 const starShape = () => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r = i % 2 ? 0.27 : 0.62; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); } return new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 2 }).translate(0, 0.62, -0.06); };
 const ITEM = [
   () => merge([ball(0.44, '#ffdf7a', 0, 0.46, 0, 1, 1.02, 1), cyl(0.15, 0.2, 0.4, '#bff0ea', 0, 1.02, 0), cyl(0.17, 0.17, 0.2, '#a5714e', 0, 1.28, 0), ball(0.17, '#ffffff', -0.17, 0.62, 0.32, 0.6, 1, 0.5)]),
@@ -56,6 +65,7 @@ export function buildLake(scene, { level, Q, G }) {
   const twins = lush.planted.filter((o) => o.isInstancedMesh && o.material.colorWrite && (o.castShadow || o.material.map === TEX.raceme)).map((o) => { const s = o.material, leaf = !!s.userData.depth, m = leaf ? mirrorMat({ billboard: true, side: THREE.DoubleSide, map: s.map, vc: false, grow: 0.62, sss: 0.4 }) : s.map ? mirrorMat({ map: s.map, vc: false, side: THREE.DoubleSide }) : mm, q = new THREE.InstancedMesh(o.geometry, m, o.instanceMatrix.count); q.instanceMatrix = o.instanceMatrix; q.instanceColor = o.instanceColor; q.boundingSphere = o.boundingSphere; q.frustumCulled = o.frustumCulled; under.add(q); return [o, q]; });
   crowd(reedGeo(), W.REEDS, mat({ side: THREE.DoubleSide, wind: 0.13, flat: true, sss: 0.5 })); crowd(paint(new THREE.IcosahedronGeometry(1, 1).scale(1, 0.7, 0.85), '#b8adc2'), W.ROCKS);
   W.MARKS.forEach((m) => both(MARK[m.k](), m.x, m.y, m.z, m.a));
+  const nestPair = both(nestGeo()); nestPair.forEach((o) => { o.visible = false; });
   const stone = merge([cyl(W.STONE.r, W.STONE.r + 0.12, 0.5, '#e6dcea', 0, W.STONE.h - 0.25, 0, 20), paint(new THREE.TorusGeometry(W.STONE.r - 0.16, 0.05, 6, 28).rotateX(Math.PI / 2).translate(0, W.STONE.h, 0), '#9d8fb8'), paint(new THREE.CylinderGeometry(W.STONE.r, W.STONE.skirt, W.STONE.h + 0.1, 18, 1, true).translate(0, W.STONE.h / 2 - 0.1, 0), '#9cc0a4')]); W.STONES.forEach((s) => both(stone, s.x, s.top - W.STONE.h, s.z));
   both(merge([cyl(W.DAIS.r, W.DAIS.r + 0.1, 0.4, '#e6dcea', 0, W.DAIS.h - 0.2, 0, 28), paint(new THREE.CylinderGeometry(W.DAIS.r, W.DAIS.r + 0.55, W.DAIS.h + 0.1, 24, 1, true).translate(0, W.DAIS.h / 2 - 0.1, 0), '#9cc0a4')])); const archM = mat({ std: true, detail: 'rock', rim: 0.3 }); both(archGeo(), 0, 0, 0, 0, archM);
   // небо однакове вгорі й унизу, тому воно теж «відбивається» без другого рендеру
@@ -85,6 +95,8 @@ export function buildLake(scene, { level, Q, G }) {
     /** Після завантаження: повернуте вже на арці, дошки й лотоси — як були. */
     reset(G) { lost.forEach((q, i) => { q.t = G.got[i] ? 99 : 0; }); grow = G.open ? 1 : 0; k0.fill(0).forEach((_, i) => { k0[i] = i < G.planks ? 1 : 0; }); fill.value = G.done ? 1 : 0; full = G.done ? 1 : 0; bloom = G.done ? 60 : 0; petals(bloom); },
     rise(i, p) { lost[i].t = 0; lost[i].from = { x: p.x, y: p.y, z: p.z }; },
+    /** pos — [x, z] гнізда або null, поки його ще не поставили. Місце не рухається, тож достатньо виставити раз. */
+    nest(pos) { if (!pos) { nestPair.forEach((o) => { o.visible = false; }); return; } const y = W.terrainRaw(pos[0], pos[1]) + NEST_LIFT; nestPair.forEach((o) => { o.visible = true; o.position.set(pos[0], y, pos[1]); }); },
     ring(x, y, z, color = '#ffffff', big = 4, sec = 1.6) { const r = waves[wi++ % waves.length]; Object.assign(r, { t: 0, big, sec }); r.m.position.set(x, Math.max(0.03, y), z); r.m.material.color.set(color); },
     draw(G, cam, t, dt, X) {
       // камера не пірнає: під водою лежать перевернуті копії, і казка б зламалася
