@@ -23,10 +23,26 @@ export const SOON = [
   { id: 'night', name: 'Країна тихої ночі', tease: 'Там сяють квіти.' },
   { id: 'heart', name: 'Серце світу', tease: 'Там зберуться всі друзі.' },
 ];
+/** canEnter(id, save, mode) → чи можна зайти на мапу зараз: { allowed, reason }.
+ * save = { valley, stops } — те саме, що atlas() уже отримує як аргументи.
+ * mode: 'story' (звичайний) або 'guest' (гостьова прогулянка: лише долина, без запису прогресу).
+ * Право на контент (доступ узагалі), прогрес глави (done) і режим входу (mode) розведені навмисно:
+ * тут єдине місце, де вони сходяться в рішення «пустити чи ні». */
+export function canEnter(stopId, save, mode = 'story') {
+  if (stopId === 'valley') return { allowed: true, reason: 'valley' };
+  if (mode === 'guest') return { allowed: false, reason: 'guest-locked' };
+  const { valley, stops } = save, i = stops.findIndex((s) => s.id === stopId);
+  if (i < 0) return { allowed: false, reason: 'locked' };
+  const s = stops[i];
+  if (s.done) return { allowed: true, reason: 'done' };
+  if (s.seen) return { allowed: true, reason: 'seen' };
+  const prevDone = i === 0 ? Mission.storyDone(valley) : stops[i - 1].done;
+  return prevDone ? { allowed: true, reason: 'next-in-order' } : { allowed: false, reason: 'locked' };
+}
 /** Мапа світу. state: done — пройдено, on — уже почато, open — можна йти, shut — спершу треба пройти попередню, soon — ще не зроблено. */
-export function atlas(valley, stops) {
+export function atlas(valley, stops, mode = 'story') {
   const vDone = Mission.storyDone(valley), all = [{ id: 'valley', name: Mission.VALLEY.name, url: 'index.html?from=atlas', state: vDone ? 'done' : valley.visits > 0 ? 'on' : 'open' }];
-  for (const s of stops) { const prev = all.at(-1), can = s.seen || (s.open && prev.state === 'done'); all.push({ id: s.id, name: s.name, url: link(s, 'atlas'), state: s.done ? 'done' : s.seen ? 'on' : can ? 'open' : 'shut', after: prev.name }); }
+  for (const s of stops) { const prev = all.at(-1), { allowed, reason } = canEnter(s.id, { valley, stops }, mode); all.push({ id: s.id, name: s.name, url: link(s, 'atlas'), state: !allowed ? 'shut' : s.done ? 'done' : s.seen ? 'on' : 'open', after: prev.name, reason }); }
   return [...all, ...SOON.map((s) => ({ ...s, state: 'soon' }))];
 }
 /** Де на мапі стоїть Лумі, якщо не сказано інакше: перша місцевість, яку можна пройти, а коли пройдено все — долина. */

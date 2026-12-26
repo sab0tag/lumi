@@ -48,6 +48,10 @@ function showQuality() { for (const b of document.querySelectorAll('#gfx button'
 for (const b of document.querySelectorAll('#gfx button')) b.onclick = () => { choice = b.dataset.q; saveChoice(choice); res = 1; ups = 0; setQuality(choice === 'auto' ? guess(gpu, H.touch) : choice); };
 
 // ---------- стан ----------
+// Прапорець гостя — властивість сеансу, що переживає перезавантаження. Відновлює його лише повернення з атласа
+// (нижче, за ?from); будь-яке інше свіже завантаження показує титул зі walking=false, тож і прапорець тут
+// приводимо до того самого — інакше він лишається «1» без жодної активної прогулянки.
+if (!new URLSearchParams(location.search).has('from') && Save.isGuest()) Save.setGuest(false);
 let S = Save.load(), P = createPlayer(), t = 0, mode = 'title', duet = null, finaleT = -1, wake = 0, saveT = 0, hintT = 0, savedOk = true, dawn = 0, walking = false, eveT = -1;
 const flash = {}, near = { kind: null }, rest = [0, 1, 2, 3].map(() => ({ r: 0, to: 0, wave: 0, sec: 6 })), hints = new Set();
 const awakened = () => S.stones.length, count = () => awakened() + (S.finale ? 1 : 0);
@@ -213,7 +217,8 @@ $('sleep').onclick = evening; $('menuB').onclick = () => menu(!paused()); $('res
 $('prog').onclick = (e) => { const r = way.find((q) => q.id === e.target.dataset?.go); if (r && mode === 'play') { menu(false); leave(r); } };
 $('wipeY').onclick = () => { const m = S.mute; S = Save.wipe(); way = Road.road(); S.mute = m; P = createPlayer(); hints.clear(); duet = null; voice.stop(); fullT = finaleT = -1; H.finale(false); $('veil').className = ''; H.duetOpen(false); born.length = 0; applyState(); menu(false); begin(); };
 /** Вибір режиму до початку гри: кожен має власне збереження, звук спільний. */
-function enter(walk) { const m = S.mute; walking = walk; S = Save.load(walk ? 'walk' : 'story'); S.mute = m; P = createPlayer(); voice.stop(); fullT = -1; if (!walk) place(); hints.clear(); quiet.clear(); born.length = 0; resetToys(); toys.clear(); toys.root.visible = walk; factory.show.lotus = factory.show.owl = walk ? 1 : 0; wake = 0; eveT = -1; H.say('', '', 0, true); applyState(); }
+/** Явний вхід у режим: лише тут змінюється walking, і лише тут прапорець гостя записується в сховище. */
+function enter(walk) { const m = S.mute; walking = walk; Save.setGuest(walk); S = Save.load(walk ? 'walk' : 'story'); S.mute = m; P = createPlayer(); voice.stop(); fullT = -1; if (!walk) place(); hints.clear(); quiet.clear(); born.length = 0; resetToys(); toys.clear(); toys.root.visible = walk; factory.show.lotus = factory.show.owl = walk ? 1 : 0; wake = 0; eveT = -1; H.say('', '', 0, true); applyState(); }
 function toTitle() { persist(); enter(false); input.clear(); mode = 'title'; document.body.className = 'ready'; $('veil').className = ''; A.pause(true); $('start').textContent = S.visits ? 'Повернутися' : 'Прокинутися'; $('walk').focus(); }
 function begin() {
   voice.mute(S.mute); voice.prime();
@@ -347,7 +352,7 @@ function place() { if (!S.pos || !S.visits) return; const h = W.groundAt(S.pos[0
 place(); if (/swiftshader|llvmpipe|software/i.test(gpu)) $('note').textContent = 'Цей браузер малює гру без відеокарти, тому вона буде повільною. Спробуй відкрити її у Firefox.';
 setQuality(level); addEventListener('resize', resize); performance.measure('світ', 'build');
 soundUi(() => ({ ...moves.report(input), ...Load.stats })); applyState(); Load.progress(0.55); await Load.breathe(); bunny.root.visible = bunny.cape.visible = contact.visible = spark.visible = treeBeam.m.visible = orbBeam.m.visible = true; gate.open.value = 1; await Load.warm(gl, scene, () => { cam.updateMatrixWorld(); gl.setRenderTarget(post.main); gl.render(scene, cam); }, (k) => Load.progress(0.55 + k * 0.43)); treeBeam.m.visible = orbBeam.m.visible = toys.root.visible = false; gate.open.value = 0; view(0.001); Load.progress(1); await Load.breathe(); Load.done(); $('mute').textContent = S.mute ? 'Увімкнути звук' : 'Вимкнути звук'; $('start').textContent = S.visits ? 'Повернутися' : 'Прокинутися'; $('start').disabled = $('walk').disabled = false; document.body.className = 'ready';
-if (new URLSearchParams(location.search).has('from')) { history.replaceState(null, '', location.pathname); if (S.visits) { begin(); P.yaw = rig.yaw = W.GATE.yaw; } }
+if (new URLSearchParams(location.search).has('from')) { history.replaceState(null, '', location.pathname); if (Save.isGuest()) enter(true); if (S.visits) { begin(); P.yaw = rig.yaw = W.GATE.yaw; } }
 addEventListener('visibilitychange', () => { if (document.hidden) { voice.stop(); if (mode !== 'title') persist(); A.pause(true); } else if (!paused()) A.pause(false); }); addEventListener('pagehide', () => { if (mode !== 'title') persist(); });
 requestAnimationFrame((n) => { last = n; frame(n); });
 // Для автоматичних перевірок: покроковий світ без очікування реального часу.

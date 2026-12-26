@@ -30,3 +30,12 @@ export const storeMap = (id, s) => { try { localStorage.setItem(slot(id), JSON.s
 export const wipeMap = (id) => { try { localStorage.removeItem(slot(id)); } catch { /* сховище недоступне */ } };
 export const loadForest = () => loadMap('forest', forestState);
 export const wipe = () => { MAPS.forEach(wipeMap); try { localStorage.removeItem(KEY); } catch { /* сховище недоступне */ } return blank(); };
+/** Режим входу: гостьова прогулянка — лише долина, нічого з сюжету не записується.
+ * Належить вкладці, не всьому браузеру: sessionStorage, а не localStorage, інакше гість в одній
+ * вкладці замикає штатну гру в іншій і навпаки. Стара версія писала прапорець у спільний localStorage —
+ * цей застарілий ключ лише прибираємо, а не всиновлюємо: сам факт його існування нікого не робить
+ * гостем заднім числом, а чинна сесія вкладки (якщо вона вже є в sessionStorage) лишається як є. */
+const GUEST_KEY = 'lumi.guest.v1';
+const dropOldGuest = () => { try { if (localStorage.getItem(GUEST_KEY) !== null) localStorage.removeItem(GUEST_KEY); } catch { /* сховище недоступне */ } };
+export const isGuest = () => { dropOldGuest(); try { return sessionStorage.getItem(GUEST_KEY) === '1'; } catch { return false; } };
+export const setGuest = (v) => { dropOldGuest(); try { v ? sessionStorage.setItem(GUEST_KEY, '1') : sessionStorage.removeItem(GUEST_KEY); } catch { /* сховище недоступне */ } };
