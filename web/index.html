@@ -1,5 +1,9 @@
 <!DOCTYPE html>
 <html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- Гостьова прогулянка з сайту: титул не повинен промайнути жодним кадром, навіть поки js/main.js ще
+     вантажить моделі. Синхронний класичний скрипт (не module, той відкладений) ставить клас до першого
+     малювання; ключ сховища дублює GUEST_KEY із save.js, бо сюди ES-модуль імпортувати не можна. -->
+<script>if (new URLSearchParams(location.search).has('from') && sessionStorage.getItem('lumi.guest.v1') === '1') document.documentElement.className = 'walkentry';</script>
 <title>LUMI</title>
 <meta name="claude:search" content="LUMI: a small 3D fantasy exploration game in Ukrainian, playable prototype. You are a bunny in a cape who runs, glides and flies over a sleeping floating valley, plays musical duets with singing stones, and brings colour, water and flowers back to the world. Dreamy dusk that turns to golden morning, in the spirit of cosy exploration games.">
 <link rel="stylesheet" href="vendor/fonts/fonts.css">
@@ -10,6 +14,7 @@
 button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px}button:focus-visible{outline:3px solid #ffe08a;outline-offset:3px}[hidden]{display:none!important}
 h1,h2,#sayT{font-family:Philosopher,Georgia,serif;margin:0;font-weight:700}
 #title{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;text-align:center;padding:24px 20px max(9vh,calc(28px + env(safe-area-inset-bottom)));background:linear-gradient(#1a143d00 40%,#1a143dcc);transition:opacity .8s,visibility .8s}
+.walkentry #title{opacity:0!important;visibility:hidden!important;transition:none!important}
 #title h1{font-size:clamp(84px,17vw,190px);line-height:.86;text-shadow:0 4px 40px #2a1c6a;color:#fff7e2}#title #note{font-size:16px;margin:14px 0 0}#note:empty{display:none}#title p{margin:14px 0 26px;font-size:clamp(17px,2.2vw,22px);text-shadow:0 1px 12px #1a143d;max-width:34em}
 .big{background:#ffd778;color:#33205c;font-weight:700;font-size:20px;padding:14px 38px;border-radius:40px;box-shadow:0 6px 30px #ffcf6b66}.big:hover{background:#ffe6a6}.big:disabled{background:#8d84c4;color:#fff;box-shadow:none;cursor:default}
 #more{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:14px}#walk,#world,#siteT{padding:11px 28px;border-radius:32px;background:#ffffff2e;border:2px solid #fff7e2b0;color:#fff7e2;font-weight:700;font-size:18px}#walk:hover,#world:hover,#siteT:hover{background:#ffffff4a}#walk:disabled{visibility:hidden}#veil{position:fixed;inset:0;background:#14103a;opacity:0;pointer-events:none;transition:opacity 1.1s}#veil.on{opacity:1}#menu #sleep{display:none;background:#6d58d6}.walk #menu #sleep{display:inline-block}.walk #menu #wipe,.walk #top,.walk #say,.walk #act,.walk #wings{display:none}
