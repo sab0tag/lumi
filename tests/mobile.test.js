@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { runInNewContext } from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { prepareOffline, VERSION } from '../web/js/offline.js';
 
@@ -41,4 +42,19 @@ test('Зони дотику та вихід за межами прокручув
   }
   assert.match(page('index'), /id="resume".*<div id="menuBody">/);
   assert.match(page('index'), /#menuBody\{[^}]*overflow:auto/);
+});
+
+test('сервіс-воркер відповідає на offline-ready за фактичним вмістом кешу', async () => {
+  const handlers = {}, scope = 'https://example.org/game/';
+  const self = { registration: { scope }, addEventListener(type, fn) { handlers[type] = fn; } };
+  const files = runInNewContext(readFileSync(new URL('../web/sw.js', import.meta.url), 'utf8') + '\nFILES.slice()', {
+    self, URL, caches: { open: async () => ({ keys: async () => files.map((f) => ({ url: new URL(f, scope).href })) }) },
+  });
+  for (const expected of [true, false]) {
+    let reply, pending;
+    handlers.message({ data: 'offline-ready', ports: [{ postMessage(value) { reply = value; } }], waitUntil(p) { pending = p; } });
+    await pending;
+    assert.equal(reply, expected);
+    files.pop();
+  }
 });
