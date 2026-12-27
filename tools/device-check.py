@@ -1,6 +1,6 @@
 """Замір гри на різних пристроях. Звіти: docs/perf/*.json, підсумок друкується таблицею.
 python3 tools/device-check.py                 — роздає гру в домашній мережі; відкрий надруковану адресу на ноутбуці чи телефоні
-python3 tools/device-check.py firefox [назва] — замір тут, у Firefox без вікна (FIREFOX=/шлях/до/firefox); WEB=тека — інша версія гри"""
+python3 tools/device-check.py firefox [назва] — замір тут, у Firefox без вікна (FIREFOX=/шлях/до/firefox); WEB=тека — інша версія гри, PAGE=lab.html — сцена-прототип"""
 import sys,os,json,re,threading,http.server,functools,subprocess,tempfile,shutil,glob,socket,time
 root=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); web=os.environ.get('WEB') or root+'/web'; local=len(sys.argv)>1 and sys.argv[1]=='firefox'; name=sys.argv[2] if len(sys.argv)>2 else None; out=os.environ.get('OUT') or root+'/docs/perf'; got=threading.Event(); last={}
 def table(R):
@@ -26,5 +26,5 @@ if not local:
 threading.Thread(target=s.serve_forever,daemon=True).start(); l0=os.getloadavg()[0]
 ff=os.environ.get('FIREFOX') or '/Applications/Firefox.app/Contents/MacOS/firefox'; d=tempfile.mkdtemp()
 open(d+'/user.js','w').write('user_pref("privacy.reduceTimerPrecision",false);user_pref("browser.shell.checkDefaultBrowser",false);user_pref("datareporting.policy.dataSubmissionEnabled",false);user_pref("app.update.enabled",false);user_pref("browser.startup.homepage_override.mstone","ignore");')
-p=subprocess.Popen([ff,'-headless','-no-remote','-profile',d,f'http://127.0.0.1:{s.server_port}/?bench&'+os.environ.get('ARGS','')],env={**os.environ,'MOZ_HEADLESS_WIDTH':'1280','MOZ_HEADLESS_HEIGHT':'805'},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+p=subprocess.Popen([ff,'-headless','-no-remote','-profile',d,f'http://127.0.0.1:{s.server_port}/'+os.environ.get('PAGE','')+'?bench&'+os.environ.get('ARGS','')],env={**os.environ,'MOZ_HEADLESS_WIDTH':'1280','MOZ_HEADLESS_HEIGHT':'805'},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 ok=got.wait(150); p.terminate(); p.wait(15); shutil.rmtree(d,ignore_errors=True); print('навантаження',last.get('load') if ok else 'немає звіту'); sys.exit(not ok or 'error' in last)

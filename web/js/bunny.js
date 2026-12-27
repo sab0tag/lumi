@@ -13,18 +13,18 @@ const capeTex = canvasTex(512, (g, s) => {
 });
 /** Накидка: справжня тканина на пружинах. Коли крила розкриті, тягнеться до форми крила. */
 class Cape {
-  constructor() {
-    const X = this.X = 13, Y = this.Y = 9, n = X * Y, g = new THREE.BufferGeometry(), uv = [], id = []; this.n = n; this.p = new Float32Array(n * 3); this.o = new Float32Array(n * 3); this.t = new Float32Array(n * 3);
+  constructor(v2) {
+    this.v2 = v2; const X = this.X = 13, Y = this.Y = 9, n = X * Y, g = new THREE.BufferGeometry(), uv = [], id = []; this.n = n; this.p = new Float32Array(n * 3); this.o = new Float32Array(n * 3); this.t = new Float32Array(n * 3);
     for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) { uv.push(i / (X - 1), 1 - j / (Y - 1)); if (i < X - 1 && j < Y - 1) { const k = j * X + i; id.push(k, k + 1, k + X, k + 1, k + X + 1, k + X); } }
     g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setIndex(id);
-    this.mat = mat({ std: true, rough: 0.72, vc: false, map: capeTex, detail: 'cloth', clothUV: true, alive: true, rim: 0.35, side: THREE.DoubleSide, sss: 0.35, fragment: 'if(!gl_FrontFacing)gl_FragColor.rgb*=vec3(.95,.72,1.05);' }); this.m = new THREE.Mesh(g, this.mat); this.m.frustumCulled = false; this.m.castShadow = this.m.receiveShadow = true;
+    this.mat = mat({ std: true, rough: 0.72, vc: false, map: v2 ? capeTex2() : capeTex, detail: 'cloth', clothUV: true, alive: true, rim: 0.35, side: THREE.DoubleSide, sss: 0.35, fragment: 'if(!gl_FrontFacing)gl_FragColor.rgb*=vec3(.95,.72,1.05);' }); this.m = new THREE.Mesh(g, this.mat); this.m.frustumCulled = false; this.m.castShadow = this.m.receiveShadow = true;
     const L = (i, j, a, b) => { const A = this.shape(i / (X - 1), j / (Y - 1), 0, 0, 0), B = this.shape(a / (X - 1), b / (Y - 1), 0, 0, 0), C = this.shape(i / (X - 1), j / (Y - 1), 1, 0, 0), D = this.shape(a / (X - 1), b / (Y - 1), 1, 0, 0), d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); this.c.push([j * X + i, b * X + a, d(A, B), d(C, D)]); }; this.c = [];
     for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) { if (i < X - 1) L(i, j, i + 1, j); if (j < Y - 1) L(i, j, i, j + 1); if (i < X - 1 && j < Y - 1) { L(i, j, i + 1, j + 1); L(i + 1, j, i, j + 1); } if (j < Y - 2) L(i, j, i, j + 2); }
     this.v = new THREE.Vector3(); this.first = true; this.acc = 0;
   }
   /** Форма в координатах тіла: w=0 — спокій на спині, w=1 — крила. */
   shape(u, v, w, flap, t) {
-    const s = u * 2 - 1, a = s * (1.75 - v * 0.35), R = 0.215 + v * 0.36, x0 = Math.sin(a) * R, y0 = 0.765 - v * 0.62, z0 = -Math.cos(a) * R * 1.05 - 0.02; if (!w) return [x0, y0, z0];
+    const s = u * 2 - 1, a = s * (this.v2 ? 2.02 - v * 0.16 : 1.75 - v * 0.35), R = this.v2 ? 0.262 + v * 0.27 : 0.215 + v * 0.36, x0 = Math.sin(a) * R, y0 = 0.765 - v * 0.62, z0 = -Math.cos(a) * R * 1.05 - 0.02; if (!w) return [x0, y0, z0];
     const au = Math.abs(s), span = 1.5, scal = 0.1 * Math.abs(Math.sin(u * 15.7)) * v, wx = s * span * (1 - 0.16 * v), wz = -0.17 - au * au * 0.42 - v * (0.98 - au * 0.62) + scal, wy = 0.74 + (1 - flap * 2.7) * au * au * 0.3 - Math.sin(v * 2.4) * 0.09 * (1 - au * 0.5) + Math.sin(t * 6 + au * 4 - v * 3) * 0.02 * v; // тут y — уперед-вгору тіла
     const top = v === 0 && au < 0.35; return [top ? x0 : wx, top ? y0 : 0.66 - (-wz - 0.17) * 0.92, top ? z0 : -0.24 - (wy - 0.74)];
   }
@@ -46,23 +46,48 @@ const FURV = (v) => v.replace('#include <common>', '#include <common>\nuniform f
   float hh=(float(gl_InstanceID)+1.)/uLayers; vH=hh; vB=position; float fl=.036; fl*=mix(1.,.36,smoothstep(.16,.29,position.z)*smoothstep(.8,.86,position.y)*smoothstep(1.2,1.12,position.y)); fl*=mix(1.,.45,smoothstep(1.24,1.36,position.y)); fl*=mix(1.,.6,smoothstep(.12,.05,position.y));
   vec3 ey=vec3(abs(position.x)-.137,position.y-1.06,position.z-.262); fl*=smoothstep(.075,.13,length(ey))*smoothstep(.03,.09,distance(position,vec3(0.,.985,.335)));
   fl*=mix(.15,1.,smoothstep(.09,.2,color.g/max(color.r,.01)-.55)); transformed+=(normal+vec3(0.,-.4,-.1)*hh)*fl*hh;`);
-export function createBunny(gltf) {
+const FURV2 = (v) => FURV(v).replace('transformed+=(normal', 'fl*=max(smoothstep(.8,.87,position.y-step(position.z,0.)*.05),max(step(.088,((abs(position.x)-.3)*.075-(position.y-.55)*.07)/.1026)*step(.33,abs(position.x))*step(position.y,.56),step(length(position-vec3(0.,.4,-.29)),.15)*step(position.z,-.225)))*smoothstep(.1,.16,length(ey)); transformed+=(normal');
+/** Накидка 2.0: фіолетова тканина із золотим рослинним візерунком і світлою облямівкою. */
+const capeTex2 = () => canvasTex(1024, (g, s) => {
+  const q = g.createLinearGradient(0, 0, 0, s); q.addColorStop(0, '#7a57bd'); q.addColorStop(0.6, '#6a47ad'); q.addColorStop(1, '#583a99'); g.fillStyle = q; g.fillRect(0, 0, s, s); g.lineCap = 'round';
+  const leaf = (x, y, a, l, w) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(w, -l * 0.5, 0, -l); g.quadraticCurveTo(-w, -l * 0.5, 0, 0); g.fill(); g.restore(); };
+  g.fillStyle = '#e2b56a'; g.strokeStyle = '#e2b56a'; for (const a of [-1.25, -0.85, -0.42, 0, 0.42, 0.85, 1.25]) leaf(s / 2, s * 0.8, a, s * (0.26 - Math.abs(a) * 0.075), s * 0.026); g.fillStyle = '#f6e9d8'; for (const a of [-0.6, -0.2, 0.2, 0.6]) leaf(s / 2, s * 0.8, a, s * 0.1, s * 0.03);
+  g.fillStyle = '#e2b56a'; g.lineWidth = 4; for (let i = 0; i < 9; i++) { const x = (i + 0.5) / 9 * s, y = s * (0.8 - (i % 2) * 0.12); if (Math.abs(x - s / 2) < s * 0.16) continue; g.beginPath(); g.moveTo(x, y + 60); g.quadraticCurveTo(x + 26, y, x - 8, y - 74); g.stroke(); for (let k = 0; k < 4; k++) { leaf(x + 10 - k * 4, y + 34 - k * 28, 0.9, 32, 9); leaf(x + 6 - k * 4, y + 34 - k * 28, -0.9, 32, 9); } }
+  g.fillStyle = '#ecd3ae'; g.fillRect(0, s * 0.955, s, s * 0.045); g.fillRect(0, 0, s * 0.02, s); g.fillRect(s * 0.98, 0, s * 0.02, s); g.fillStyle = '#d5a75c'; g.fillRect(0, s * 0.94, s, s * 0.008);
+});
+/** Око 2.0: одна опукла поверхня з намальованою райдужкою. Повіки поки лише кліпають. */
+const eyeTex = () => canvasTex(256, (g, s) => {
+  const c = s / 2; g.fillStyle = '#22141f'; g.fillRect(0, 0, s, s); const q = g.createRadialGradient(c, c * 1.12, s * 0.08, c, c * 1.08, s * 0.37); q.addColorStop(0, '#3a2160'); q.addColorStop(0.5, '#6b46a8'); q.addColorStop(0.86, '#a883e0'); q.addColorStop(1, '#2c1838'); g.fillStyle = q; g.beginPath(); g.ellipse(c, c * 1.06, s * 0.36, s * 0.38, 0, 0, 7); g.fill();
+  g.fillStyle = '#120914'; g.beginPath(); g.ellipse(c, c * 1.02, s * 0.2, s * 0.23, 0, 0, 7); g.fill(); const up = g.createLinearGradient(0, s * 0.1, 0, s * 0.6); up.addColorStop(0, 'rgba(18,9,20,.85)'); up.addColorStop(1, 'rgba(18,9,20,0)'); g.fillStyle = up; g.fillRect(0, 0, s, s);
+  g.fillStyle = '#fff'; g.beginPath(); g.ellipse(c + s * 0.09, c * 0.7, s * 0.105, s * 0.115, 0, 0, 7); g.fill(); g.globalAlpha = 0.75; g.beginPath(); g.ellipse(c - s * 0.12, c * 1.36, s * 0.045, s * 0.04, 0, 0, 7); g.fill();
+});
+/** v2 = {hood, satchel}: герой 2.0 на тому ж скелеті (прототип, web/lab.html). */
+export function createBunny(gltf, v2 = null) {
   const root = new THREE.Group(), pivot = new THREE.Group(), model = gltf.scene, SC = 1.1; root.add(pivot); pivot.add(model); root.scale.setScalar(SC); model.position.y = -0.55; let skin; model.traverse((o) => { if (o.isSkinnedMesh) skin = o; });
   const g = skin.geometry, src = g.attributes.color, cc = new Float32Array(src.count * 3); for (let i = 0; i < src.count; i++) for (let k = 0; k < 3; k++) cc[i * 3 + k] = src.getComponent(i, k); g.setAttribute('color', new THREE.BufferAttribute(cc, 3));
   skin.material = mat({ std: true, rough: 0.95, alive: true, rim: 0.5, sss: 0.25, fragment: 'gl_FragColor.rgb*=.9;' }); skin.castShadow = skin.receiveShadow = true; skin.frustumCulled = false;
   const B = Object.fromEntries(skin.skeleton.bones.map((b) => [b.name, b])), base = Object.fromEntries(Object.entries(B).map(([k, b]) => [k, b.position.clone()]));
   // хутро: оболонки однієї сітки за один виклик
-  const fg = new THREE.InstancedBufferGeometry(); for (const k in g.attributes) fg.setAttribute(k, g.attributes[k]); fg.setIndex(g.index); const layers = { value: 1 }, fur = new THREE.SkinnedMesh(fg, mat({ std: true, rough: 0.95, alive: true, rim: 0.5, sss: 0.25, uniforms: { uLayers: layers }, vertex: FURV, head: ['varying float vH;varying vec3 vB;float h3(vec3 p){p=fract(p*vec3(.1031,.1130,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}', 'vec3 fq=vB*125.;vec3 fc=floor(fq);float fh=h3(fc+7.);if(length(fract(fq)-.5)>.78-.5*vH||fh<vH*.93)discard;'], fragment: 'gl_FragColor.rgb*=mix(.86,1.08,vH);' }));
+  const fg = new THREE.InstancedBufferGeometry(); for (const k in g.attributes) fg.setAttribute(k, g.attributes[k]); fg.setIndex(g.index); const layers = { value: 1 }, fur = new THREE.SkinnedMesh(fg, mat({ std: true, rough: 0.95, alive: true, rim: 0.5, sss: 0.25, uniforms: { uLayers: layers }, vertex: v2 ? FURV2 : FURV, head: ['varying float vH;varying vec3 vB;float h3(vec3 p){p=fract(p*vec3(.1031,.1130,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}', 'vec3 fq=vB*125.;vec3 fc=floor(fq);float fh=h3(fc+7.);if(length(fract(fq)-.5)>.78-.5*vH||fh<vH*.93)discard;'], fragment: 'gl_FragColor.rgb*=mix(.86,1.08,vH);' }));
   fur.bind(skin.skeleton, skin.bindMatrix); fur.frustumCulled = false; fur.receiveShadow = true; skin.parent.add(fur); fur.position.copy(skin.position); fur.scale.copy(skin.scale);
   // обличчя
   const face = new THREE.Group(); face.position.set(0, -0.8, 0); B.head.add(face); const std = (color, rough, o = {}) => mat({ std: true, vc: false, color, rough, alive: true, ...o }), add = (geo, m, x = 0, y = 0, z = 0, to = face) => { const k = new THREE.Mesh(geo, m); k.position.set(x, y, z); to.add(k); return k; };
-  const dark = std('#1a0f22', 0.12), white = new THREE.MeshBasicMaterial({ color: '#ffffff' }), iris = std('#5a3b86', 0.2, { glow: '#120a22' }), eyes = [-1, 1].map((s) => { const e = new THREE.Group(); e.position.set(s * 0.137, 1.06, 0.262); e.rotation.y = s * 0.36; e.rotation.x = -0.05; face.add(e); add(S(1, 0.064, 0.083, 0.042), dark, 0, 0, 0, e); add(S(1, 0.047, 0.042, 0.02, 0, -0.026, 0.026), iris, 0, 0, 0, e); add(S(1, 0.021, 0.025, 0.01), white, 0.021 - s * 0.004, 0.032, 0.038, e); add(S(1, 0.0095, 0.0095, 0.006), white, -0.022, -0.03, 0.04, e); return e; });
-  add(S(1, 0.04, 0.028, 0.026), std('#e87f8f', 0.38), 0, 0.988, 0.338); const mm = std('#8a4a55', 0.8); add(limb([[-0.052, 0.916, 0.318], [-0.03, 0.9, 0.334], [0, 0.913, 0.338], [0.03, 0.9, 0.334], [0.052, 0.916, 0.318]], 0.0062, 0.0062, 14, 6), mm); add(limb([[0, 0.965, 0.342], [0, 0.938, 0.343], [0, 0.913, 0.339]], 0.005, 0.005, 6, 6), mm);
+  const dark = std('#1a0f22', 0.12), white = new THREE.MeshBasicMaterial({ color: '#ffffff' }), iris = std('#5a3b86', 0.2, { glow: '#120a22' }), eyes = [-1, 1].map((s) => { const e = new THREE.Group(); if (v2) {
+    const dome = new THREE.SphereGeometry(1, 28, 20, 0, 6.2832, 0, 1.5708).rotateX(Math.PI / 2), q = dome.attributes.position, uv = dome.attributes.uv; for (let i = 0; i < q.count; i++) uv.setXY(i, 0.5 + q.getX(i) * 0.5, 0.5 + q.getY(i) * 0.5); dome.scale(0.07, 0.091, 0.034);
+    e.position.set(s * 0.145, 1.05, 0.262); e.rotation.set(-0.06, s * 0.42, 0); face.add(e); v2.eye ??= mat({ std: true, vc: false, rough: 0.12, map: eyeTex(), alive: true }); add(dome, v2.eye, 0, 0, 0, e); return e; }
+    e.position.set(s * 0.137, 1.06, 0.262); e.rotation.y = s * 0.36; e.rotation.x = -0.05; face.add(e); add(S(1, 0.064, 0.083, 0.042), dark, 0, 0, 0, e); add(S(1, 0.047, 0.042, 0.02, 0, -0.026, 0.026), iris, 0, 0, 0, e); add(S(1, 0.021, 0.025, 0.01), white, 0.021 - s * 0.004, 0.032, 0.038, e); add(S(1, 0.0095, 0.0095, 0.006), white, -0.022, -0.03, 0.04, e); return e; });
+  add(S(1, 0.04, 0.028, 0.026), std('#e87f8f', 0.38), 0, 0.988, 0.338); const mm = std(v2 ? '#6d3440' : '#8a4a55', 0.8), mz = v2 ? 0.026 : 0, mr = v2 ? 1.35 : 1; add(limb([[-0.052, 0.916, 0.318 + mz], [-0.03, 0.9, 0.334 + mz], [0, 0.913, 0.338 + mz], [0.03, 0.9, 0.334 + mz], [0.052, 0.916, 0.318 + mz]], 0.0062 * mr, 0.0062 * mr, 14, 6), mm); add(limb([[0, 0.965, 0.342 + mz * 0.5], [0, 0.938, 0.343 + mz], [0, 0.913, 0.339 + mz]], 0.005 * mr, 0.005 * mr, 6, 6), mm);
   // комір і брошка
   const col = new THREE.Group(); col.position.set(0, -0.6, 0); B.chest.add(col); const roll = new THREE.TorusGeometry(0.178, 0.062, 14, 36), rp = roll.attributes.position; for (let i = 0; i < rp.count; i++) { const a = Math.atan2(rp.getY(i), rp.getX(i)), k = 1 + 0.05 * Math.sin(a * 9) + 0.03 * Math.sin(a * 17); rp.setXYZ(i, rp.getX(i) * k * 1.06, rp.getY(i) * k, rp.getZ(i) * (0.9 + 0.12 * Math.sin(a * 7))); } roll.rotateX(Math.PI / 2); roll.computeVertexNormals();
-  const c1 = add(roll, std('#7a69cd', 0.75, { detail: 'soft', rim: 0.3 }), 0, 0.775, 0.012, col); c1.rotation.x = 0.1; add(new THREE.TorusGeometry(0.052, 0.013, 10, 28), std('#f0bd55', 0.25, { glow: '#2a1a06' }), 0, 0.735, 0.232, col); add(S(1, 0.043, 0.043, 0.024), std('#8fe0ff', 0.1, { glow: '#1c5f7d' }), 0, 0.735, 0.232, col); const gh = halo('#8fdcff', 0.5, 0.4); gh.position.set(0, 0.735, 0.27); col.add(gh);
+  if (v2) {
+    const cloth = mat({ std: true, rough: 0.85, detail: 'cloth', alive: true, rim: 0.3 }), leather = mat({ std: true, rough: 0.6, alive: true }), gold = std('#e3ad52', 0.28, { glow: '#2a1a06' }); add(v2.hood, cloth, 0, 0, 0, col); const bag = add(v2.satchel, leather, 0.235, 0.36, 0.13, col); bag.rotation.set(-0.1, 1.05, 0.06);
+    add(limb([[-0.13, 0.72, 0.13], [-0.03, 0.62, 0.222], [0.1, 0.49, 0.232], [0.205, 0.4, 0.17]], 0.013, 0.013, 16, 6), std('#6b4329', 0.7), 0, 0, 0, col);
+    add(new THREE.SphereGeometry(0.047, 20, 14).scale(1, 1.12, 0.4), gold, 0, 0.705, 0.268, col); add(new THREE.TorusGeometry(0.05, 0.009, 8, 28).scale(1, 1.12, 1), gold, 0, 0.705, 0.27, col); add(new THREE.OctahedronGeometry(0.036, 0).scale(0.75, 1.6, 0.75), std('#e9dcff', 0.08, { glow: '#6a4fb8' }), 0, 0.575, 0.272, col); add(new THREE.CylinderGeometry(0.004, 0.012, 0.045, 8), gold, 0, 0.638, 0.272, col);
+  } else {
+  const c1 = add(roll, std('#7a69cd', 0.75, { detail: 'soft', rim: 0.3 }), 0, 0.775, 0.012, col); c1.rotation.x = 0.1; add(new THREE.TorusGeometry(0.052, 0.013, 10, 28), std('#f0bd55', 0.25, { glow: '#2a1a06' }), 0, 0.735, 0.232, col); add(S(1, 0.043, 0.043, 0.024), std('#8fe0ff', 0.1, { glow: '#1c5f7d' }), 0, 0.735, 0.232, col); }
+  const gh = halo(v2 ? '#cdb4ff' : '#8fdcff', 0.5, 0.4); gh.position.set(0, v2 ? 0.575 : 0.735, 0.27); col.add(gh);
   root.traverse((o) => { if (o.isMesh && o !== fur) { o.castShadow = o.receiveShadow = true; } });
-  const cape = new Cape(); cape.sc = SC; const aura = halo('#ffe3b0', 3, 0); aura.position.y = 0.7; root.add(aura);
+  const cape = new Cape(!!v2); cape.sc = SC; const aura = halo('#ffe3b0', 3, 0); aura.position.y = 0.7; root.add(aura);
   const st = { ph: 0, wing: 0, sq: 0, sv: 0, lean: 0, roll: 0, t: 0, y: null, play: 0, tuck: 0, up: 0, blink: 2, look: 0, lookY: 0, foot: 0, dive: 0, air: 0, steps: 0, prone: 0 }, ears = ['L', 'R'].map((q) => ({ b: [1, 2, 3].map((k) => B['ear' + q + k]), s: q === 'L' ? -1 : 1, a: [0, 1, 2].map(() => ({ x: 0, z: 0, vx: 0, vz: 0 })) })), V = new THREE.Vector3(), M = new THREE.Matrix4(), sph = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, z: 0, r: 0 })), prev = new THREE.Vector3();
   const rot = (k, x, y = 0, z = 0) => B[k].rotation.set(x, y, z);
 
@@ -96,8 +121,8 @@ export function createBunny(gltf) {
     // очі
     st.blink -= dt; if (st.blink < -0.14) st.blink = 1.6 + Math.random() * 3.6; const shut = Math.max(sl > 0.25 ? 1 : 0, st.blink < 0 ? Math.sin(-st.blink / 0.14 * Math.PI) : 0, st.play * 0.3); eyes.forEach((e) => { e.scale.y = 1 - shut * 0.9; });
     // накидка
-    root.updateMatrixWorld(true); M.multiplyMatrices(B.chest.matrixWorld, new THREE.Matrix4().makeTranslation(0, -0.6, 0)); const at = (b, x, y, z, r, i) => { V.set(x, y, z).applyMatrix4(b.matrixWorld); sph[i].x = V.x; sph[i].y = V.y; sph[i].z = V.z; sph[i].r = r * SC; }; at(B.hips, 0, 0.03, -0.01, 0.315, 0); at(B.chest, 0, 0.03, 0, 0.255, 1); at(B.tail, 0, 0.03, -0.06, 0.175, 2); at(B.head, 0, 0.22, 0, 0.35, 3);
-    cape.floor = p.grounded ? st.y + 0.03 : -1e3; const drag = clamp(1 - g1 * 0.8); cape.update(dt, null, M, g1, flap, t, [-p.vx * drag * 1.35, 0, -p.vz * drag * 1.35], sph, jump);
+    root.updateMatrixWorld(true); M.multiplyMatrices(B.chest.matrixWorld, new THREE.Matrix4().makeTranslation(0, -0.6, 0)); const at = (b, x, y, z, r, i) => { V.set(x, y, z).applyMatrix4(b.matrixWorld); sph[i].x = V.x; sph[i].y = V.y; sph[i].z = V.z; sph[i].r = r * SC; }; at(B.hips, 0, 0.03, -0.01, 0.315, 0); at(B.chest, 0, 0.03, 0, 0.255, 1); at(B.tail, 0, 0.03, -0.06, v2 ? 0.215 * (1 - 0.55 * g1) : 0.175, 2); at(B.head, 0, 0.22, 0, 0.35, 3);
+    if (v2) B.tail.scale.setScalar(1 - 0.55 * g1); cape.floor = p.grounded ? st.y + 0.03 : -1e3; const drag = clamp(1 - g1 * 0.8); cape.update(dt, null, M, g1, flap, t, [-p.vx * drag * 1.35, 0, -p.vz * drag * 1.35], sph, jump || p.reset); p.reset = false;
     cape.mat.userData.glow.value.setRGB(0.3, 0.2, 0.09).multiplyScalar(g1 * 0.22 + flap * 0.6); aura.material.opacity = 0.025 + g1 * 0.05 + flap * 0.25; gh.material.opacity = 0.3 + 0.12 * Math.sin(t * 2) + p.beats * 0.05; st.steps = steps; return steps;
   }
   return { root, cape: cape.m, update, st, set furLayers(n) { fur.visible = n > 0; fg.instanceCount = Math.max(1, n); layers.value = Math.max(1, n); } };
