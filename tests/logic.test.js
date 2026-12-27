@@ -44,6 +44,54 @@ test('дует: не та нота, не той час, слухання та д
 test('дует: наступна нота духа звучить один раз на долю', () => { const d = new Duet('wind', 0); let n = 0; for (let t = 0; t < d.t0 + 8 * d.spb - 0.01; t += dt) n += d.update(t).length; assert.equal(n, 7); });
 test('пошкоджене збереження не ламає гру', () => { for (const bad of [null, 5, 'x', {}, { v: 2 }, { v: 1, stones: 'a', blossoms: [[1, 2], null, [1, 2, NaN]], pos: [1], bonds: 3 }]) { const s = sanitize(bad); assert.deepEqual(s.stones, []); assert.deepEqual(s.blossoms, []); assert.equal(s.pos, null); } assert.equal(sanitize({ v: 1, stones: [0], finale: true }).finale, false); assert.deepEqual(sanitize({ v: 1, stones: [0, 0, 7, 2] }).stones, [0, 2]); });
 
+import { MEMORY } from '../web/js/config.js';
+const dirtySave = () => ({
+  v: 1, stones: [2, 0, 0, 1, 7, '1', -1], finale: true, memories: [1, 1, 5, 0], orbs: [3, 3, 98, 99, -1, 1.5],
+  blossoms: [[1, 2, 3], null, [1, 2], [4, 5, NaN], [4, 5, 6]], bonds: { fox: 2, owl: 'x', moth: NaN }, visits: 4, pos: [1, 2.5, -3], mute: true, extra: 'зайве',
+});
+test('завершене збереження переживає JSON без втрат', () => {
+  const save = {
+    v: 1, stones: [0, 1, 2], finale: true, memories: [0, 1, 2], orbs: [0, 5, 98],
+    blossoms: [[1, 2, 3], [-4.5, 0.25, 6]], bonds: { fox: 3, owl: 0.5 }, visits: 12, pos: [1.5, 8, -20.25], mute: true,
+  };
+  const restored = sanitize(JSON.parse(JSON.stringify(save)));
+  assert.deepEqual(restored, save);
+  assert.deepEqual(sanitize(JSON.parse(JSON.stringify(restored))), save);
+});
+test('повторені й хибні камені не відкривають фінал', () => {
+  for (const stones of [[0, 0, 0], [0, 1, 1], [0, 1, 3], [0, 1, -1], [0, 1, '2'], [0, 1, 1.5], [0, 1, null], [0, 1, NaN]]) {
+    const s = sanitize({ v: 1, stones, finale: true });
+    assert.equal(s.finale, false, `фінал відкрито з ${String(stones)}`);
+    assert.ok(s.stones.length < 3, `зайві камені з ${String(stones)}`);
+  }
+  const full = sanitize({ v: 1, stones: [2, 0, 0, 1, 9], finale: true });
+  assert.deepEqual(full.stones, [2, 0, 1]);
+  assert.equal(full.finale, true, 'три різні справжні камені зберігають фінал');
+});
+test('пошкоджені квіти відсіюються до обмеження найновішими', () => {
+  const valid = Array.from({ length: MEMORY.maxBlossoms + 3 }, (_, i) => [i, 1, -i - 1]);
+  const bad = [null, 'квітка', [1, 2], [1, 2, 3, 4], [1, 2, NaN], [1, Infinity, 3], ['1', 2, 3]];
+  const mixed = [...bad, ...valid.flatMap((f, i) => [f, bad[i % bad.length]]), ...bad];
+  const { blossoms } = sanitize({ v: 1, blossoms: mixed });
+  assert.equal(blossoms.length, MEMORY.maxBlossoms);
+  assert.deepEqual(blossoms, valid.slice(-MEMORY.maxBlossoms));
+});
+test('повторне очищення збереження нічого не змінює', () => {
+  const once = sanitize(dirtySave());
+  assert.deepEqual(once, {
+    v: 1, stones: [2, 0, 1], finale: true, memories: [1, 0], orbs: [3, 98],
+    blossoms: [[1, 2, 3], [4, 5, 6]], bonds: { fox: 2 }, visits: 4, pos: [1, 2.5, -3], mute: true,
+  });
+  assert.deepEqual(sanitize(once), once);
+});
+test('очищення не змінює вхідні дані', () => {
+  const raw = dirtySave();
+  raw.blossoms.push(...Array.from({ length: MEMORY.maxBlossoms + 1 }, (_, i) => [i, 0, i]));
+  const before = structuredClone(raw);
+  sanitize(raw);
+  assert.deepEqual(raw, before);
+});
+
 // ---------- фізика 1.1 ----------
 const flat = () => { const p = createPlayer(); Object.assign(p, { x: 0, z: 54 }); return p; }, speed = (p) => Math.hypot(p.vx, p.vz);
 test('розгін і гальмування поступові, а не миттєві', () => {
