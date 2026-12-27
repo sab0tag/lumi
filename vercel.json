@@ -3,5 +3,10 @@
   "framework": null,
   "installCommand": "",
   "buildCommand": "",
-  "outputDirectory": "web"
+  "outputDirectory": "web",
+  "redirects": [
+    { "source": "/web", "destination": "/", "permanent": false },
+    { "source": "/web/", "destination": "/", "permanent": false },
+    { "source": "/web/index.html", "destination": "/index.html", "permanent": false }
+  ]
 }

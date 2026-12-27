@@ -55,8 +55,9 @@ test('завершене збереження переживає JSON без в�
     blossoms: [[1, 2, 3], [-4.5, 0.25, 6]], bonds: { fox: 3, owl: 0.5 }, visits: 12, pos: [1.5, 8, -20.25], mute: true,
   };
   const restored = sanitize(JSON.parse(JSON.stringify(save)));
-  assert.deepEqual(restored, save);
-  assert.deepEqual(sanitize(JSON.parse(JSON.stringify(restored))), save);
+  const expected = { ...save, full: false, forest: false, chapter: { q: [0, 0, 0], got: [[], [], []] } };
+  assert.deepEqual(restored, expected);
+  assert.deepEqual(sanitize(JSON.parse(JSON.stringify(restored))), expected);
 });
 test('повторені й хибні камені не відкривають фінал', () => {
   for (const stones of [[0, 0, 0], [0, 1, 1], [0, 1, 3], [0, 1, -1], [0, 1, '2'], [0, 1, 1.5], [0, 1, null], [0, 1, NaN]]) {
@@ -79,6 +80,7 @@ test('пошкоджені квіти відсіюються до обмежен
 test('повторне очищення збереження нічого не змінює', () => {
   const once = sanitize(dirtySave());
   assert.deepEqual(once, {
+    full: false, forest: false, chapter: { q: [0, 0, 0], got: [[], [], []] },
     v: 1, stones: [2, 0, 1], finale: true, memories: [1, 0], orbs: [3, 98],
     blossoms: [[1, 2, 3], [4, 5, 6]], bonds: { fox: 2 }, visits: 4, pos: [1, 2.5, -3], mute: true,
   });
