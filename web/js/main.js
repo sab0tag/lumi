@@ -96,7 +96,7 @@ function applyState() { // миттєво відтворити збережен�
 }
 // світло змінюється останнім: коли хвиля вже повернула колір, траву, воду й мешканців
 const done = (i) => rest[i].to > 0 && rest[i].r > rest[i].to * (i === 3 ? 0.28 : 0.8), dawnGoal = () => (eveT >= 0 ? 0.1 : done(3) ? 1 : [0, 1, 2].filter(done).length * 0.17);
-function persist() { const at = mode === 'leave' ? W.GATE.front : P.safe; S.pos = [at.x, mode === 'leave' ? W.GATE.y : at.y, at.z].map((v) => +v.toFixed(2)); const ok = Save.store(S, walking ? 'walk' : 'story'); if (!ok && savedOk) H.say('Світ не зможе запам\'ятати', 'Браузер не дозволяє зберігати дані, тож прогрес зникне після закриття.', 6); savedOk = ok; }
+function persist() { const at = mode === 'leave' ? W.GATE.front : P.safe; S.pos = [at.x, mode === 'leave' ? W.GATE.y : at.y, at.z].map((v) => +v.toFixed(2)); const ok = Save.store(S, walking ? 'walk' : 'story'); if (!ok && !Save.stale(S) && savedOk) H.say('Світ не зможе запам\'ятати', 'Браузер не дозволяє зберігати дані, тож прогрес зникне після закриття.', 6); savedOk = ok; }
 
 // ---------- сценарій ----------
 /** Брама відчиняється, коли історію долини завершено; doorway — вона ще й мета, доки там, куди вона веде, ще не були; пошук останніх світлячків важливіший. */
@@ -218,10 +218,10 @@ $('voice').onclick = () => { voice.toggle(); if (voice.on) voice.read('', 'Те�
 const moves = new MoveLog(), input = createInput(canvas, { playing: () => mode !== 'title', act, note, mute: setMute, escape: () => { if (mode === 'title') return; if (paused()) menu(false); else if (mode === 'duet') stopDuet(); else menu(true); } });
 $('sleep').onclick = evening; $('menuB').onclick = () => menu(!paused()); $('resume').onclick = () => menu(false); $('mute').onclick = setMute; $('leave').onclick = () => { if (mode === 'duet') stopDuet(); }; $('wipe').onclick = () => { $('wipeQ').hidden = false; }; $('wipeN').onclick = () => { $('wipeQ').hidden = true; };
 $('prog').onclick = (e) => { const r = way.find((q) => q.id === e.target.dataset?.go); if (r && mode === 'play') { menu(false); leave(r); } };
-$('wipeY').onclick = () => { const m = S.mute; S = Save.wipe(); way = Road.road(); S.mute = m; P = createPlayer(); hints.clear(); duet = null; voice.stop(); fullT = finaleT = -1; H.finale(false); $('veil').className = ''; H.duetOpen(false); born.length = 0; applyState(); menu(false); begin(); };
+$('wipeY').onclick = () => { if (Save.stale(S)) return; const m = S.mute; S = Save.wipe(); way = Road.road(); S.mute = m; P = createPlayer(); hints.clear(); duet = null; voice.stop(); fullT = finaleT = -1; H.finale(false); $('veil').className = ''; H.duetOpen(false); born.length = 0; applyState(); menu(false); begin(); };
 /** Вибір режиму до початку гри: кожен має власне збереження, звук спільний. */
 /** Явний вхід у режим: лише тут змінюється walking, і лише тут прапорець гостя записується в сховище. */
-function enter(walk) { const m = S.mute; walking = walk; Save.setGuest(walk); S = Save.load(walk ? 'walk' : 'story'); S.mute = m; P = createPlayer(); voice.stop(); fullT = -1; if (!walk) place(); hints.clear(); quiet.clear(); born.length = 0; resetToys(); toys.clear(); toys.root.visible = walk; factory.show.lotus = factory.show.owl = walk ? 1 : 0; wake = 0; eveT = -1; H.say('', '', 0, true); applyState(); }
+function enter(walk) { const m = S.mute; walking = walk; Save.setGuest(walk); S = Save.load(walk ? 'walk' : 'story'); S.mute = m; checkSave(); P = createPlayer(); voice.stop(); fullT = -1; if (!walk) place(); hints.clear(); quiet.clear(); born.length = 0; resetToys(); toys.clear(); toys.root.visible = walk; factory.show.lotus = factory.show.owl = walk ? 1 : 0; wake = 0; eveT = -1; H.say('', '', 0, true); applyState(); }
 function toTitle() { persist(); enter(false); input.clear(); mode = 'title'; document.body.className = 'ready'; $('veil').className = ''; A.pause(true); $('start').textContent = S.visits ? 'Повернутися' : 'Прокинутися'; $('walk').focus(); }
 function begin() {
   voice.mute(S.mute); voice.prime();
@@ -358,6 +358,10 @@ setQuality(level); addEventListener('resize', resize); performance.measure('св
 const fromSite = new URLSearchParams(location.search).has('from');
 if (fromSite) history.replaceState(null, '', location.pathname);
 soundUi(() => ({ ...moves.report(input), ...Load.stats })); applyState(); Load.progress(0.55); await Load.breathe(); bunny.root.visible = bunny.cape.visible = contact.visible = spark.visible = treeBeam.m.visible = orbBeam.m.visible = true; gate.open.value = 1; await Load.warm(gl, scene, () => { cam.updateMatrixWorld(); gl.setRenderTarget(post.main); gl.render(scene, cam); }, (k) => Load.progress(0.55 + k * 0.43)); treeBeam.m.visible = orbBeam.m.visible = toys.root.visible = false; gate.open.value = 0; view(0.001); Load.progress(1); await Load.breathe(); Load.done(); $('mute').textContent = S.mute ? 'Увімкнути звук' : 'Вимкнути звук'; $('start').textContent = S.visits ? 'Повернутися' : 'Прокинутися'; $('start').disabled = $('walk').disabled = false;
+const checkSave = Save.watchSave(() => S, () => {
+  if (!walking) return location.reload();
+  menu(false); enter(true); begin();
+});
 if (guestFromSite) { enter(true); begin(); P.yaw = rig.yaw = W.GATE.yaw; requestAnimationFrame(() => document.documentElement.classList.remove('walkentry')); }
 else { document.body.className = 'ready'; if (fromSite && S.visits) { begin(); P.yaw = rig.yaw = W.GATE.yaw; } }
 addEventListener('visibilitychange', () => { if (document.hidden) { voice.stop(); if (mode !== 'title') persist(); A.pause(true); } else if (!paused()) A.pause(false); }); addEventListener('pagehide', () => { if (mode !== 'title') persist(); });

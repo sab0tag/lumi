@@ -58,3 +58,14 @@ test('невдалий запис не губить локальні зміни 
   assert.ok(Save.store(a));
   assert.deepEqual(Save.load().memories, [1]);
 });
+
+test('тимчасова помилка читання не дозволяє запис поверх невідомого профілю', () => {
+  const get = localStorage.getItem;
+  localStorage.setItem('lumi.v1', '{"v":1,"visits":7}');
+  localStorage.getItem = () => { throw Error('blocked'); };
+  const empty = Save.load();
+  assert.equal(Save.store(empty), false);
+  localStorage.getItem = get;
+  assert.equal(Save.store(empty), false);
+  assert.equal(Save.load().visits, 7);
+});

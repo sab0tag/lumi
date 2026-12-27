@@ -37,7 +37,7 @@ await runMap({
     if (canNest(G.done, P.surf, P.grounded, !!nest)) {
       // На межі трави навіть округлення до сотих може перенести гніздо на стежку.
       const pos = [P.x, P.z];
-      if (Save.storeLakeNest(pos)) { nest = pos; view.nest(nest); A.sfx.bloom([62, 67, 71]); say('Тут назавжди лишиться гніздо.', 6); }
+      if (!X.stale() && Save.storeLakeNest(pos)) { nest = pos; view.nest(nest); A.sfx.bloom([62, 67, 71]); say('Тут назавжди лишиться гніздо.', 6); }
       else say('Не вдалося зберегти гніздо. Спробуй ще раз.', 5);
       return;
     }
