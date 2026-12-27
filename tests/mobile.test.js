@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { prepareOffline } from '../web/js/offline.js';
+
+const page = (name) => readFileSync(new URL('../web/' + name + '.html', import.meta.url), 'utf8');
+const browser = (serviceWorker) => ({ isSecureContext: true, navigator: { serviceWorker }, document: { readyState: 'complete' } });
+
+test('Без захищеного контексту, підтримки чи реєстрації не обіцяємо офлайн', async () => {
+  let called = false;
+  assert.equal(await prepareOffline({ ...browser({ register() { called = true; } }), isSecureContext: false }), false);
+  assert.equal(called, false);
+  assert.equal(await prepareOffline(browser()), false);
+  assert.equal(await prepareOffline(browser({ register() { throw Error(); } })), false);
+  assert.equal(await prepareOffline(browser({ async register() { throw Error(); } })), false);
+  assert.doesNotMatch(page('site').split('<footer>')[1].split('</footer>')[0], /офлайн|без мережі/);
+});
+
+test('Чекаємо на підтвердження кешу від активного worker', async () => {
+  for (const ok of [true, false]) {
+    let reply;
+    const active = { postMessage(type, [port]) {
+      assert.equal(type, 'offline-ready');
+      reply = () => { port.postMessage(ok); port.close(); };
+    } };
+    const ready = prepareOffline(browser({ register() {}, ready: Promise.resolve({ active }) }));
+    assert.equal(await Promise.race([ready, new Promise((resolve) => setImmediate(resolve, 'pending'))]), 'pending');
+    reply();
+    assert.equal(await ready, ok);
+  }
+});
+
+test('Зони дотику та вихід за межами прокручуваної частини меню', () => {
+  for (const [name, selector] of [['atlas', '#site'], ['atlas', '.mem'], ['memories', 'header a']]) {
+    assert.match(page(name).split(selector + '{')[1].split('}')[0], /min-height:44px/);
+  }
+  assert.match(page('index'), /id="resume".*<div id="menuBody">/);
+  assert.match(page('index'), /#menuBody\{[^}]*overflow:auto/);
+});
