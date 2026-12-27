@@ -182,3 +182,22 @@ test('відмітка після останньої пісні, дзвіноч�
     }
   }
 });
+
+test('секунди на галявині належать лише її другові за всіх шести порядків', () => {
+  for (const order of [[0,1,2], [0,2,1], [1,0,2], [1,2,0], [2,0,1], [2,1,0]]) {
+    const F = createForest();
+    const step = p => F.step({ ...p, grounded: true }, dt, W.STUMPS);
+    for (const i of [...order, 3]) {
+      const before = [...F.spent], g = W.GLADES[i];
+      for (let t = 0; t < 120; t++) step(g);
+      assert.equal(F.active, i);
+      F.spent.forEach((seconds, j) => assert.ok(Math.abs(seconds - before[j] - (i === j ? 2 : 0)) < 1e-8));
+      for (const k of g.song) step(W.STUMPS.find(s => s.g === i && s.k === k));
+    }
+    assert.ok(F.done);
+    const end = [...F.spent];
+    step(W.SPAWN);
+    assert.deepEqual(F.spent, end);
+    assert.deepEqual(createForest(F.state()).spent, end.map(Math.round));
+  }
+});

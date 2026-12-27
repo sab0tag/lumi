@@ -29,7 +29,7 @@ with sync_playwright() as p:
             """Розбіг, стрибок і ще чотири швидкі натиски; останній тримаємо."""
             g.evaluate('G.go()'); a=run(.02); move(); run(.4); y0=run(.02)['y']; top=0; used=0; seen=a['m']; glide=dive=0; air=0
             for k in range(5):
-                press(); 
+                press();
                 for _ in range(6):
                     r=run(1/30); top=max(top,r['y']-y0); used+=max(0,seen-r['b']); seen=r['b']
                 if k<4: release()

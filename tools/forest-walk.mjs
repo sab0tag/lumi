@@ -64,12 +64,15 @@ try {
     if(i===1) await walk({x:7,z:-9},1);
     await walk(i===3?{x:0,z:9}:g,1);
     await shot(g.id+'-ask');
+    assert.equal(await read('__lumi.G.active'), i);
     for(const [j,k] of g.song.entries()){
       if(await read('__lumi.G.E['+i+'].k')<=j) await walk(W.STUMPS.find(s=>s.g===i&&s.k===k));
       await p.until('__lumi.G.E['+i+'].k>'+j,2000);
       console.log(g.id,j+1);
     }
     await shot(g.id+'-done');
+    assert.equal(await read('__lumi.G.E['+i+'].state'), 'done');
+    if (i===3) assert.equal(await read('say.textContent'), 'Ліс співає хором.');
   }
   await p.eval('menu.click()');
   await p.until('!onward.hidden');

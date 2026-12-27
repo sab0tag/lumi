@@ -1,7 +1,7 @@
 // Гра без мережі. Поки мережа є, файли завжди свіжі з сервера; коли її немає — із запасу на пристрої.
 // Перелік між позначками складає `npm run offline`; без нього тести не пройдуть.
 /* files:start */
-const VERSION = 'dce4a1acc34e';
+const VERSION = 'a6c25e9a9c56';
 const INTEGRITY = {
  "assets/beasts-lo.glb": "sha256-00EtO70O6rUJcr6CLYyRMwnpUdNPaHe0h/vhQpk0oyk=",
  "assets/beasts.glb": "sha256-JkXT9H1HnRmi726FaM4sN/VvagwmqQqBcYqqa6bbt8s=",
@@ -88,7 +88,7 @@ const INTEGRITY = {
  "js/flight.js": "sha256-4jz/8Y0vBzvUwLCA/UWRvunpvCBQX+Q6tGZA3FDdlqI=",
  "js/foliage.js": "sha256-b9iEmV/vlnh0dOinQ453KOZeuyh3N0WbR4ridrs2/EM=",
  "js/forest-main.js": "sha256-iwz9U3868CsQjXiPlj1GH6JVZNcO9AQcKx8Z/Cy/xb8=",
- "js/forest-view.js": "sha256-KBrMtMZPNDAGuKk2o4RK5ITWzpmVeWxJtajw5PRSIBw=",
+ "js/forest-view.js": "sha256-9Z5C2H8pXexx1MNsxEhUYn3vIorFg49WtpFifqGXW18=",
  "js/forest-world.js": "sha256-gq3ahdk/5SMqeXvpMW6Zl2ETcY49qjsFljA5x27pDyw=",
  "js/forest.js": "sha256-bRVMg0KWQLLGPXWyXcFCwDVGi3JErImDxrHYcjphCcc=",
  "js/friends.js": "sha256-VFBY1N6yqaSf8pOTf+sEFplHPrWl3qPjFGEITRSh4oc=",
@@ -118,7 +118,7 @@ const INTEGRITY = {
  "js/memories.js": "sha256-/btXQbzLiOlkB8w8I4KqFyj1sOm0yduJc34Ki1pd3KI=",
  "js/mission.js": "sha256-yi1W7MlgV6Pdpe2vxgZOQx/Jl+nSTlBCgXwygO9xZek=",
  "js/nature.js": "sha256-UGxfRGBf+nM+DEX1mtL+upcoAJ6NetB4WNzBCpYaFiE=",
- "js/offline.js": "sha256-qkICoolPmXNv/JhJRCgqwJ3+IQAiJkMnP6+SJyrwikU=",
+ "js/offline.js": "sha256-vbIyxT9yOWmNhGvQirr8zbpKC/MqKw57C8AeBl3VRh0=",
  "js/places.js": "sha256-74o4q1sWxHQsmNjG66YUmheflEjVU4yvkVTQC3j8oKc=",
  "js/player.js": "sha256-Y6n0OCvWzTp8N9VJiZxpG7abletZRmtZd4b2GDt0L4I=",
  "js/post.js": "sha256-cNPLsNiVm8LUPCMcqWKlhGJ2TZaBrk08cXrzrnaulFc=",
@@ -152,7 +152,7 @@ const INTEGRITY = {
  "map.html": "sha256-9kKr86PpqOyY+wEXGMGMN4sAPBZ8+eNOO8FwUOM9Huc=",
  "memories.html": "sha256-laPZFbORn7apjrZkWxOdH2tfzDqddLTN+8hN+gE3CrE=",
  "site.html": "sha256-XIjTuG0kUYjMQT+j03LfQuI9zH419nFS6hYiIXmPmYc=",
- "vendor/fonts/OFL.txt": "sha256-a6+oCzOKjBoPozyuynZrXT/sbVahUzct+MMzTjHkZ1c=",
+ "vendor/fonts/OFL.txt": "sha256-geY37DPrmTQ8+iAnoU4RW/cwmMAAHKnQfjbUZyhWBWE=",
  "vendor/fonts/fonts.css": "sha256-0I/oCffa7Ph5hjIEpMElm/1Fcd5ciqJqCTXxDZX50AM=",
  "vendor/fonts/nunito-500-700-cyrillic.woff2": "sha256-tjZR35d9CGUP8uWYo5eaSQ8RS1k1NgXgkd0/21MPUw4=",
  "vendor/fonts/nunito-500-700-latin.woff2": "sha256-IPybb8YY58PGjTrHUKKl37zrhSFnVFjSzqWAtWk+R5g=",

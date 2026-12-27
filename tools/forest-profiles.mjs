@@ -19,7 +19,9 @@ try {
   await p.until('window.__lumi && !go.disabled');
   await p.eval('go.click()');
   await p.until('__lumi.G.full && goal.textContent.includes("Усе знайдено") && __lumi.view.bubbles[0].m.visible');
-  assert.deepEqual((await record('legacy')).k,old.k);
+  const migrated = await record('legacy');
+  for (const key of ['k','bells','memories']) assert.deepEqual(migrated[key],old[key]);
+  assert.equal(migrated.visits,old.visits+1);
   assert.deepEqual(await p.eval('return JSON.parse(localStorage["lumi.forest.v1"])'),old);
   await p.eval("menu.click();window.orig=Storage.prototype.setItem;Storage.prototype.setItem=()=>{throw Error('quota')};again.click();again.click()");
   await p.until('pP.textContent.includes("Не вдалося") && __lumi.G.full');
