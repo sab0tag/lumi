@@ -12,6 +12,14 @@ const VOICE = [(m, g) => { A.bell(m + 12, g, 0, 0.7); A.bell(m + 24, g * 0.35, 0
 /** Подія лісу → звук і видимий знак: усе, що чути, також видно. */
 function react(X, e) {
   const { P, G: F, view, after, once, say } = X;
+  if (e.kind === 'bell' || e.kind === 'memory') {
+    const memory = e.kind === 'memory';
+    if (memory) A.sfx.memory(); else bell([74, 78, 81][e.i % 3]);
+    view.ring(e.x, e.y + 0.65, e.z, memory ? '#dcbaff' : '#ffe490', 2.6);
+    if (memory) say(`${e.title}. ${e.text}`, 10);
+    if (!X.persist()) say((memory ? e.title + '. ' + e.text + ' ' : '') + 'Не вдалося зберегти гру. Відкрий меню, щоб спробувати ще раз.', 12);
+    return;
+  }
   const G = W.GLADES[e.g], s = W.SINGERS[e.g], h = X.hear(s), stump = (g, k) => view.stumps.find((q) => q.g === g && q.k === k);
   if (e.kind === 'call') { A.from(h.pan, () => VOICE[e.g](G.notes[G.song[0]], h.gain)); after(0.45, () => A.from(h.pan, () => VOICE[e.g](G.notes[G.song[1]], h.gain * 0.85))); view.ring(s.x, s.y, s.z, '#fff3c4', 14); view.hop(e.g); }
   if (e.kind === 'sing') { const n = G.notes[e.note]; once('g' + e.g, HELLO[e.g], 7); A.from(h.pan * 0.6, () => VOICE[e.g](n, 0.2)); view.hop(e.g); view.ring(s.x, s.y, s.z, e.lit ? NOTE[n] : '#fff3c4', 5); if (e.lit) { const q = stump(e.g, e.note); view.flash(q, 0.75); X.aim({ x: q.x, y: q.y + 1.1, z: q.z }); } }
@@ -29,7 +37,12 @@ const listening = (F) => F.E.some((e) => e.state === 'sing' || e.state === 'wait
 await runMap({
   id: 'forest', W, beats: 1, read: forestState, create: createForest, build: buildForest, models: withKits('beasts'), day: VALE,
   text: { first: 'Тихо… Хтось кличе. Йди туди, звідки чути голос.', back: 'Ліс пам\'ятає тебе. Знайдені ноти нікуди не поділися.', full: 'Ліс пам\'ятає твою пісню.', forget: 'Справді забути ліс?', end: 'Ліс співає', endNote: 'Усі голоси вдома. Нижче — для дорослого, який спостерігав.', head: ['Пісня', 'Секунд', 'Не та нота', 'Прослухано'] },
-  goal({ G: F }) { const n = F.next; if (n < 0) return 'Ліс співає. Біжи між деревами й слухай'; if (listening(F)) return 'Послухай і повтори лапками'; if (n === 3) return 'Усі голоси вдома. Іди до великого Дерева'; return `Прислухайся: хто кличе? Голосів удома: ${F.voices} з 3`; },
+  goal(X) {
+    const F = X.G, goal = this.storyGoal(X);
+    if (F.full || listening(F)) return goal;
+    return goal + ` · Дзвіночки: ${F.bells.filter(Boolean).length} з ${W.BELLS.length} · Спогади: ${F.memories.filter(Boolean).length} з ${W.MEMORIES.length}`;
+  },
+  storyGoal({ G: F }) { const n = F.next; if (n < 0) return F.full ? 'Ліс співає. Усе знайдено!' : 'Ліс співає. Шукай дзвіночки й кристали спогадів.'; if (listening(F)) return 'Послухай і повтори лапками'; if (n === 3) return 'Усі голоси вдома. Іди до великого Дерева'; return `Прислухайся: хто кличе? Голосів удома: ${F.voices} з 3`; },
   reset() { rung.clear(); },
   step(X, dt) { for (const e of X.G.step(X.P, dt, W.STUMPS)) react(X, e); chime(X, dt); },
   look: ({ G: F }) => (F.next >= 0 ? W.SINGERS[F.next] : null), quiet: listening, dawn: (F) => (F.next < 0 ? 1 : 0.88 + F.voices * 0.035), vitality: (F) => F.voices / 4 + (F.next < 0 ? 0.25 : 0),
