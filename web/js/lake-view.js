@@ -42,6 +42,8 @@ const ITEM = [
   () => paint(starShape(), '#ffeaa0'),
 ];
 const archGeo = () => merge(Array.from({ length: 17 }, (_, i) => { const a = i / 16 * Math.PI, q = Lush.boulder(0.54, i).scale(1.05 + 0.1 * Math.sin(i * 5), 0.98, 1.15); return paintSmooth(xf(q, Math.cos(a) * W.ARCH.R, Math.sin(a) * W.ARCH.R, 0, 0, 0.2 * Math.sin(i * 3), a + Math.PI / 2), ['#d9cfe0', '#c4b8d0', '#eadfe6'][i % 3]); }));
+/** Спогад: той самий кристал, що й у долині (world.js MEMORIES), простіший за форму загубленої речі. */
+const memGeo = () => paintSmooth(new THREE.OctahedronGeometry(0.32, 0).scale(0.8, 1.35, 0.8), '#d9c4ff');
 const FLAT = 'varying vec3 w;void main(){vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}';
 
 /** Чи дивимося на точку w крізь воду озера. */
@@ -67,6 +69,9 @@ export function buildLake(scene, { level, Q, G }) {
   W.MARKS.forEach((m) => both(MARK[m.k](), m.x, m.y, m.z, m.a));
   // Мушлі «Усе знайдено»: та сама форма, що й загублена мушля на арці, але дрібніша й лежить одразу на березі.
   const shellPair = W.SHELLS.map((s) => { const p = both(ITEM[1](), s.x, s.y, s.z, s.a); p.forEach((o) => o.scale.setScalar(0.45)); return p; });
+  // Спогади «Усе знайдено»: світний кристал над землею, зникає, щойно знайдений — як і мушлі, лише раз.
+  const memMat = mat({ alive: true, rim: 0.4, glow: C('#c9b0ff').multiplyScalar(0.22) });
+  const memPair = W.MEMORIES.map((m) => both(memGeo(), m.x, m.y + 0.9, m.z, 0, memMat));
   const nestPair = both(nestGeo()); nestPair.forEach((o) => { o.visible = false; });
   const stone = merge([cyl(W.STONE.r, W.STONE.r + 0.12, 0.5, '#e6dcea', 0, W.STONE.h - 0.25, 0, 20), paint(new THREE.TorusGeometry(W.STONE.r - 0.16, 0.05, 6, 28).rotateX(Math.PI / 2).translate(0, W.STONE.h, 0), '#9d8fb8'), paint(new THREE.CylinderGeometry(W.STONE.r, W.STONE.skirt, W.STONE.h + 0.1, 18, 1, true).translate(0, W.STONE.h / 2 - 0.1, 0), '#9cc0a4')]); W.STONES.forEach((s) => both(stone, s.x, s.top - W.STONE.h, s.z));
   both(merge([cyl(W.DAIS.r, W.DAIS.r + 0.1, 0.4, '#e6dcea', 0, W.DAIS.h - 0.2, 0, 28), paint(new THREE.CylinderGeometry(W.DAIS.r, W.DAIS.r + 0.55, W.DAIS.h + 0.1, 24, 1, true).translate(0, W.DAIS.h / 2 - 0.1, 0), '#9cc0a4')])); const archM = mat({ std: true, detail: 'rock', rim: 0.3 }); both(archGeo(), 0, 0, 0, 0, archM);
@@ -95,9 +100,11 @@ export function buildLake(scene, { level, Q, G }) {
   let play = 0, grow = 0, bloom = -1, full = 0; const bright = C('#ffffff'), dim = C('#a99cc4'), k0 = new Float32Array(W.BRIDGE.n), petals = (r) => { W.BUDS.forEach((b, i) => { const s = smooth(0, 5, r - Math.hypot(b.x, b.z)); dummy.position.set(b.x, 0.03, b.z); dummy.rotation.set(0, b.a, 0); dummy.scale.set(lerp(0.3, 1.5, s), lerp(0.6, 1.4, s), lerp(0.3, 1.5, s)); dummy.updateMatrix(); buds.setMatrixAt(i, dummy.matrix); }); buds.instanceMatrix.needsUpdate = true; };
   const view = { lush, lost, beam, water, fill, twin, cloak, level, warm() { beam.visible = disc.visible = true; for (const w of waves) w.m.visible = true; for (const q of lost) q.a.visible = q.h.visible = true; },
     /** Після завантаження: повернуте вже на арці, дошки й лотоси — як були. */
-    reset(G) { lost.forEach((q, i) => { q.t = G.got[i] ? 99 : 0; }); grow = G.open ? 1 : 0; k0.fill(0).forEach((_, i) => { k0[i] = i < G.planks ? 1 : 0; }); fill.value = G.done ? 1 : 0; full = G.done ? 1 : 0; bloom = G.done ? 60 : 0; petals(bloom); shellPair.forEach((p, i) => p.forEach((o) => { o.visible = !G.shells[i]; })); },
+    reset(G) { lost.forEach((q, i) => { q.t = G.got[i] ? 99 : 0; }); grow = G.open ? 1 : 0; k0.fill(0).forEach((_, i) => { k0[i] = i < G.planks ? 1 : 0; }); fill.value = G.done ? 1 : 0; full = G.done ? 1 : 0; bloom = G.done ? 60 : 0; petals(bloom); shellPair.forEach((p, i) => p.forEach((o) => { o.visible = !G.shells[i]; })); memPair.forEach((p, i) => p.forEach((o) => { o.visible = !G.memories[i]; })); },
     /** Мушлю піднято: ховаємо її пару (берег і відображення), один раз, назавжди для цього заходу. */
     shell(i) { shellPair[i].forEach((o) => { o.visible = false; }); },
+    /** Спогад прочитано: ховаємо його кристал (берег і відображення), один раз, назавжди для цього заходу. */
+    memory(i) { memPair[i].forEach((o) => { o.visible = false; }); },
     rise(i, p) { lost[i].t = 0; lost[i].from = { x: p.x, y: p.y, z: p.z }; },
     /** pos — [x, z] гнізда або null, поки його ще не поставили. Місце не рухається, тож достатньо виставити раз. */
     nest(pos) { if (!pos) { nestPair.forEach((o) => { o.visible = false; }); return; } const y = W.terrainRaw(pos[0], pos[1]) + NEST_LIFT; nestPair.forEach((o) => { o.visible = true; o.position.set(pos[0], y, pos[1]); }); },

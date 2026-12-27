@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadLakeNest, storeLakeNest, loadMap, storeMap, wipeMap, wipe, MAPS } from '../web/js/save.js';
 import { createLake, lakeState } from '../web/js/lake.js';
+import * as W from '../web/js/lake-world.js';
 
 // Справжні перевірені точки трави на березі озера (ті самі, що й у tests/lake.test.js і живих Chrome-сценаріях):
 // sanitizeNest тепер звіряє збережену позицію з реальною геометрією (lake-world.js), тож довільні числа
@@ -114,5 +115,39 @@ test('мушлі: «Почати знову» скидає зібрані муш
     wipeMap('lake');
     assert.equal(loadMap('lake', lakeState).shells.filter(Boolean).length, 0, 'мушлі скинуто разом з прогресом мапи');
     assert.deepEqual(loadLakeNest(), GRASS_B, 'гніздо не зачепило скидання мушель');
+  });
+});
+test('спогади: лежать у lumi.lake.v1, не чіпають lumi.lake.nest.v1 і не зачіпаються ним', () => {
+  const ls = fakeStorage();
+  withStorage(ls, () => {
+    storeLakeNest(GRASS_A);
+    const G = createLake(); G.step({ x: W.MEMORIES[0].x, z: W.MEMORIES[0].z, y: W.MEMORIES[0].y + 0.3, vx: 0, vz: 0, grounded: true }, 1 / 60);
+    storeMap('lake', G.state({ x: 0, z: 0 }));
+    assert.deepEqual(loadLakeNest(), GRASS_A, 'гніздо ціле після запису прогресу мапи зі спогадом');
+    assert.equal(loadMap('lake', lakeState).memories.filter(Boolean).length, 1, 'спогад записано разом з прогресом мапи, не в гнізді');
+  });
+});
+test('спогади: «Почати знову» скидає знайдені спогади разом з рештою прогресу мапи, а гніздо лишає', () => {
+  const ls = fakeStorage();
+  withStorage(ls, () => {
+    storeLakeNest(GRASS_B);
+    const S = lakeState({ v: 1, got: [1, 1, 1], done: true, memories: [1, 1, 0] });
+    storeMap('lake', S);
+    assert.equal(loadMap('lake', lakeState).memories.filter(Boolean).length, 2, 'прочитали збережені спогади');
+    wipeMap('lake');
+    assert.equal(loadMap('lake', lakeState).memories.filter(Boolean).length, 0, 'спогади скинуто разом з прогресом мапи');
+    assert.deepEqual(loadLakeNest(), GRASS_B, 'гніздо не зачепило скидання спогадів');
+  });
+});
+test('гніздо й «Усе знайдено» не залежать одне від одного в жодний бік', () => {
+  const ls = fakeStorage();
+  withStorage(ls, () => {
+    const S = lakeState({ v: 1, got: [1, 1, 1], done: true, shells: Array(20).fill(1), memories: [1, 1, 1] });
+    storeMap('lake', S); // усе знайдено, гніздо ще не ставили
+    assert.equal(loadLakeNest(), null, 'саме «Усе знайдено» не створює гніздо само собою');
+    storeLakeNest(GRASS_A); // тепер ставимо гніздо
+    const after = loadMap('lake', lakeState);
+    assert.equal(after.shells.filter(Boolean).length, 20, 'гніздо не чіпає мушлі');
+    assert.equal(after.memories.filter(Boolean).length, 3, 'гніздо не чіпає спогади');
   });
 });
