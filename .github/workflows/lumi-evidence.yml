@@ -20,11 +20,11 @@ jobs:
         run: npm ci --ignore-scripts && npm run typecheck && npm test
   screens:
     # Програмний рендер: знімки придатні для порівняння вигляду, але не швидкості.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Chromium для Playwright 1.55
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ github.event.pull_request.head.sha }}", persist-credentials: false }
+        with: { ref: "${{ github.event.pull_request.head.sha }}", persist-credentials: false, fetch-depth: 0 } # evidence.py архівує Phase 1 (bf2bcd3)
       - id: tool
         run: test -f tools/evidence.py && echo "yes=1" >> "$GITHUB_OUTPUT" || echo "У цій гілці немає tools/evidence.py" >> "$GITHUB_STEP_SUMMARY"
       - if: steps.tool.outputs.yes
