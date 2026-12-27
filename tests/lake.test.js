@@ -219,3 +219,42 @@ test('відзнака рівно раз за останню мушлю, спо�
     assert.deepEqual(restored.step(p, dt), []);
   }
 });
+
+test('кожне прохання виконане самим покликом, без окремої розмови чи повторної здачі', () => {
+  assert.deepEqual(W.FRIENDS.map(f => f.name), ['Видра', 'Черепаха', 'Мотиль']);
+  for (const [i, friend] of W.FRIENDS.entries()) {
+    const G = createLake();
+    assert.ok(G.step({ ...friend, vx: 0, vz: 0, grounded: true, y: 0 }, dt).some(e => e.kind === 'zone' && e.g === i));
+    assert.equal(G.found, 0);
+    const s = W.stonesOf(i)[i === 2 ? 0 : W.LOST[i].right];
+    G.step({ ...s, y: s.top, grounded: true, vx: 0, vz: 0 }, dt);
+    assert.equal(G.call().how, 'got');
+    assert.equal(G.call(), null);
+    const saved = createLake(G.state(s));
+    assert.equal(saved.found, 1);
+    assert.equal(saved.got[i], 1);
+    assert.ok(saved.report()[i][0].includes(friend.name));
+    assert.equal(saved.step({ ...friend, vx: 0, vz: 0, grounded: true, y: 0 }, dt).some(e => e.kind === 'zone' && e.g === i), false);
+  }
+});
+
+test('профіль PR 38: кожна з 26 знахідок і арка потрібні для відзнаки, лише прохання та арка для дороги', async () => {
+  const { road, after } = await import('../web/js/road.js');
+  const old = { v: 1, got: [1,1,1], done: true, full: true, shells: Array(20).fill(1), memories: [1,1,1],
+    visits: 5, pos: [0,36], misses: [1,2,3,0], hints: [0,0,1,0], spent: [10,20,30,40] };
+  assert.deepEqual(createLake(old).state(W.SPAWN), old);
+  const onward = raw => after(road((id, read) => read(id === 'lake' ? raw : null)), 'lake')?.id;
+  assert.equal(onward(old), 'village');
+  for (const field of ['got','shells','memories','done']) {
+    for (let i = 0; i < (old[field].length ?? 1); i++) {
+      const raw = structuredClone(old);
+      if (field === 'done') raw.done = false;
+      else raw[field][i] = 0;
+      const G = createLake(raw);
+      assert.equal(G.full, false);
+      assert.equal(allFound(G, LAKE), false);
+      assert.equal(onward(raw), ['done','got'].includes(field) ? undefined : 'village');
+      assert.ok(!G.step(createPlayer(W), dt).some(e => e.kind === 'full'));
+    }
+  }
+});

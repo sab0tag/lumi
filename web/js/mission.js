@@ -13,7 +13,7 @@ export const VALLEY = {
 export const FOREST = { id: 'forest', name: 'Ліс забутих голосів', story: [{ label: 'Голоси', need: 3, have: voicesHome }, { label: 'Дерево-Орган', need: 1, have: (S) => (organDone(S) ? 1 : 0) }], extra: [] };
 /** Четверта й п'ята мапи — теж макети: лише історія. */
 export const LAKE = {
-  id: 'lake', name: 'Озеро спогадів', story: [{ label: 'Речі', need: 3, have: (S) => S.got.filter(Boolean).length }, { label: 'Арка', need: 1, have: (S) => (S.done ? 1 : 0) }],
+  id: 'lake', name: 'Озеро спогадів', story: [{ label: 'Друзі, яким повернули речі', need: Lk.FRIENDS.length, have: (S) => S.got.filter(Boolean).length }, { label: 'Арка', need: 1, have: (S) => (S.done ? 1 : 0) }],
   extra: [{ label: 'Мушлі', need: Lk.SHELLS.length, have: (S) => S.shells.filter(Boolean).length }, { label: 'Спогади', need: Lk.MEMORIES.length, have: (S) => S.memories.filter(Boolean).length }],
 };
 export const VILLAGE = { id: 'village', name: 'Селище згаслих ліхтарів', story: [{ label: 'Хатинки', need: 3, have: homesLit }, { label: 'Великий ліхтар', need: 1, have: (S) => (lanternLit(S) ? 1 : 0) }], extra: [] };

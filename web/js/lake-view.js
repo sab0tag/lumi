@@ -11,6 +11,25 @@ import * as Lush from './lush.js';
 const C = (c) => new THREE.Color(c), TINT = ['#ffd45e', '#ff9ec4', '#ffeeb0'];
 const ball = (r, c, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => paintSmooth(new THREE.SphereGeometry(r, 14, 10).scale(sx, sy, sz).translate(x, y, z), c);
 const cyl = (r0, r1, h, c, x = 0, y = 0, z = 0, n = 12) => paint(new THREE.CylinderGeometry(r0, r1, h, n).translate(x, y, z), c);
+// Водяні друзі дивляться на Лумі. Після відповіді над кожним розквітає квітка.
+function friendGeo(i) {
+  const fur = ['#ac643f', '#91c679', '#754976'][i], parts = [];
+  for (const d of [-1, 1]) {
+    if (i === 0) parts.push(ball(.15, fur, d*.34,.85,0), ball(.16,fur,d*.31,.23,.27));
+    if (i === 1) parts.push(ball(.19,fur,d*.45,.09,-.13,1,.55,1.6), ball(.18,'#91bb50',d*.21,.54,-.32));
+    if (i === 2) parts.push(ball(.45,'#efa0c9',d*.43,.52,0,1,1.22,.23), ball(.25,'#ffce78',d*.36,.14,0,1,1,.33), ball(.14,'#fff4cb',d*.61,.63,.09,1,1,.34), ball(.05,fur,d*.15,.85,.18));
+  }
+  if (i === 0) parts.push(ball(.43,fur,0,.18,0),ball(.23,'#ffe2b6',0,.48,.36,1.35,.7,.65),ball(.075,'#432538',0,.55,.51));
+  if (i === 1) parts.push(ball(.6,'#538364',0,.18,-.23,1,.73,1.18));
+  if (i === 2) parts.push(ball(.15,fur,0,.29,.12,1,1.85,1));
+  const r = [.46,.32,.24][i], y = [.64,.37,.59][i], z = [0,.46,.19][i];
+  parts.push(ball(r,fur,0,y,z));
+  for (const d of [-1,1]) parts.push(ball(.055,'#30203b',d*r*.44,y+.03,z+r*.88),ball(.018,'#ffffff',d*r*.44,y+.05,z+r*.88+.05));
+  return merge(parts);
+}
+function flowerGeo() {
+  return merge([ball(.11,'#ffb743'), ...Array.from({length:6}, (_,k) => ball(.105,'#fff1ad',.16*Math.sin(k*Math.PI/3),.16*Math.cos(k*Math.PI/3),-.05))]);
+}
 /** Матеріал відображення: світло падає, як на справжню річ, брижі гойдають, над водою нічого не малюється. Кольори живі: вода пам'ятає світ таким, яким він був. */
 const mirrorMat = (o = {}) => mat({ alive: true, ...o, head: ['', 'if(vLW.y>.0)discard;'], vertex: (s) => s.replace('vWN=normalize(', 'transformedNormal=(viewMatrix*vec4((vec4(transformedNormal,0.)*viewMatrix).xyz*vec3(1.,-1.,1.),0.)).xyz;vWN=normalize(').replace('vLW=lw.xyz;', 'lw.x+=sin(lw.y*3.1+lw.z*.6+uTime*1.5)*min(.07,-lw.y*.05);vLW=lw.xyz;') });
 /** Суша кільцем від мілини до краю: під водою землі немає, там живе відображення. Кольори вершин потрібні лише двійникові у воді. */
@@ -72,6 +91,8 @@ export function buildLake(scene, { level, Q, G }) {
   // Спогади «Усе знайдено»: світний кристал над землею, зникає, щойно знайдений — як і мушлі, лише раз.
   const memMat = mat({ alive: true, rim: 0.4, glow: C('#c9b0ff').multiplyScalar(0.22) });
   const memPair = W.MEMORIES.map((m) => both(memGeo(), m.x, m.y + 0.9, m.z, 0, memMat));
+  const flower = flowerGeo();
+  const friends = W.FRIENDS.map(({ x, z }, i) => ({ body: both(friendGeo(i), x, 0, z), bloom: both(flower, x, 0, z) }));
   const nestPair = both(nestGeo()); nestPair.forEach((o) => { o.visible = false; });
   const stone = merge([cyl(W.STONE.r, W.STONE.r + 0.12, 0.5, '#e6dcea', 0, W.STONE.h - 0.25, 0, 20), paint(new THREE.TorusGeometry(W.STONE.r - 0.16, 0.05, 6, 28).rotateX(Math.PI / 2).translate(0, W.STONE.h, 0), '#9d8fb8'), paint(new THREE.CylinderGeometry(W.STONE.r, W.STONE.skirt, W.STONE.h + 0.1, 18, 1, true).translate(0, W.STONE.h / 2 - 0.1, 0), '#9cc0a4')]); W.STONES.forEach((s) => both(stone, s.x, s.top - W.STONE.h, s.z));
   both(merge([cyl(W.DAIS.r, W.DAIS.r + 0.1, 0.4, '#e6dcea', 0, W.DAIS.h - 0.2, 0, 28), paint(new THREE.CylinderGeometry(W.DAIS.r, W.DAIS.r + 0.55, W.DAIS.h + 0.1, 24, 1, true).translate(0, W.DAIS.h / 2 - 0.1, 0), '#9cc0a4')])); const archM = mat({ std: true, detail: 'rock', rim: 0.3 }); both(archGeo(), 0, 0, 0, 0, archM);
@@ -110,6 +131,12 @@ export function buildLake(scene, { level, Q, G }) {
     nest(pos) { if (!pos) { nestPair.forEach((o) => { o.visible = false; }); return; } const y = W.terrainRaw(pos[0], pos[1]) + NEST_LIFT; nestPair.forEach((o) => { o.visible = true; o.position.set(pos[0], y, pos[1]); }); },
     ring(x, y, z, color = '#ffffff', big = 4, sec = 1.6) { const r = waves[wi++ % waves.length]; Object.assign(r, { t: 0, big, sec }); r.m.position.set(x, Math.max(0.03, y), z); r.m.material.color.set(color); },
     draw(G, cam, t, dt, X) {
+      friends.forEach(({ body, bloom }, i) => {
+        const { x, z } = W.FRIENDS[i], yaw = Math.atan2(X.P.x - x, X.P.z - z);
+        const y = (i === 2 ? 1 : .07) + Math.sin(t * (i === 2 ? 4 : 2) + i) * (i === 2 ? .19 : .05);
+        body.forEach((o) => { o.position.y = y; o.rotation.y = yaw; });
+        bloom.forEach((o) => { o.visible = !!G.got[i]; o.position.y = y + 1.46; o.rotation.y = yaw; });
+      });
       // камера не пірнає: під водою лежать перевернуті копії, і казка б зламалася
       if (cam.position.y < 0.5 && Math.hypot(cam.position.x, cam.position.z) < 34) { cam.position.y = 0.5; cam.lookAt(X.rig.look); U.uCam.value.copy(cam.position); }
       sky.position.set(cam.position.x, 0, cam.position.z); for (const [o, q] of twins) { q.count = o.count; q.visible = o.visible && level !== 'low' && level !== 'mobile'; }
