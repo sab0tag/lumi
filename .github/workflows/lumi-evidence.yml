@@ -13,6 +13,8 @@ jobs:
         with: { ref: "${{ github.event.pull_request.head.sha }}", persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
+      - if: matrix.part == 'game' && hashFiles('package-lock.json') != ''
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - if: matrix.part == 'game'
         run: npm test
       - if: matrix.part == 'orchestration' && hashFiles('orchestration/package-lock.json') != ''
