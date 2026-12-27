@@ -1,7 +1,7 @@
 // Гра без мережі. Поки мережа є, файли завжди свіжі з сервера; коли її немає — із запасу на пристрої.
 // Перелік між позначками складає `npm run offline`; без нього тести не пройдуть.
 /* files:start */
-const VERSION = 'a3e9ba33b7e5';
+const VERSION = '8022bfb2ade9';
 const INTEGRITY = {
  "assets/beasts-lo.glb": "sha256-00EtO70O6rUJcr6CLYyRMwnpUdNPaHe0h/vhQpk0oyk=",
  "assets/beasts.glb": "sha256-JkXT9H1HnRmi726FaM4sN/VvagwmqQqBcYqqa6bbt8s=",
@@ -118,7 +118,7 @@ const INTEGRITY = {
  "js/memories.js": "sha256-XCW3Ju3HMBKfIWJ7dtAoW9ncQ6L4lbv62+O2LzbY+f4=",
  "js/mission.js": "sha256-X7utQbppLu3DR+xaSKUeg68zAzBL87x2ctXsnNQijzw=",
  "js/nature.js": "sha256-UGxfRGBf+nM+DEX1mtL+upcoAJ6NetB4WNzBCpYaFiE=",
- "js/offline.js": "sha256-1s3/gVpjeD0YT8l/hsQosDuQbLGX8tbmzv82xyIUHk8=",
+ "js/offline.js": "sha256-wMvddG/nGXgURm/I5en9EW8/vF2xtzNMYmkL5yw2FXQ=",
  "js/places.js": "sha256-74o4q1sWxHQsmNjG66YUmheflEjVU4yvkVTQC3j8oKc=",
  "js/player.js": "sha256-Y6n0OCvWzTp8N9VJiZxpG7abletZRmtZd4b2GDt0L4I=",
  "js/post.js": "sha256-cNPLsNiVm8LUPCMcqWKlhGJ2TZaBrk08cXrzrnaulFc=",
@@ -170,10 +170,28 @@ const INTEGRITY = {
 const CACHE = 'lumi-' + VERSION, at = (f) => new URL(f, self.registration.scope).href;
 const FILES = Object.keys(INTEGRITY);
 const request = (file) => new Request(at(file), { cache: 'reload', integrity: INTEGRITY[file] });
-// addAll записує весь набір атомарно. До успішної установки попередня версія лишається активною.
+// Превʼю Vercel може дописати панель відгуків після HTML. У кеш потрапляє
+// лише оригінал, якщо його повний SHA-256 збігається з маніфестом.
+async function page(file) {
+  const response = await fetch(at(file), { cache: 'reload' });
+  if (!response.ok) throw new Error(file);
+  const source = (await response.text()).replace(/<script async data-explicit-opt-in="true" data-deployment-id="[^"]+" src="https:\/\/vercel\.live\/_next-live\/feedback\/feedback\.js"><\/script>\s*$/, '');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
+  if ('sha256-' + btoa(String.fromCharCode(...new Uint8Array(digest))) !== INTEGRITY[file]) throw new Error(file);
+  return [at(file), new Response(source, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })];
+}
+
+async function fill(cache, files) {
+  const html = files.filter((f) => f.endsWith('.html'));
+  const pages = await Promise.all(html.map(page));
+  await cache.addAll(files.filter((f) => !f.endsWith('.html')).map(request));
+  await Promise.all(pages.map(([url, response]) => cache.put(url, response)));
+}
+
+// До успішної установки попередня версія лишається активною.
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const cache = await caches.open(CACHE);
-  await cache.addAll(FILES.map(request));
+  await fill(cache, FILES);
   await self.skipWaiting();
 })()));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('lumi-') && n !== CACHE).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
@@ -193,7 +211,7 @@ async function ensureComplete() {
   const gaps = await missing(cache);
   if (!gaps.length) return true;
   // Довантажуємо лише втрачене. Інший реліз або 404 залишає старі записи недоторканими.
-  await cache.addAll(gaps.map(request));
+  await fill(cache, gaps);
   return !(await missing(cache)).length;
 }
 
