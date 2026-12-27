@@ -128,7 +128,10 @@ footer{padding:22px 16px max(22px,env(safe-area-inset-bottom))}
   <p class="note">Це задумка, не кнопки: тут поки нема куди заходити.</p>
   <div id="cards"></div>
 </div></section>
-<footer>Локальний прототип LUMI. Працює офлайн, без мережі й акаунтів.</footer>
+<footer>Локальний прототип LUMI. Без акаунтів. <span id="offline" role="status"></span></footer>
 <script type="module" src="js/site.js"></script>
-<script type="module" src="js/offline.js"></script>
+<script type="module">
+import { ready } from './js/offline.js';
+if (await ready) document.getElementById('offline').textContent = 'Працює офлайн, без мережі.';
+</script>
 </body></html>
