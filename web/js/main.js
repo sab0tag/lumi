@@ -97,7 +97,17 @@ function applyState() { // миттєво відтворити збережен�
 }
 // світло змінюється останнім: коли хвиля вже повернула колір, траву, воду й мешканців
 const done = (i) => rest[i].to > 0 && rest[i].r > rest[i].to * (i === 3 ? 0.28 : 0.8), dawnGoal = () => (eveT >= 0 ? 0.1 : done(3) ? 1 : [0, 1, 2].filter(done).length * 0.17);
-async function persist(exit = false) { const at = mode === 'leave' ? W.GATE.front : P.safe; S.pos = [at.x, mode === 'leave' ? W.GATE.y : at.y, at.z].map((v) => +v.toFixed(2)); if (exit === true) return Save.saveExit(S); const ok = await Save.store(S, walking ? 'walk' : 'story'); if (!ok && !Save.stale(S) && savedOk) H.say('Світ не зможе запам\'ятати', 'Браузер не дозволяє зберігати дані, тож прогрес зникне після закриття.', 6); savedOk = ok; }
+async function persist(exit = false) {
+  const at = mode === 'leave' ? W.GATE.front : P.safe;
+  S.pos = [at.x, mode === 'leave' ? W.GATE.y : at.y, at.z].map(v => +v.toFixed(2));
+  if (exit === true) return Save.saveExit(S);
+  const source = S;
+  const ok = await Save.store(source, walking ? 'walk' : 'story');
+  if (source !== S) return false;
+  if (!ok && !Save.stale(source) && savedOk) H.say('Не вдалося зберегти гру', 'Спробуй ще раз перед виходом.', 6);
+  savedOk = ok;
+  return ok;
+}
 
 // ---------- сценарій ----------
 /** Брама відчиняється, коли історію долини завершено; doorway — вона ще й мета, доки там, куди вона веде, ще не були; пошук останніх світлячків важливіший. */
@@ -188,8 +198,8 @@ function fullStep(dt) {
 }
 /** Перехід до іншої мапи: світло застеляє екран, прогрес уже збережено, після повернення Лумі стоїть перед брамою. */
 function gateStep() { if (gateOpen() && W.inGate(W.GATE, P)) leave(Road.ahead(way)); }
-function leave(to) {
-  mode = 'leave'; input.clear(); voice.stop(); H.action(''); S.forest = true; P.vx = P.vz = 0; persist(); [62, 69, 74, 81].forEach((m, k) => A.bell(m, 0.16, k * 0.16, 3)); $('veil').className = 'on'; setTimeout(() => travel(Road.link(to, 'valley')), 1200);
+async function leave(to) {
+  mode = 'leave'; input.clear(); voice.stop(); H.action(''); S.forest = true; P.vx = P.vz = 0; if (!await persist() && !Save.leaveAnyway()) { mode = 'play'; menu(true); return; } [62, 69, 74, 81].forEach((m, k) => A.bell(m, 0.16, k * 0.16, 3)); $('veil').className = 'on'; setTimeout(() => travel(Road.link(to, 'valley')), 1200);
 }
 const travel = (url) => { travel.to = url; if (!travel.hold) location.href = url; };
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); }); // «назад» у браузері: зібрана сторінка застигла посеред переходу
@@ -232,8 +242,8 @@ function begin() {
   else { H.say(W.INTRO.title, W.INTRO.text, 6); H.say('', T1.move, 7); hints.add('move'); }
   persist(); canvas.focus?.();
 }
-$('world').onclick = $('worldM').onclick = () => { if (mode === 'leave') return; if (mode !== 'title') persist(); travel('atlas.html?at=valley'); }; $('start').onclick = begin; $('walk').onclick = () => { enter(true); begin(); };
-$('siteT').onclick = $('siteM').onclick = () => { if (mode === 'leave') return; if (mode !== 'title') persist(); travel('site.html'); };
+$('world').onclick = $('worldM').onclick = async () => { if (mode === 'leave') return; if (mode !== 'title' && !await persist() && !Save.leaveAnyway()) return; travel('atlas.html?at=valley'); }; $('start').onclick = begin; $('walk').onclick = () => { enter(true); begin(); };
+$('siteT').onclick = $('siteM').onclick = async () => { if (mode === 'leave') return; if (mode !== 'title' && !await persist() && !Save.leaveAnyway()) return; travel('site.html'); };
 
 // ---------- кроки світу ----------
 function sim(dt) {

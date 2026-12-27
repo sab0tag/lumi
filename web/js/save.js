@@ -91,32 +91,33 @@ export function saveExit(source, state = source) {
     const base = snapshots.get(source);
     if (!base || changed(base)) return false;
     const next = JSON.stringify(state);
-    if (next === base.raw && !base.writing) return true;
-    base.latest = next;
+    if (next === base.raw && !base.writing) return 'unchanged';
     const id = pending + crypto.getRandomValues(new Uint32Array(4)).join('-');
     const { key, raw, generation } = base;
     localStorage.setItem(id, JSON.stringify({ key, raw, generation, next }));
-    return true;
+    return 'queued';
   } catch { return false; }
 }
 function writeSlot(key, state, source) {
   let raw;
   try { raw = JSON.stringify(state); } catch { return false; }
-  const base = snapshots.get(source);
-  if (!base || base.key !== key) return false;
-  base.latest = raw;
-  base.writing = true;
+  // Новий об’єкт без знімка може лише створити ще не використаний слот.
+  const base = snapshots.get(source) ?? { key, raw: null, generation: null };
+  if (base.key !== key) return false;
+  snapshots.set(source, base);
+  base.writing = (base.writing || 0) + 1;
   return serial(() => {
-    base.writing = false;
+    base.writing--;
     if (changed(base)) return false;
-    localStorage.setItem(key, base.latest);
-    base.raw = base.latest;
+    localStorage.setItem(key, raw);
+    base.raw = raw;
     return true;
   });
 }
-function clearSlot(key) {
-  localStorage.setItem(epoch(key), String(Number(localStorage.getItem(epoch(key))) + 1));
-  localStorage.removeItem(key);
+function clearSlots(keys) {
+  // Підготуємо всі позначки до видалення даних: за браку місця прогрес лишається.
+  for (const key of keys) localStorage.setItem(epoch(key), String(Number(localStorage.getItem(epoch(key))) + 1));
+  for (const key of keys) localStorage.removeItem(key);
 }
 export const load = (kind = 'story') => readSlot(KEYS[kind], kind === 'walk' ? walkState : sanitize);
 export const store = (s, kind = 'story') => writeSlot(KEYS[kind], s, s);
@@ -125,10 +126,10 @@ export const MAPS = ['forest', 'lake', 'village', 'isles']; const slot = (id) =>
 export const loadMap = (id, read) => readSlot(slot(id), read);
 // G.state() створює новий об’єкт на кожен запис. Знімок тримаємо на початковому saved.
 export const storeMap = (id, s, saved = s) => writeSlot(slot(id), s, saved);
-export const wipeMap = (id, source) => serial(() => {
+export const wipeMap = (id, source, read) => serial(() => {
   if (source && changed(snapshots.get(source))) return false;
-  clearSlot(slot(id));
-  return true;
+  clearSlots([slot(id)]);
+  return read ? loadMap(id, read) : true;
 });
 export const loadForest = () => loadMap('forest', forestState);
 /** Перший постійний слід гравця у світі: місце гнізда біля озера. Окремий ключ, не lumi.lake.v1,
@@ -143,8 +144,7 @@ export const storeLakeNest = (pos, source) => serial(() => {
 });
 export const wipe = source => serial(() => {
   if (source && changed(snapshots.get(source))) return false;
-  for (const id of MAPS) clearSlot(slot(id));
-  clearSlot(KEY);
+  clearSlots([...MAPS.map(slot), KEY]);
   localStorage.removeItem(NEST_KEY);
   return load();
 });
@@ -184,3 +184,4 @@ export function watchSave(current, reload = () => location.reload()) {
   check();
   return check;
 }
+export const leaveAnyway = () => confirm('Зміни не збережено. Вийти без збереження?');

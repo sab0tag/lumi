@@ -3,7 +3,10 @@ const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 (async () => {
   const server = await (await import('../tools/chrome.js')).serve();
-  const c = await chromium.launchPersistentContext('');
+  const fs = require('node:fs');
+  const dir = fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'lumi-race-'));
+  let c = await chromium.launchPersistentContext(dir);
+  await c.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }));
   try {
     const pages = [c.pages()[0], await c.newPage()];
     for (const page of pages) {
@@ -30,5 +33,37 @@ const assert = require('node:assert/strict');
     }
     console.log({ both, wrong });
     assert.equal(wrong, 0);
-  } finally { await c.close(); server.close(); }
+    const [a, b] = pages;
+    await b.close();
+    await a.evaluate(() => {
+      const state = S.load();
+      addEventListener('pagehide', () => {
+        state.visits = 500;
+        S.store(state);
+        state.visits = 501;
+        S.saveExit(state);
+      });
+    });
+    await a.goto('about:blank');
+    await c.close();
+    c = await chromium.launchPersistentContext(dir);
+    const page = c.pages()[0];
+    await page.goto(server.url + 'site.html');
+    const result = await page.evaluate(async () => {
+      const save = await import('./js/save.js');
+      const latest = save.load(), old = save.load();
+      const visits = latest.visits;
+      const real = Storage.prototype.setItem;
+      Storage.prototype.setItem = () => { throw Error('quota'); };
+      latest.visits++;
+      const failed = await save.store(latest);
+      Storage.prototype.setItem = real;
+      const retry = await save.store(latest);
+      const staleReset = await save.wipe(old);
+      const fresh = await save.wipe(latest);
+      return [visits, failed, retry, staleReset, fresh.visits, await save.store(old)];
+    });
+    console.log('restart, failure, retry, stale reset, reset, stale write', result);
+    assert.deepEqual(result, [501, false, true, false, 0, false]);
+  } finally { await c.close(); server.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 })();
