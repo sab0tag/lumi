@@ -135,3 +135,50 @@ test('ліс: відмова запису не нищить попередній
   slots.set('lumi.forest.v1', '{');
   assert.deepEqual(loadForest(), forestState(null));
 });
+
+import { road, canEnter } from '../web/js/road.js';
+
+test('прохання належить поточній галявині, вихід і повернення зберігають відповідь', () => {
+  let F = createForest();
+  for (const i of [2, 0, 1]) {
+    const g = W.GLADES[i];
+    const step = p => F.step({ ...p, grounded: true }, dt, W.STUMPS);
+    const previous = F.spent[i];
+    step(g);
+    assert.equal(F.active, i);
+    assert.equal(F.spent[i], previous + dt);
+    for (const [j, k] of g.song.entries()) {
+      const s = W.STUMPS.find(s => s.g === i && s.k === k);
+      const event = step(s).find(e => e.kind === 'press');
+      assert.equal(event.how, j + 1 === g.song.length ? 'done' : 'ok');
+      step(W.SPAWN);
+      assert.equal(F.active, -1);
+      F = createForest(F.state());
+      step(g);
+      assert.equal(F.E[i].k, j + 1);
+    }
+    assert.equal(F.active, -1);
+    assert.ok(F.report()[i][0].includes('✓'));
+    assert.equal(step(W.STUMPS.find(s => s.g === i)).find(e => e.kind === 'press').how, 'free');
+  }
+  assert.equal(F.next, 3);
+  assert.equal(F.voices, 3);
+});
+
+test('відмітка після останньої пісні, дзвіночка або спогаду, озеро лише за історією', () => {
+  for (const order of ['songs bells memories', 'memories songs bells', 'bells memories songs']) {
+    const F = createForest();
+    const step = p => F.step({ ...p, grounded: true }, dt, W.STUMPS);
+    const songs = W.GLADES.flatMap((g, i) => g.song.map(k => W.STUMPS.find(s => s.g === i && s.k === k)));
+    const route = order.split(' ').flatMap(key => ({ songs, bells: W.BELLS, memories: W.MEMORIES })[key]);
+    for (const [j, q] of route.entries()) {
+      step(q);
+      const state = F.state();
+      const stops = road((id, read) => read(id === 'forest' ? state : null));
+      assert.equal(canEnter('lake', { stops }).allowed, F.done);
+      assert.equal(F.full, j === route.length - 1);
+      assert.equal(createForest(state).full, F.full);
+      assert.equal(Mission.allFound(state, Mission.FOREST), F.full);
+    }
+  }
+});

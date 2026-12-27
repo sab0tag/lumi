@@ -31,12 +31,19 @@ export function createForest(saved = null) {
     bells: S0.bells, memories: S0.memories,
     get full() { return F.done && F.bells.every(Boolean) && F.memories.every(Boolean); },
     E, on: -1, doubt: 0, lost: 0, callT: 1.5, time: 0, spent: [...S0.spent], state: (p) => ({ v: 1, bells: [...F.bells], memories: [...F.memories], k: E.map((e) => e.k), misses: E.map((e) => e.misses), plays: E.map((e) => e.plays), spent: F.spent.map(Math.round), visits: S0.visits, pos: p ? [+p.x.toFixed(2), +p.z.toFixed(2)] : null }),
+    get active() { return E.findIndex((e) => e.state === 'sing' || e.state === 'wait'); },
     /** Чий голос шукаємо: спершу три галявини, потім Орган; −1 — усе зроблено. */
     get next() { const i = [0, 1, 2].find((k) => E[k].state !== 'done'); return i ?? (E[3].state === 'done' ? -1 : 3); }, get voices() { return [0, 1, 2].filter((k) => E[k].state === 'done').length; }, open: (i) => i < 3 || F.voices === 3,
     /** Події кроку: call — голос кличе здалеку, sing — співає ноту, press — лапа на пеньку. */
     step(p, dt, stumps) {
-      const out = [], nx = F.next; if (nx >= 0) { F.time += dt; F.spent[nx] += dt; } let here = false;
+      const out = [], nx = F.next; let here = false;
       GLADES.forEach((g, i) => { if (!F.open(i)) return; const inside = Math.hypot(p.x - g.x, p.z - g.z) < ECHO.near + (g.organ ? 3 : 0); if (inside) here = true; const e = E[i].step(dt, inside); if (e) out.push({ kind: 'sing', g: i, ...e }); });
+      // Можна піти до іншого друга, ніж той, хто кличе зі стежки.
+      if (nx >= 0) {
+        F.time += dt;
+        const active = F.active;
+        F.spent[active >= 0 ? active : nx] += dt;
+      }
       F.lost = here || nx < 0 ? 0 : F.lost + dt; F.callT -= dt; if (nx >= 0 && !here && F.callT <= 0) { F.callT = ECHO.call; out.push({ kind: 'call', g: nx }); }
       const at = stumpAt(p); if (at !== F.on) { F.on = at; if (at >= 0) { const s = stumps[at], e = E[s.g], no = F.open(s.g) && e.wrong(s.k); F.doubt = no ? ECHO.dwell : 0; out.push({ kind: 'press', at, g: s.g, k: s.k, how: F.open(s.g) && !no ? e.press(s.k) : 'free' }); } }
       else if (at >= 0 && F.doubt > 0 && (F.doubt -= dt) <= 0) { const s = stumps[at]; if (E[s.g].press(s.k) === 'miss') out.push({ kind: 'miss', at, g: s.g, k: s.k }); }

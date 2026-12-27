@@ -1,7 +1,7 @@
 // Гра без мережі. Поки мережа є, файли завжди свіжі з сервера; коли її немає — із запасу на пристрої.
 // Перелік між позначками складає `npm run offline`; без нього тести не пройдуть.
 /* files:start */
-const VERSION = '2f3f1162fa0c';
+const VERSION = 'dce4a1acc34e';
 const INTEGRITY = {
  "assets/beasts-lo.glb": "sha256-00EtO70O6rUJcr6CLYyRMwnpUdNPaHe0h/vhQpk0oyk=",
  "assets/beasts.glb": "sha256-JkXT9H1HnRmi726FaM4sN/VvagwmqQqBcYqqa6bbt8s=",
@@ -87,10 +87,10 @@ const INTEGRITY = {
  "js/factory.js": "sha256-+PeV4Zv+va20xDWz4eDcK5Li9+qQ5uTIDR1H52HM6mI=",
  "js/flight.js": "sha256-4jz/8Y0vBzvUwLCA/UWRvunpvCBQX+Q6tGZA3FDdlqI=",
  "js/foliage.js": "sha256-b9iEmV/vlnh0dOinQ453KOZeuyh3N0WbR4ridrs2/EM=",
- "js/forest-main.js": "sha256-domO15jFWKatFot1a9famH3SR79TlO8w8RIuofW0aOo=",
- "js/forest-view.js": "sha256-RZPqEDwpAIkTMgrLDYgn4Es0GfpitwAd5NcQgEQH9jA=",
+ "js/forest-main.js": "sha256-iwz9U3868CsQjXiPlj1GH6JVZNcO9AQcKx8Z/Cy/xb8=",
+ "js/forest-view.js": "sha256-KBrMtMZPNDAGuKk2o4RK5ITWzpmVeWxJtajw5PRSIBw=",
  "js/forest-world.js": "sha256-gq3ahdk/5SMqeXvpMW6Zl2ETcY49qjsFljA5x27pDyw=",
- "js/forest.js": "sha256-fOQPN2QiB+RzBAw1fnqmJ81gGTcKfKvrIGH/Vqy4adY=",
+ "js/forest.js": "sha256-bRVMg0KWQLLGPXWyXcFCwDVGi3JErImDxrHYcjphCcc=",
  "js/friends.js": "sha256-VFBY1N6yqaSf8pOTf+sEFplHPrWl3qPjFGEITRSh4oc=",
  "js/gait.js": "sha256-1oAKfXXb+tK8SZCjAmDeoZ0J1CxHpZmquhc1BvtEaX0=",
  "js/gate.js": "sha256-oZjYS8ormR7H5R6ErnJV+H7y1Qp2LD2OGbMO13yhMFA=",
@@ -118,7 +118,7 @@ const INTEGRITY = {
  "js/memories.js": "sha256-/btXQbzLiOlkB8w8I4KqFyj1sOm0yduJc34Ki1pd3KI=",
  "js/mission.js": "sha256-yi1W7MlgV6Pdpe2vxgZOQx/Jl+nSTlBCgXwygO9xZek=",
  "js/nature.js": "sha256-UGxfRGBf+nM+DEX1mtL+upcoAJ6NetB4WNzBCpYaFiE=",
- "js/offline.js": "sha256-FIjsN8SBMmFMFzs1g053n1veymN4e5EgiOLS2fOuQ0g=",
+ "js/offline.js": "sha256-qkICoolPmXNv/JhJRCgqwJ3+IQAiJkMnP6+SJyrwikU=",
  "js/places.js": "sha256-74o4q1sWxHQsmNjG66YUmheflEjVU4yvkVTQC3j8oKc=",
  "js/player.js": "sha256-Y6n0OCvWzTp8N9VJiZxpG7abletZRmtZd4b2GDt0L4I=",
  "js/post.js": "sha256-cNPLsNiVm8LUPCMcqWKlhGJ2TZaBrk08cXrzrnaulFc=",
