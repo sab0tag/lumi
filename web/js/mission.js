@@ -16,4 +16,4 @@ export const VILLAGE = { id: 'village', name: 'Селище згаслих лі�
 export const ISLES = { id: 'isles', name: 'Архіпелаг вітрів', story: [{ label: 'Вітряки', need: 3, have: (S) => S.mills.filter(Boolean).length }, { label: 'Арка вітрів', need: 1, have: (S) => (S.arch ? 1 : 0) }], extra: [] };
 export const rows = (S, list) => list.map(({ label, need, have }) => { const n = Math.min(need, have(S)); return { label, need, have: n, done: n === need }; });
 export const storyDone = (S, M = VALLEY) => rows(S, M.story).every((r) => r.done);
-export const allFound = (S, M = VALLEY) => storyDone(S, M) && rows(S, M.extra).every((r) => r.done);
+export const allFound = (S, M = VALLEY) => M.extra.length > 0 && storyDone(S, M) && rows(S, M.extra).every((r) => r.done);

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { LAKE, allFound } from '../web/js/mission.js';
 import * as W from '../web/js/lake-world.js';
 import { RULE, createLake, lakeState, canNest, sanitizeNest, shellsFound } from '../web/js/lake.js';
 import { createPlayer, stepPlayer } from '../web/js/player.js';
@@ -113,4 +114,24 @@ test('мушлі: зберігаються й читаються через lake
 test('мушлі: «Почати знову» (нове createLake(null)) скидає прогрес мушель мапи, як і решту', () => {
   const A = createLake(); for (const s of W.SHELLS.slice(0, 2)) A.step({ x: s.x, z: s.z, y: s.y + 0.3, vx: 0, vz: 0, grounded: true }, dt);
   assert.equal(shellsFound(A), 2); const B = createLake(null); assert.equal(shellsFound(B), 0, 'новий прогін мапи — мушлі знову не зібрані');
+});
+
+test('мушлі: пошкоджений запис не додає знахідок', () => {
+  for (const shells of [{ 0: 1 }, '111', null, [2, -1, '1', true, 1.5]]) assert.equal(shellsFound(lakeState({ v: 1, shells })), 0);
+  assert.equal(shellsFound(lakeState({ v: 1, shells: [1, null, 1, ...Array(18).fill(0), 1] })), 2);
+});
+
+test('озеро: усі 20 мушель за одну прогулянку, без повторів і без відзнаки до появи спогадів', () => {
+  const G = createLake({ v: 1, got: [1, 1, 1], done: true }), b = bot(G);
+  assert.equal(allFound(G, LAKE), false);
+  for (const [i, s] of W.SHELLS.entries()) {
+    assert.ok(b.walk(s, 0.8, 60), 'мушля ' + i);
+    b.wait(0.3);
+    assert.equal(G.shells[i], 1);
+    assert.equal(shellsFound(createLake(G.state(b.p))), shellsFound(G));
+  }
+  assert.equal(shellsFound(G), 20);
+  assert.equal(allFound(G, LAKE), false);
+  assert.ok(b.walk(W.SHELLS[0], 0.8, 60));
+  assert.deepEqual(b.log.filter((e) => e.kind === 'shell').map((e) => e.i).sort((a, b) => a - b), W.SHELLS.map((_, i) => i));
 });

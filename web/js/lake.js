@@ -9,7 +9,7 @@ export function lakeState(raw) {
   S.got = S.got.map((_, i) => nat(raw.got?.[i], 1)); S.done = raw.done === true && S.got.every(Boolean); for (const n of ['misses', 'hints', 'spent']) S[n] = S[n].map((_, i) => nat(raw[n]?.[i], 1e6));
   S.visits = nat(raw.visits, 1e6); if (Array.isArray(raw.pos) && raw.pos.length === 2 && raw.pos.every(Number.isFinite)) S.pos = [...raw.pos];
   // Старий профіль без мушель (до цієї задачі) читається як «жодної ще не знайдено», нічого не ламає.
-  S.shells = S.shells.map((_, i) => nat(raw.shells?.[i], 1)); return S;
+  if (Array.isArray(raw.shells)) S.shells = S.shells.map((_, i) => Number(raw.shells[i] === 1)); return S;
 }
 /** Скільки мушель з двадцяти вже справжні — «Усе знайдено» для цієї мапи рахує й воно, і майбутні
  * спогади разом; саму позначку «Усе знайдено» ставить лише код, що знає про обидва, не цей файл. */

@@ -1,7 +1,7 @@
 // Гра без мережі. Поки мережа є, файли завжди свіжі з сервера; коли її немає — із запасу на пристрої.
 // Перелік між позначками складає `npm run offline`; без нього тести не пройдуть.
 /* files:start */
-const VERSION = 'b709c70a8d8d';
+const VERSION = '978fb0bc76b0';
 const FILES = [
  "assets/beasts-lo.glb",
  "assets/beasts.glb",
@@ -174,4 +174,11 @@ self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return;
   const kept = () => caches.open(CACHE).then((c) => c.match(u.pathname.endsWith('/') ? at('index.html') : u.origin + u.pathname)); // адреса без ?v= і ?m=
   e.respondWith(fetch(e.request).then(async (r) => (r.status >= 500 ? await kept() ?? r : r), async (err) => { const r = await kept(); if (r) return r; throw err; }));
+});
+self.addEventListener('message', (e) => {
+  if (e.data !== 'offline-ready' || !e.ports[0]) return;
+  e.waitUntil(caches.open(CACHE).then(async (cache) => {
+    const urls = new Set((await cache.keys()).map((r) => r.url));
+    return FILES.every((file) => urls.has(at(file)));
+  }).catch(() => false).then((ok) => e.ports[0].postMessage(ok)));
 });
