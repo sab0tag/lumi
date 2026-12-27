@@ -22,6 +22,10 @@ class Server(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
     def do_GET(self):
         path = self.path.split("?")[0]
         if self.phase == "offline":
@@ -34,6 +38,12 @@ class Server(SimpleHTTPRequestHandler):
             self.send_header("Content-Type", "text/javascript")
             self.end_headers()
             self.wfile.write(legacy)
+        elif path == "/site.html":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write((web / "site.html").read_bytes())
+            self.wfile.write(b'<script async data-explicit-opt-in="true" data-deployment-id="dpl_test" src="https://vercel.live/_next-live/feedback/feedback.js"></script>')
         elif self.phase == "different" and path == "/js/main.js":
             self.send_response(200)
             self.send_header("Content-Type", "text/javascript")
@@ -57,6 +67,7 @@ with tempfile.TemporaryDirectory() as profile, sync_playwright() as pw:
             profile, executable_path=os.environ.get("CHROME"), has_touch=True,
             args=["--enable-unsafe-swiftshader", *os.environ.get("CHROME_ARGS", "").split()], viewport={"width": 390, "height": 844})
         page = ctx.pages[0]
+        page.route("https://vercel.live/**", lambda route: route.abort())
         page.set_default_timeout(120000)
         page.add_init_script("""localStorage.setItem('lumi.quality','low'); window.titleSeen = false;
           requestAnimationFrame(function watch(){
@@ -82,8 +93,11 @@ with tempfile.TemporaryDirectory() as profile, sync_playwright() as pw:
     p.evaluate("async()=>{await (await navigator.serviceWorker.ready).update()}")
     p.wait_for_function("document.getElementById('offline').textContent.length > 0")
     p.reload()
-    assert p.evaluate("async()=>!(await caches.keys()).includes('lumi-old')")
-    assert p.evaluate("async()=>!!await caches.match('/site.html')")
+    p.evaluate("""async()=>{for(let i=0; i<100; ++i){
+      if(!(await caches.keys()).includes('lumi-old')) return;
+      await new Promise(r=>setTimeout(r,100));
+    } throw Error('old cache still present')}""")
+    assert p.evaluate("async()=>!(await (await caches.match('/site.html')).text()).includes('vercel.live')")
     assert p.evaluate(ready)
     print("current worker OK")
     p.evaluate("localStorage.setItem('lumi.v1', JSON.stringify({v:1,visits:3,stones:[0]}))")
@@ -116,11 +130,12 @@ with tempfile.TemporaryDirectory() as profile, sync_playwright() as pw:
     p.reload()
     assert not p.evaluate(ready)
     assert not p.evaluate(has_main)
-    assert p.evaluate("async()=>!!await caches.match('/site.html')")
+    assert p.evaluate("async()=>!(await (await caches.match('/site.html')).text()).includes('vercel.live')")
     Server.phase = "offline"
     ctx.set_offline(True)
     p.locator("#guest").tap()
     p.wait_for_url("**/index.html*")
+    p.wait_for_function("document.querySelector('#start')?.disabled === false")
     p.get_by_text("Спробувати ще раз").wait_for()
     assert p.evaluate(story) == before
     Server.phase = "current"

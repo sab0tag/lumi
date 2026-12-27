@@ -15,6 +15,8 @@ function build() {
   const files = fs.readdirSync(WEB, { recursive: true }).map((f) => f.split(path.sep).join('/')).filter((f) => !SKIP.test(f) && fs.statSync(WEB + f).isFile()).sort(), h = createHash('sha256');
   // Рахуємо версію з порожньою міткою, а цілісність — з остаточними байтами.
   const bytes = new Map(files.map((f) => [f, f === CLIENT ? client('000000000000') : fs.readFileSync(WEB + f)]));
+  // Зміна самого worker також отримує окремий кеш, без циклу через згенерований блок.
+  h.update(fs.readFileSync(SW, 'utf8').replace(RE, ''));
   for (const [f, data] of bytes) h.update(f).update(data);
   const version = h.digest('hex').slice(0, 12);
   bytes.set(CLIENT, client(version));
