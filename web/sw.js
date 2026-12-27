@@ -1,7 +1,7 @@
 // Гра без мережі. Поки мережа є, файли завжди свіжі з сервера; коли її немає — із запасу на пристрої.
 // Перелік між позначками складає `npm run offline`; без нього тести не пройдуть.
 /* files:start */
-const VERSION = '4b8380a014ab';
+const VERSION = '775221c3bf4e';
 const INTEGRITY = {
  "assets/beasts-lo.glb": "sha256-00EtO70O6rUJcr6CLYyRMwnpUdNPaHe0h/vhQpk0oyk=",
  "assets/beasts.glb": "sha256-JkXT9H1HnRmi726FaM4sN/VvagwmqQqBcYqqa6bbt8s=",
@@ -118,7 +118,7 @@ const INTEGRITY = {
  "js/memories.js": "sha256-XCW3Ju3HMBKfIWJ7dtAoW9ncQ6L4lbv62+O2LzbY+f4=",
  "js/mission.js": "sha256-Q9qqcjmJyul0r5rQnnC0O7CdnUca56smXBi5LYR4cbw=",
  "js/nature.js": "sha256-UGxfRGBf+nM+DEX1mtL+upcoAJ6NetB4WNzBCpYaFiE=",
- "js/offline.js": "sha256-6QCwQ5Z24YbGIAEFGhGaiU1JI/KQLOEFaYAyF0Vz3Wo=",
+ "js/offline.js": "sha256-VFWV66jUsHbFZBz3WGU09VSvEbAvUFF+8G++9rI0Z4Q=",
  "js/places.js": "sha256-74o4q1sWxHQsmNjG66YUmheflEjVU4yvkVTQC3j8oKc=",
  "js/player.js": "sha256-Y6n0OCvWzTp8N9VJiZxpG7abletZRmtZd4b2GDt0L4I=",
  "js/post.js": "sha256-cNPLsNiVm8LUPCMcqWKlhGJ2TZaBrk08cXrzrnaulFc=",
@@ -176,8 +176,7 @@ async function page(file) {
   const response = await fetch(at(file), { cache: 'reload' });
   if (!response.ok) throw new Error(file);
   const source = (await response.text()).replace(/<script async data-explicit-opt-in="true" data-deployment-id="[^"]+" src="https:\/\/vercel\.live\/_next-live\/feedback\/feedback\.js"><\/script>\s*$/, '');
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
-  if ('sha256-' + btoa(String.fromCharCode(...new Uint8Array(digest))) !== INTEGRITY[file]) throw new Error(file);
+  if (!await valid(file, new Response(source))) throw new Error(file);
   return [at(file), new Response(source, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })];
 }
 
@@ -197,22 +196,44 @@ self.addEventListener('install', (e) => e.waitUntil((async () => {
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('lumi-') && n !== CACHE).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  const kept = () => caches.open(CACHE).then((c) => c.match(u.pathname.endsWith('/') ? at('index.html') : u.origin + u.pathname)); // адреса без ?v= і ?m=
+  const kept = async () => {
+    const url = u.pathname.endsWith('/') ? at('index.html') : u.origin + u.pathname;
+    const file = FILES.find((f) => at(f) === url);
+    if (!file) return;
+    const response = await (await caches.open(CACHE)).match(url);
+    if (await valid(file, response?.clone())) return response;
+  };
   e.respondWith(fetch(e.request).then(async (r) => (r.status >= 500 ? await kept() ?? r : r), async (err) => { const r = await kept(); if (r) return r; throw err; }));
 });
-async function missing(cache) {
-  const urls = new Set((await cache.keys()).map((r) => r.url));
-  return FILES.filter((file) => !urls.has(at(file)));
+async function valid(file, response) {
+  if (response?.status !== 200) return false;
+  try {
+    const digest = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
+    return 'sha256-' + btoa(String.fromCharCode(...new Uint8Array(digest))) === INTEGRITY[file];
+  } catch {
+    return false;
+  }
+}
+
+// Обмежуємо кількість одночасно відкритих відповідей. Запуск гри не чекає на цей обхід.
+async function damaged(cache) {
+  const gaps = [];
+  for (let i = 0; i < FILES.length; i += 6) {
+    await Promise.all(FILES.slice(i, i + 6).map(async (file) => {
+      if (!await valid(file, await cache.match(at(file)))) gaps.push(file);
+    }));
+  }
+  return gaps;
 }
 
 async function ensureComplete() {
   if (!FILES.includes('site.html') || !FILES.includes('js/main.js')) return false;
   const cache = await caches.open(CACHE);
-  const gaps = await missing(cache);
+  const gaps = await damaged(cache);
   if (!gaps.length) return true;
-  // Довантажуємо лише втрачене. Інший реліз або 404 залишає старі записи недоторканими.
+  // Довантажуємо втрачене та пошкоджене. Інший реліз або 404 залишає старі записи недоторканими.
   await fill(cache, gaps);
-  return !(await missing(cache)).length;
+  return !(await damaged(cache)).length;
 }
 
 self.addEventListener('message', (e) => {

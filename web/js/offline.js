@@ -1,5 +1,5 @@
 // Версію підставляє npm run offline. Старий worker не може підтвердити нову сторінку.
-export const VERSION = '4b8380a014ab';
+export const VERSION = '775221c3bf4e';
 
 function hasFiles(worker) {
   return new Promise((resolve) => {
@@ -30,14 +30,18 @@ export async function prepareOffline(env) {
 }
 
 let attempt = 0;
-async function check() {
-  const id = ++attempt;
-  const ok = await prepareOffline(globalThis);
-  if (id === attempt && globalThis.document) {
+function showStatus(ok) {
+  if (globalThis.document) {
     const site = document.getElementById('offline'), atlas = document.getElementById('off');
     if (site) site.textContent = ok ? 'Працює офлайн, без мережі.' : '';
     if (atlas) atlas.textContent = ok ? 'Гру збережено на пристрої: працює і без мережі' : '';
   }
+}
+async function check() {
+  const id = ++attempt;
+  showStatus(false);
+  const ok = await prepareOffline(globalThis);
+  if (id === attempt) showStatus(ok);
   return ok;
 }
 globalThis.addEventListener?.('online', check);
