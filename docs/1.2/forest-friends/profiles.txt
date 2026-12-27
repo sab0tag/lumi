@@ -1,0 +1,4 @@
+legacy [ 3, 4, 5, 6 ] 24 [ 1, 1, 1 ] nest [0,36]
+quota [ 3, 4, 5, 6 ] 24 [ 1, 1, 1 ] nest [0,36]
+replay [ 0, 0, 0, 0 ] 0 [ 0, 0, 0 ] nest [0,36]
+guest redirected, old profile unchanged
