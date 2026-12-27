@@ -45,22 +45,78 @@ export function stale(state) {
   if (!base) return false;
   try { return changed(base); } catch { return false; }
 }
-function writeSlot(key, state, source) {
+// Єдина черга для всього профілю: «Забути все» торкається кількох слотів.
+// readwrite-транзакції одного сховища не перетинаються навіть на HTTP без Web Locks.
+// Самі дані лишаються у v1. У критичній секції немає await.
+let database;
+function serial(action) {
+  const run = () => { try { recover(); return action(); } catch { return false; } };
+  if (typeof window === 'undefined') return run(); // синхронне сховище модульних тестів
+  return new Promise((resolve, reject) => {
+    const start = db => {
+      const tx = db.transaction('writers', 'readwrite');
+      let result = false;
+      tx.objectStore('writers').get(0).onsuccess = () => { result = run(); };
+      tx.oncomplete = () => resolve(result);
+      tx.onabort = () => resolve(false);
+    };
+    if (database) return start(database);
+    const open = indexedDB.open('lumi.save.queue', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('writers');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      database = open.result;
+      database.onversionchange = () => { open.result.close(); database = null; };
+      try { start(database); } catch (error) { reject(error); }
+    };
+  }).catch(() => { database = null; return false; });
+}
+
+// pagehide не може дочекатися черги. Кожна сторінка залишає окремий останній
+// знімок. Його приймає інша вкладка або наступне відкриття, лише на тій самій базі.
+const pending = 'lumi.exit.';
+function recover() {
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const id = localStorage.key(i);
+    if (!id?.startsWith(pending)) continue;
+    let job;
+    try { job = JSON.parse(localStorage.getItem(id)); } catch { continue; }
+    if (!job || ![KEY, KEYS.walk, ...MAPS.map(slot)].includes(job.key) || typeof job.next !== 'string') continue;
+    if (!changed(job)) localStorage.setItem(job.key, job.next);
+    localStorage.removeItem(id);
+  }
+}
+export function saveExit(source, state = source) {
   try {
     const base = snapshots.get(source);
-    if (base && (base.key !== key || changed(base))) return false;
-    const raw = JSON.stringify(state);
-    const generation = localStorage.getItem(epoch(key));
-    localStorage.setItem(key, raw);
-    snapshots.set(source, { key, raw, generation });
+    if (!base || changed(base)) return false;
+    const next = JSON.stringify(state);
+    if (next === base.raw && !base.writing) return true;
+    base.latest = next;
+    const id = pending + crypto.getRandomValues(new Uint32Array(4)).join('-');
+    const { key, raw, generation } = base;
+    localStorage.setItem(id, JSON.stringify({ key, raw, generation, next }));
     return true;
   } catch { return false; }
 }
+function writeSlot(key, state, source) {
+  let raw;
+  try { raw = JSON.stringify(state); } catch { return false; }
+  const base = snapshots.get(source);
+  if (!base || base.key !== key) return false;
+  base.latest = raw;
+  base.writing = true;
+  return serial(() => {
+    base.writing = false;
+    if (changed(base)) return false;
+    localStorage.setItem(key, base.latest);
+    base.raw = base.latest;
+    return true;
+  });
+}
 function clearSlot(key) {
-  try {
-    localStorage.removeItem(key);
-    localStorage.setItem(epoch(key), String(Number(localStorage.getItem(epoch(key))) + 1));
-  } catch { /* сховище недоступне */ }
+  localStorage.setItem(epoch(key), String(Number(localStorage.getItem(epoch(key))) + 1));
+  localStorage.removeItem(key);
 }
 export const load = (kind = 'story') => readSlot(KEYS[kind], kind === 'walk' ? walkState : sanitize);
 export const store = (s, kind = 'story') => writeSlot(KEYS[kind], s, s);
@@ -69,18 +125,35 @@ export const MAPS = ['forest', 'lake', 'village', 'isles']; const slot = (id) =>
 export const loadMap = (id, read) => readSlot(slot(id), read);
 // G.state() створює новий об’єкт на кожен запис. Знімок тримаємо на початковому saved.
 export const storeMap = (id, s, saved = s) => writeSlot(slot(id), s, saved);
-export const wipeMap = id => clearSlot(slot(id));
+export const wipeMap = (id, source) => serial(() => {
+  if (source && changed(snapshots.get(source))) return false;
+  clearSlot(slot(id));
+  return true;
+});
 export const loadForest = () => loadMap('forest', forestState);
 /** Перший постійний слід гравця у світі: місце гнізда біля озера. Окремий ключ, не lumi.lake.v1,
  * тож «Почати знову» (wipeMap) його не чіпає — слід лишається навіть після повторного проходження глави. */
 const NEST_KEY = 'lumi.lake.nest.v1';
 export const loadLakeNest = () => { try { return sanitizeNest(JSON.parse(localStorage.getItem(NEST_KEY))); } catch { return null; } };
-export const storeLakeNest = (pos) => {
+export const storeLakeNest = (pos, source) => serial(() => {
   const valid = sanitizeNest(pos);
-  if (!valid) return false;
-  try { localStorage.setItem(NEST_KEY, JSON.stringify(valid)); return true; } catch { return false; }
-};
-export const wipe = () => { MAPS.forEach(wipeMap); clearSlot(KEY); try { localStorage.removeItem(NEST_KEY); } catch { /* сховище недоступне */ } return load(); };
+  if (!valid || (source && (changed(snapshots.get(source)) || loadLakeNest()))) return false;
+  localStorage.setItem(NEST_KEY, JSON.stringify(valid));
+  return true;
+});
+export const wipe = source => serial(() => {
+  if (source && changed(snapshots.get(source))) return false;
+  for (const id of MAPS) clearSlot(slot(id));
+  clearSlot(KEY);
+  localStorage.removeItem(NEST_KEY);
+  return load();
+});
+if (typeof window !== 'undefined') {
+  addEventListener('storage', e => {
+    if (e.key?.startsWith(pending) && e.newValue) serial(() => true);
+  });
+  await serial(() => true);
+}
 /** Режим входу: гостьова прогулянка — лише долина, нічого з сюжету не записується.
  * Належить вкладці, не всьому браузеру: sessionStorage, а не localStorage, інакше гість в одній
  * вкладці замикає штатну гру в іншій і навпаки. Стара версія писала прапорець у спільний localStorage —
