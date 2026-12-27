@@ -41,12 +41,12 @@ await runMap({
     if (show && Math.hypot(P.x, P.z) > 3) { rig.dist = show.dist; show = null; } if (show && show.t > 0) { show.t -= dt; const k = 1 - Math.exp(-1.4 * dt); rig.dist += (12.5 - rig.dist) * k; rig.pitch += (0.14 - rig.pitch) * k; rig.yaw += Math.atan2(Math.sin(show.yaw - rig.yaw), Math.cos(show.yaw - rig.yaw)) * k; }
   },
   action: ({ G, P }) => (canNest(G.done, P.surf, P.grounded, !!nest) ? 'Звити гніздо' : G.stone ? 'Покликати' : ''),
-  act(X) {
+  async act(X) {
     const { G, view, say, once, P } = X;
     if (canNest(G.done, P.surf, P.grounded, !!nest)) {
       // На межі трави навіть округлення до сотих може перенести гніздо на стежку.
       const pos = [P.x, P.z];
-      if (Save.storeLakeNest(pos)) { nest = pos; view.nest(nest); A.sfx.bloom([62, 67, 71]); say('Тут назавжди лишиться гніздо.', 6); }
+      if (await X.nest(pos)) { nest = pos; view.nest(nest); A.sfx.bloom([62, 67, 71]); say('Тут назавжди лишиться гніздо.', 6); }
       else say('Не вдалося зберегти гніздо. Спробуй ще раз.', 5);
       return;
     }
