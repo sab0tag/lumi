@@ -95,14 +95,14 @@ test('гніздо на межі трави: точне місце пережи�
 
 // Мушлі «Усе знайдено» живуть у lumi.lake.v1, поруч із got/misses, а не в окремому ключі гнізда:
 // на відміну від гнізда, вони мають скидатися разом з рештою прогресу мапи при «Почати знову».
-test('мушлі: лежать у lumi.lake.v1, не чіпають lumi.lake.nest.v1 і не зачіпаються ним', () => {
+test('мушлі: лежать у lumi.lake.v2, не чіпають lumi.lake.nest.v2 і не зачіпаються ним', () => {
   const ls = fakeStorage();
   withStorage(ls, () => {
     storeLakeNest(GRASS_A);
     const G = createLake(); G.step({ x: GRASS_A[0] + 90, z: GRASS_A[1], y: 0, vx: 0, vz: 0, grounded: true }, 1 / 60); // точка поза мушлями, лише щоб крок пройшов
     storeMap('lake', G.state({ x: 0, z: 0 }));
     assert.deepEqual(loadLakeNest(), GRASS_A, 'гніздо ціле після запису прогресу мапи');
-    assert.ok(ls.getItem('lumi.lake.v1'), 'прогрес мапи записано окремо від гнізда');
+    assert.ok(ls.getItem('lumi.lake.v2'), 'прогрес мапи записано окремо від гнізда');
   });
 });
 test('мушлі: «Почати знову» скидає зібрані мушлі разом з рештою прогресу мапи, а гніздо лишає', () => {
@@ -117,7 +117,7 @@ test('мушлі: «Почати знову» скидає зібрані муш
     assert.deepEqual(loadLakeNest(), GRASS_B, 'гніздо не зачепило скидання мушель');
   });
 });
-test('спогади: лежать у lumi.lake.v1, не чіпають lumi.lake.nest.v1 і не зачіпаються ним', () => {
+test('спогади: лежать у lumi.lake.v2, не чіпають lumi.lake.nest.v2 і не зачіпаються ним', () => {
   const ls = fakeStorage();
   withStorage(ls, () => {
     storeLakeNest(GRASS_A);

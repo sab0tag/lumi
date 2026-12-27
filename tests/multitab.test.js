@@ -69,3 +69,54 @@ test('тимчасова помилка читання не дозволяє з�
   assert.equal(Save.store(empty), false);
   assert.equal(Save.load().visits, 7);
 });
+
+test('старий клієнт після міграції має окрему гру, скидання забороняє повторний імпорт', () => {
+  const key = 'lumi.v1';
+  localStorage.setItem(key, '{"v":1,"visits":4,"stones":[0]}');
+  const s = Save.load();
+  s.visits++; s.memories.push(0);
+  assert.equal(Save.store(s), true);
+  const independent = '{"v":1,"visits":6,"stones":[2]}';
+  localStorage.setItem(key, independent);
+  assert.deepEqual(Save.load(), s);
+  assert.equal(Save.store(s), true);
+  assert.equal(localStorage.getItem(key), independent);
+  assert.ok(Save.wipe(s));
+  localStorage.setItem(key, independent);
+  assert.equal(Save.load().visits, 0);
+  assert.equal(Save.store(s), false);
+});
+
+test('невдала міграція не публікує зміни, невдале оновлення не замінює підтверджений стан', () => {
+  const key = 'lumi.v1', set = localStorage.setItem;
+  set(key, '{"v":1,"visits":4}');
+  const s = Save.load(); s.visits++;
+  localStorage.setItem = () => { throw Error('quota'); };
+  assert.equal(Save.store(s), false);
+  assert.equal(Save.load().visits, 4);
+  assert.equal(localStorage.getItem('lumi.v2'), null);
+  localStorage.setItem = set;
+  assert.ok(Save.store(s));
+  set(key, '{"v":1,"visits":8}');
+  localStorage.setItem = () => { throw Error('quota'); };
+  s.visits++;
+  assert.equal(Save.store(s), false);
+  assert.equal(Save.load().visits, 5);
+  assert.equal(Save.wipe(s), false);
+  assert.equal(Save.load().visits, 5);
+});
+
+test('повтор озера й повне стирання відсікають пізні записи v1, гніздо має власний слот', () => {
+  const key = 'lumi.lake.v1', nest = 'lumi.lake.nest.v1', read = r => r ?? { visits: 0 };
+  localStorage.setItem(key, '{"visits":3}');
+  const s = Save.loadMap('lake', read);
+  assert.ok(Save.storeLakeNest([32, 0], s));
+  assert.ok(Save.wipeMap('lake', s));
+  localStorage.setItem(key, '{"visits":4}');
+  localStorage.setItem(nest, '[-32,0]');
+  assert.equal(Save.loadMap('lake', read).visits, 0);
+  assert.deepEqual(Save.loadLakeNest(), [32, 0]);
+  assert.ok(Save.wipe());
+  localStorage.setItem(nest, '[32,0]');
+  assert.equal(Save.loadLakeNest(), null);
+});

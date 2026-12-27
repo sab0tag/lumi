@@ -49,6 +49,8 @@ test('Гуляти безкоштовно: один дотик з порожні
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     return window.titleSeen;
   `), false);
-  assert.ok(await page.eval('return JSON.parse(localStorage.getItem("lumi.walk.v1")).visits > 0'));
+  await page.until('localStorage.getItem("lumi.walk.v2") !== null');
+  assert.ok(await page.eval('return (await import("./js/save.js")).load("walk").visits > 0'));
+  assert.equal(await page.eval('return localStorage.getItem("lumi.v2")'), null);
   assert.equal(await page.eval('return localStorage.getItem("lumi.v1")'), null);
 });

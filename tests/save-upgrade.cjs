@@ -44,9 +44,16 @@ const os = require('node:os');
       });
       await fresh.waitForFunction(async () => (await import('./js/save.js')).load().memories.includes(0));
       console.log('confirmed', await read(fresh), 'SW', await Promise.all([old, fresh].map(p => p.evaluate(() => !!navigator.serviceWorker.controller))));
+      await old.evaluate(() => { __lumi.s.S.bonds.independent = 77; });
       for (const p of oldFirst ? [old, fresh] : [fresh, old]) {
         await p.goto('about:blank');
-        if (p === old && oldFirst) console.log('after old exit', await read(fresh));
+        if (p === old && oldFirst) {
+          console.log('after old exit', await read(fresh));
+          const download = fresh.waitForEvent('download', { timeout: 15000 });
+          await fresh.locator('#save-conflict').click();
+          const copy = JSON.parse(fs.readFileSync(await (await download).path(), 'utf8'));
+          assert.equal(JSON.parse(copy['lumi.v1']).bonds.independent, 77);
+        }
       }
       await c.close();
       c = await launch(dir);
@@ -54,6 +61,17 @@ const os = require('node:os');
       await page.goto(server.url + 'site.html');
       results.push(await read(page));
       console.log({ oldFirst, restart: results.at(-1) });
+      assert.deepEqual(await page.evaluate(async () => {
+        const save = await import('./js/save.js');
+        const legacy = localStorage['lumi.v1'];
+        const story = save.load(), guest = save.load('walk');
+        guest.visits++;
+        await save.store(guest, 'walk');
+        const before = save.load().visits;
+        await save.wipe(story);
+        localStorage['lumi.v1'] = legacy;
+        return [before, save.load().visits, save.load('walk').visits];
+      }), [5, 0, 1]);
       await c.close();
       fs.unlinkSync(web);
     }

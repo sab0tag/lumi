@@ -5,17 +5,23 @@ const assert = require('node:assert/strict');
   const server = await (await import('../tools/chrome.js')).serve();
   const fs = require('node:fs');
   const dir = fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'lumi-race-'));
-  let c = await chromium.launchPersistentContext(dir);
+  const http = process.argv.includes('--http');
+  const launch = () => chromium.launchPersistentContext(dir, http ? {
+    args: ['--no-proxy-server', '--host-resolver-rules=MAP lumi.test 127.0.0.1'],
+  } : {});
+  const url = (http ? server.url.replace('127.0.0.1', 'lumi.test') : server.url) + 'site.html';
+  let c = await launch();
   await c.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }));
   try {
     const pages = [c.pages()[0], await c.newPage()];
     for (const page of pages) {
-      await page.goto(server.url + 'site.html');
+      await page.goto(url);
       await page.evaluate(async () => {
         window.S = await import('./js/save.js');
-        await navigator.serviceWorker.ready;
+        if (navigator.serviceWorker) await navigator.serviceWorker.ready;
       });
     }
+    if (http) assert.deepEqual(await pages[0].evaluate(() => [isSecureContext, !!navigator.locks, !!navigator.serviceWorker]), [false, false, false]);
     let both = 0, wrong = 0;
     for (let i = 0; i < 60; i++) {
       await Promise.all(pages.map((p, j) => p.evaluate(n => {
@@ -46,9 +52,9 @@ const assert = require('node:assert/strict');
     });
     await a.goto('about:blank');
     await c.close();
-    c = await chromium.launchPersistentContext(dir);
+    c = await launch();
     const page = c.pages()[0];
-    await page.goto(server.url + 'site.html');
+    await page.goto(url);
     const result = await page.evaluate(async () => {
       const save = await import('./js/save.js');
       const latest = save.load(), old = save.load();

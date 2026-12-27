@@ -60,7 +60,7 @@ threading.Thread(target=server.serve_forever, daemon=True).start()
 origin = f"http://127.0.0.1:{server.server_port}"
 ready = "async () => await (await import('/js/offline.js')).ready"
 has_main = "async () => !!await caches.match('/js/main.js')"
-story = "localStorage.getItem('lumi.v1')"
+story = "[localStorage.getItem('lumi.v1'), localStorage.getItem('lumi.v2')]"
 with tempfile.TemporaryDirectory() as profile, sync_playwright() as pw:
     def launch():
         ctx = pw.chromium.launch_persistent_context(
@@ -111,7 +111,9 @@ with tempfile.TemporaryDirectory() as profile, sync_playwright() as pw:
     with p.expect_navigation(url="**/index.html?from=atlas"):
         p.locator("#back").tap()
     p.wait_for_selector("body.playing")
-    assert p.evaluate("JSON.parse(localStorage.getItem('lumi.v1')).visits") == 4
+    p.wait_for_function("localStorage.getItem('lumi.v2') !== null")
+    assert p.evaluate("async () => (await import('./js/save.js')).load().visits") == 4
+    assert p.evaluate(story)[0] == before[0]
     p.goto(origin + "/site.html")
     before = p.evaluate(story)
     print("back OK")

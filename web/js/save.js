@@ -25,20 +25,35 @@ export const walkState = (raw) => ({ ...sanitize(raw), stones: [0, 1, 2], finale
 // Знімок належить конкретній грі, не модулю: довідкове читання не оновлює його.
 // Окрема позначка скидання розрізняє навіть два однакові старти та порожні слоти.
 const snapshots = new WeakMap();
-const epoch = key => key + '.reset';
+// Старі вкладки вільно пишуть у v1. Після першого успішного запису єдиним
+// джерелом стає v2. Знімок v1 потрібен лише для виявлення окремої старої гри.
+// Дані та позначку скидання публікуємо одним setItem, без проміжної копії.
+const currentKey = key => key.replace(/\.v1$/, '.v2');
+function record(key) {
+  const text = localStorage.getItem(currentKey(key));
+  if (text === null) {
+    const raw = localStorage.getItem(key);
+    return { raw, legacy: raw, generation: localStorage.getItem(key + '.reset') };
+  }
+  const r = JSON.parse(text);
+  if (!r || ![r.raw, r.legacy, r.generation].every(v => v === null || typeof v === 'string')) throw Error('Invalid save');
+  return r;
+}
+function publish(key, raw, previous = record(key)) {
+  localStorage.setItem(currentKey(key), JSON.stringify({ ...previous, raw }));
+}
 function readSlot(key, decode) {
   let raw, generation;
   try {
-    generation = localStorage.getItem(epoch(key));
-    raw = localStorage.getItem(key);
+    ({ raw, generation } = record(key));
   } catch { raw = generation = null; }
   let state;
   try { state = decode(JSON.parse(raw)); } catch { state = decode(null); }
   snapshots.set(state, { key, raw, generation });
   return state;
 }
-function changed(base) {
-  return localStorage.getItem(epoch(base.key)) !== base.generation || localStorage.getItem(base.key) !== base.raw;
+function changed(base, { raw, generation } = record(base.key)) {
+  return generation !== base.generation || raw !== base.raw;
 }
 export function stale(state) {
   const base = snapshots.get(state);
@@ -47,7 +62,7 @@ export function stale(state) {
 }
 // Єдина черга для всього профілю: «Забути все» торкається кількох слотів.
 // readwrite-транзакції одного сховища не перетинаються навіть на HTTP без Web Locks.
-// Самі дані лишаються у v1. У критичній секції немає await.
+// Самі дані лишаються в localStorage. У критичній секції немає await.
 let database;
 function serial(action) {
   const run = () => { try { recover(); return action(); } catch { return false; } };
@@ -82,7 +97,8 @@ function recover() {
     let job;
     try { job = JSON.parse(localStorage.getItem(id)); } catch { continue; }
     if (!job || ![KEY, KEYS.walk, ...MAPS.map(slot)].includes(job.key) || typeof job.next !== 'string') continue;
-    if (!changed(job)) localStorage.setItem(job.key, job.next);
+    const previous = record(job.key);
+    if (!changed(job, previous)) publish(job.key, job.next, previous);
     localStorage.removeItem(id);
   }
 }
@@ -108,20 +124,23 @@ function writeSlot(key, state, source) {
   base.writing = (base.writing || 0) + 1;
   return serial(() => {
     base.writing--;
-    if (changed(base)) return false;
-    localStorage.setItem(key, raw);
+    const previous = record(key);
+    if (changed(base, previous)) return false;
+    publish(key, raw, previous);
     base.raw = raw;
     return true;
   });
 }
 function clearSlots(keys) {
-  // Підготуємо всі позначки до видалення даних: за браку місця прогрес лишається.
-  for (const key of keys) localStorage.setItem(epoch(key), String(Number(localStorage.getItem(epoch(key))) + 1));
-  for (const key of keys) localStorage.removeItem(key);
+  for (const key of keys) {
+    const generation = String(Number(record(key).generation) + 1);
+    publish(key, null, { generation, legacy: null });
+    localStorage.removeItem(key);
+  }
 }
 export const load = (kind = 'story') => readSlot(KEYS[kind], kind === 'walk' ? walkState : sanitize);
 export const store = (s, kind = 'story') => writeSlot(KEYS[kind], s, s);
-/** Кожна мапа має своє збереження lumi.<мапа>.v1: старі не змінюються, коли додаємо нову. */
+/** Кожна мапа має своє збереження lumi.<мапа>.v2: старі не змінюються, коли додаємо нову. */
 export const MAPS = ['forest', 'lake', 'village', 'isles']; const slot = (id) => `lumi.${id}.v1`;
 export const loadMap = (id, read) => readSlot(slot(id), read);
 // G.state() створює новий об’єкт на кожен запис. Знімок тримаємо на початковому saved.
@@ -132,20 +151,19 @@ export const wipeMap = (id, source, read) => serial(() => {
   return read ? loadMap(id, read) : true;
 });
 export const loadForest = () => loadMap('forest', forestState);
-/** Перший постійний слід гравця у світі: місце гнізда біля озера. Окремий ключ, не lumi.lake.v1,
+/** Перший постійний слід гравця у світі: місце гнізда біля озера. Окремий ключ, не lumi.lake.v2,
  * тож «Почати знову» (wipeMap) його не чіпає — слід лишається навіть після повторного проходження глави. */
 const NEST_KEY = 'lumi.lake.nest.v1';
-export const loadLakeNest = () => { try { return sanitizeNest(JSON.parse(localStorage.getItem(NEST_KEY))); } catch { return null; } };
+export const loadLakeNest = () => { try { return sanitizeNest(JSON.parse(record(NEST_KEY).raw)); } catch { return null; } };
 export const storeLakeNest = (pos, source) => serial(() => {
   const valid = sanitizeNest(pos);
   if (!valid || (source && (changed(snapshots.get(source)) || loadLakeNest()))) return false;
-  localStorage.setItem(NEST_KEY, JSON.stringify(valid));
+  publish(NEST_KEY, JSON.stringify(valid));
   return true;
 });
 export const wipe = source => serial(() => {
   if (source && changed(snapshots.get(source))) return false;
-  clearSlots([...MAPS.map(slot), KEY]);
-  localStorage.removeItem(NEST_KEY);
+  clearSlots([...MAPS.map(slot), NEST_KEY, KEY]);
   return load();
 });
 if (typeof window !== 'undefined') {
@@ -164,17 +182,40 @@ const dropOldGuest = () => { try { if (localStorage.getItem(GUEST_KEY) !== null)
 export const isGuest = () => { dropOldGuest(); try { return sessionStorage.getItem(GUEST_KEY) === '1'; } catch { return false; } };
 export const setGuest = (v) => { dropOldGuest(); try { v ? sessionStorage.setItem(GUEST_KEY, '1') : sessionStorage.removeItem(GUEST_KEY); } catch { /* сховище недоступне */ } };
 
+// Не об’єднуємо незалежні проходження. Старий клієнт може й далі грати у v1.
+function legacyChanges(state) {
+  const key = snapshots.get(state)?.key;
+  if (!key) return {};
+  const changes = {};
+  for (const k of key === slot('lake') ? [key, NEST_KEY] : [key]) {
+    const old = localStorage.getItem(k);
+    if (old !== null && old !== record(k).legacy) changes[k] = old;
+  }
+  return changes;
+}
 // Не перезавантажуємо гру автоматично: у вкладці можуть бути незбережені знахідки.
 export function watchSave(current, reload = () => location.reload()) {
   const notice = document.createElement('button');
   notice.id = 'save-conflict';
   notice.style.cssText = 'position:fixed;top:12%;left:10%;width:80%;padding:12px;background:#ffd778;color:#33205c;border-radius:20px;height:auto;white-space:normal;z-index:10000;pointer-events:auto';
-  notice.textContent = 'Гру змінено в іншій вкладці. Тут зміни не збережуться. Завантажити останню версію?';
+  const warning = 'Гру змінено в іншій вкладці. Тут зміни не збережуться. Завантажити останню версію?';
   notice.onclick = () => {
+    if (!stale(current())) {
+      const link = document.createElement('a');
+      link.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(legacyChanges(current())));
+      link.download = 'lumi-legacy.json';
+      link.click();
+      notice.remove();
+      return;
+    }
     if (confirm('Незбережені зміни в цій вкладці зникнуть. Продовжити?')) reload();
   };
   const check = () => {
-    if (stale(current())) {
+    const conflict = stale(current());
+    let legacy = false;
+    try { legacy = Object.keys(legacyChanges(current())).length > 0; } catch { /* повідомлення про помилку під час запису */ }
+    if (conflict || legacy) {
+      notice.textContent = conflict ? warning : 'Стара версія гри має окремий прогрес. Завантажити його копію';
       if (!notice.isConnected) document.body.append(notice);
     } else notice.remove();
   };
