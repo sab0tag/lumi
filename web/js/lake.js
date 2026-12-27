@@ -1,5 +1,5 @@
 // Макет третьої мапи: річ видно лише у воді; знайди її місце й поклич. Без часу, програшу й штрафів. Чиста логіка, без Three.js.
-import { LOST, STONES, BRIDGE, stonesOf, stoneAt, onDais, onDeck, along } from './lake-world.js';
+import { LOST, STONES, BRIDGE, stonesOf, stoneAt, onDais, onDeck, along, groundAt, surfaceAt } from './lake-world.js';
 /** lost, stuck — с до підказки здалеку й зблизька; misses — після скількох порожніх каменів показати місце; still — скільки постояти тихо; dwell — скільки зірочка гостює на камені; speed — м/с. */
 export const RULE = { lost: 30, stuck: 40, misses: 3, still: 0.8, dwell: 2.6, speed: 3.2, high: 0.15 };
 const nat = (v, max) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0);
@@ -9,6 +9,21 @@ export function lakeState(raw) {
   S.got = S.got.map((_, i) => nat(raw.got?.[i], 1)); S.done = raw.done === true && S.got.every(Boolean); for (const n of ['misses', 'hints', 'spent']) S[n] = S[n].map((_, i) => nat(raw[n]?.[i], 1e6));
   S.visits = nat(raw.visits, 1e6); if (Array.isArray(raw.pos) && raw.pos.length === 2 && raw.pos.every(Number.isFinite)) S.pos = [...raw.pos]; return S;
 }
+/** Чи можна тут звити гніздо: лише коли арка складена, гравець стоїть на землі (не в повітрі — у
+ * польоті p.surf лишається тим, яким був на момент останнього приземлення, і більше не описує
+ * поточні x/z: саме так стрибок зі спринту над водою записував гніздо над водою), ще не ставили,
+ * і це звичайна трава (не камінь, не вода, не стежка біля берега). */
+export const canNest = (done, surf, grounded, placed) => done && grounded && !placed && surf === 'grass';
+/** Безпечне місце гнізда зі сховища: масив двох чисел, які справді лежать на траві берега — перевіряємо
+ * тим самим groundAt/surfaceAt, що й саме розміщення, а не лише форму даних. Зіпсоване чи підроблене
+ * значення (поза картою, у воді, на камені) повертає null — те саме, що й «гніздо ще не ставили»,
+ * тож гравець може спробувати ще раз, а не застрягає з непоказаним чи зламаним слідом.
+ * Окремий від lakeState, бо гніздо не чіпає «Почати знову». */
+export const sanitizeNest = (raw) => {
+  if (!Array.isArray(raw) || raw.length !== 2 || !raw.every(Number.isFinite)) return null;
+  const [x, z] = raw, g = groundAt(x, z);
+  return surfaceAt(x, z, g.h, g.kind) === 'grass' ? [x, z] : null;
+};
 export function createLake(saved = null) {
   const S = lakeState(saved), ring = stonesOf(2), fresh = () => LOST.map(() => 0), F = {
     got: S.got, done: S.done, misses: S.misses, hints: S.hints, spent: S.spent, on: -1, still: 0, lost: 0, stuck: fresh(), zone: -1, planks: S.done ? BRIDGE.n : 0,

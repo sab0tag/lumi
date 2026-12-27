@@ -3,6 +3,7 @@ import { MEMORY } from './config.js';
 import { blankChapter, sanitizeChapter } from './chapter.js';
 import { allFound, storyDone } from './mission.js';
 import { forestState } from './forest.js';
+import { sanitizeNest } from './lake.js';
 const KEY = 'lumi.v1';
 const blank = () => ({ v: 1, stones: [], finale: false, memories: [], orbs: [], blossoms: [], bonds: {}, visits: 0, pos: null, mute: false, full: false, forest: false, chapter: blankChapter() });
 const ints = (a) => (Array.isArray(a) ? [...new Set(a.filter(Number.isInteger))] : []);
@@ -29,7 +30,16 @@ export const loadMap = (id, read) => { try { return read(JSON.parse(localStorage
 export const storeMap = (id, s) => { try { localStorage.setItem(slot(id), JSON.stringify(s)); return true; } catch { return false; } };
 export const wipeMap = (id) => { try { localStorage.removeItem(slot(id)); } catch { /* сховище недоступне */ } };
 export const loadForest = () => loadMap('forest', forestState);
-export const wipe = () => { MAPS.forEach(wipeMap); try { localStorage.removeItem(KEY); } catch { /* сховище недоступне */ } return blank(); };
+/** Перший постійний слід гравця у світі: місце гнізда біля озера. Окремий ключ, не lumi.lake.v1,
+ * тож «Почати знову» (wipeMap) його не чіпає — слід лишається навіть після повторного проходження глави. */
+const NEST_KEY = 'lumi.lake.nest.v1';
+export const loadLakeNest = () => { try { return sanitizeNest(JSON.parse(localStorage.getItem(NEST_KEY))); } catch { return null; } };
+export const storeLakeNest = (pos) => {
+  const valid = sanitizeNest(pos);
+  if (!valid) return false;
+  try { localStorage.setItem(NEST_KEY, JSON.stringify(valid)); return true; } catch { return false; }
+};
+export const wipe = () => { MAPS.forEach(wipeMap); try { localStorage.removeItem(KEY); localStorage.removeItem(NEST_KEY); } catch { /* сховище недоступне */ } return blank(); };
 /** Режим входу: гостьова прогулянка — лише долина, нічого з сюжету не записується.
  * Належить вкладці, не всьому браузеру: sessionStorage, а не localStorage, інакше гість в одній
  * вкладці замикає штатну гру в іншій і навпаки. Стара версія писала прапорець у спільний localStorage —
