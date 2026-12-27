@@ -1,19 +1,24 @@
 // Макет третьої мапи: річ видно лише у воді; знайди її місце й поклич. Без часу, програшу й штрафів. Чиста логіка, без Three.js.
-import { LOST, STONES, BRIDGE, SHELLS, stonesOf, stoneAt, onDais, onDeck, along, groundAt, surfaceAt } from './lake-world.js';
+import { LOST, STONES, BRIDGE, SHELLS, MEMORIES, stonesOf, stoneAt, onDais, onDeck, along, groundAt, surfaceAt } from './lake-world.js';
+import { LAKE, allFound } from './mission.js';
 /** lost, stuck — с до підказки здалеку й зблизька; misses — після скількох порожніх каменів показати місце; still — скільки постояти тихо; dwell — скільки зірочка гостює на камені; speed — м/с. */
 export const RULE = { lost: 30, stuck: 40, misses: 3, still: 0.8, dwell: 2.6, speed: 3.2, high: 0.15 };
 const nat = (v, max) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0);
 /** Безпечний стан озера з будь-чого прочитаного: got — які речі вже справжні. */
 export function lakeState(raw) {
-  const S = { v: 1, got: [0, 0, 0], done: false, misses: [0, 0, 0, 0], hints: [0, 0, 0, 0], spent: [0, 0, 0, 0], visits: 0, pos: null, shells: SHELLS.map(() => 0) }; if (!raw || typeof raw !== 'object' || raw.v !== 1) return S;
-  S.got = S.got.map((_, i) => nat(raw.got?.[i], 1)); S.done = raw.done === true && S.got.every(Boolean); for (const n of ['misses', 'hints', 'spent']) S[n] = S[n].map((_, i) => nat(raw[n]?.[i], 1e6));
+  const S = { v: 1, got: [0, 0, 0], done: false, misses: [0, 0, 0, 0], hints: [0, 0, 0, 0], spent: [0, 0, 0, 0], visits: 0, pos: null, shells: SHELLS.map(() => 0), memories: MEMORIES.map(() => 0), full: false }; if (!raw || typeof raw !== 'object' || raw.v !== 1) return S;
+  if (Array.isArray(raw.got)) S.got = S.got.map((_, i) => Number(raw.got[i] === 1));
+  S.done = raw.done === true && S.got.every(Boolean); for (const n of ['misses', 'hints', 'spent']) S[n] = S[n].map((_, i) => nat(raw[n]?.[i], 1e6));
   S.visits = nat(raw.visits, 1e6); if (Array.isArray(raw.pos) && raw.pos.length === 2 && raw.pos.every(Number.isFinite)) S.pos = [...raw.pos];
-  // Старий профіль без мушель (до цієї задачі) читається як «жодної ще не знайдено», нічого не ламає.
-  if (Array.isArray(raw.shells)) S.shells = S.shells.map((_, i) => Number(raw.shells[i] === 1)); return S;
+  for (const key of ['shells', 'memories']) {
+    if (Array.isArray(raw[key])) S[key] = S[key].map((_, i) => Number(raw[key][i] === 1));
+  }
+  S.full = raw.full === true && allFound(S, LAKE);
+  return S;
 }
-/** Скільки мушель з двадцяти вже справжні — «Усе знайдено» для цієї мапи рахує й воно, і майбутні
- * спогади разом; саму позначку «Усе знайдено» ставить лише код, що знає про обидва, не цей файл. */
+/** Скільки мушель із двадцяти чи спогадів із трьох уже знайдено. */
 export const shellsFound = (S) => S.shells.filter(Boolean).length;
+export const memoriesFound = (S) => S.memories.filter(Boolean).length;
 /** Чи можна тут звити гніздо: лише коли арка складена, гравець стоїть на землі (не в повітрі — у
  * польоті p.surf лишається тим, яким був на момент останнього приземлення, і більше не описує
  * поточні x/z: саме так стрибок зі спринту над водою записував гніздо над водою), ще не ставили,
@@ -32,8 +37,8 @@ export const sanitizeNest = (raw) => {
 export function createLake(saved = null) {
   const S = lakeState(saved), ring = stonesOf(2), fresh = () => LOST.map(() => 0), F = {
     got: S.got, done: S.done, misses: S.misses, hints: S.hints, spent: S.spent, on: -1, still: 0, lost: 0, stuck: fresh(), zone: -1, planks: S.done ? BRIDGE.n : 0,
-    star: { x: ring[0].x, z: ring[0].z, y: ring[0].top + RULE.high, at: 0, to: 0, t: 0, tame: false }, shells: S.shells,
-    state: (p) => ({ v: 1, got: [...F.got], done: F.done, misses: [...F.misses], hints: [...F.hints], spent: F.spent.map(Math.round), visits: S.visits, pos: p ? [+p.x.toFixed(2), +p.z.toFixed(2)] : null, shells: [...F.shells] }),
+    star: { x: ring[0].x, z: ring[0].z, y: ring[0].top + RULE.high, at: 0, to: 0, t: 0, tame: false }, shells: S.shells, memories: S.memories, full: S.full,
+    state: (p) => ({ v: 1, got: [...F.got], done: F.done, misses: [...F.misses], hints: [...F.hints], spent: F.spent.map(Math.round), visits: S.visits, pos: p ? [+p.x.toFixed(2), +p.z.toFixed(2)] : null, shells: [...F.shells], memories: [...F.memories], full: F.full }),
     get found() { return F.got.filter(Boolean).length; }, get open() { return F.found === 3; },
     /** Що далі: 0–2 — речі, 3 — міст до арки, −1 — усе зроблено. Брати речі можна в будь-якому порядку. */
     get next() { if (F.done) return -1; if (F.open) return 3; return F.zone >= 0 && !F.got[F.zone] ? F.zone : F.got.findIndex((g) => !g); },
@@ -58,16 +63,20 @@ export function createLake(saved = null) {
       let z = -1; LOST.forEach((l, i) => { if (!F.got[i] && Math.hypot(p.x - l.eye.x, p.z - l.eye.z) < l.near) z = i; }); if (z !== F.zone) { F.zone = z; if (z >= 0) out.push({ kind: 'zone', g: z }); }
       // Мушлі: лежать на місці від старту мапи, підбір лише раз на кожну — повторний дотик нічого не додає.
       SHELLS.forEach((s, i) => { if (!F.shells[i] && Math.hypot(p.x - s.x, p.z - s.z) < 1.4 && Math.abs(p.y - s.y - 0.3) < 1.3) { F.shells[i] = 1; out.push({ kind: 'shell', i, x: s.x, y: s.y, z: s.z }); } });
+      // Спогади: та сама логіка, що й у мушель — лежать на місці, кожен рахується рівно раз.
+      MEMORIES.forEach((m, i) => { if (!F.memories[i] && Math.hypot(p.x - m.x, p.z - m.z) < 1.4 && Math.abs(p.y - m.y - 0.3) < 1.3) { F.memories[i] = 1; out.push({ kind: 'memory', i, x: m.x, y: m.y, z: m.z, title: m.title, text: m.text }); } });
       const n = F.next; if (n >= 0) F.spent[n] += dt; if (z >= 0) { F.stuck[z] += dt; F.lost = 0; } else if (n < 0 || onDeck(p)) F.lost = 0; else F.lost += dt;
       if (!F.got[2]) starStep(p, dt, out);
       if (F.open && !F.done) {
         const k = onDais(p) ? BRIDGE.n : onDeck(p) ? Math.min(BRIDGE.n, Math.ceil(along(p.z) * BRIDGE.n + 0.6)) : 0; while (F.planks < k) out.push({ kind: 'plank', k: F.planks++ });
         if (onDais(p)) { F.done = true; out.push({ kind: 'done' }); }
       }
-      if (!had && F.hint) F.hints[F.next]++; return out;
+      if (!had && F.hint) F.hints[F.next]++;
+      if (!F.full && F.done && F.memories.every(Boolean) && allFound(F, LAKE)) { F.full = true; out.push({ kind: 'full' }); }
+      return out;
     },
     /** Для дорослого, який спостерігає за грою дитини. */
-    report: () => [...[...LOST.map((l) => l.name), 'Міст і арка'].map((n, i) => [n + ((i < 3 ? F.got[i] : F.done) ? ' ✓' : ''), Math.round(F.spent[i]), F.misses[i], F.hints[i]]), [`Мушлі ${F.shells.filter(Boolean).length} / ${SHELLS.length}`, '', '', '']],
+    report: () => [...[...LOST.map((l) => l.name), 'Міст і арка'].map((n, i) => [n + ((i < 3 ? F.got[i] : F.done) ? ' ✓' : ''), Math.round(F.spent[i]), F.misses[i], F.hints[i]]), [`Мушлі ${F.shells.filter(Boolean).length} / ${SHELLS.length}`, '', '', ''], [`Спогади ${F.memories.filter(Boolean).length} / ${MEMORIES.length}`, '', '', '']],
   };
   /** Зірочка кружляє від каменя до каменя, а до того, хто стоїть тихо, припливає сама й лишається поруч. */
   function starStep(p, dt, out) {

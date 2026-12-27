@@ -2,17 +2,26 @@
 // а не з того, що про неї взагалі є запис у каталозі — зачинене місце не показує навіть "ще не записано".
 import * as Save from './save.js';
 import { MEMORIES } from './world.js';
+import { MEMORIES as LAKE_MEMORIES } from './lake-world.js';
+import { lakeState } from './lake.js';
 import { PLACES } from './catalog.js';
 import { placeState } from './site-access.js';
 
 const $ = (id) => document.getElementById(id), esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const LABEL = { valley: 'Відкрито', locked: 'Зачинено', seen: 'Бачили', done: 'Пройдено', 'next-in-order': 'Відкрито', 'guest-locked': 'Зачинено на прогулянці' };
 
-/** Долина має справжні спогади (world.js); решта мап — ще макети, без записаних спогадів. Чесно про це кажемо. */
+/** Де вже є справжні записані спогади: долина (world.js) і озеро (lake-world.js). Решта мап — ще
+ * макети, без записаних спогадів. Чесно про це кажемо. found() читає прапорець саме з того сховища,
+ * де мапа тримає свій прогрес — у долини це спільний профіль, у озера — власний lumi.lake.v1. */
+const RECORDED = {
+  valley: { list: MEMORIES, found: () => { const ids = Save.load().memories; return (i) => ids.includes(i); } },
+  lake: { list: LAKE_MEMORIES, found: () => { const flags = Save.loadMap('lake', lakeState).memories; return (i) => flags[i] === 1; } },
+};
 function body(id) {
-  if (id !== 'valley') return `<p class="mem empty">У цьому місці спогади ще не записані: тут поки лише чернетка мапи.</p>`;
-  const S = Save.load();
-  return MEMORIES.map((m, i) => (S.memories.includes(i) ? `<div class="mem"><b>${esc(m.title)}</b><p>${esc(m.text)}</p></div>` : `<div class="mem empty">Спогад №${i + 1} ще не знайдено.</div>`)).join('');
+  const rec = RECORDED[id];
+  if (!rec) return `<p class="mem empty">У цьому місці спогади ще не записані: тут поки лише чернетка мапи.</p>`;
+  const found = rec.found();
+  return rec.list.map((m, i) => (found(i) ? `<div class="mem"><b>${esc(m.title)}</b><p>${esc(m.text)}</p></div>` : `<div class="mem empty">Спогад №${i + 1} ще не знайдено.</div>`)).join('');
 }
 
 const only = new URLSearchParams(location.search).get('place'), filtered = PLACES.some((p) => p.id === only), list = filtered ? PLACES.filter((p) => p.id === only) : PLACES;
