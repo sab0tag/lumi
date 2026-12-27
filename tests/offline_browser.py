@@ -131,6 +131,13 @@ with tempfile.TemporaryDirectory() as profile, sync_playwright() as pw:
     assert not p.evaluate(ready)
     assert not p.evaluate(has_main)
     assert p.evaluate("async()=>!(await (await caches.match('/site.html')).text()).includes('vercel.live')")
+    p.evaluate("""async()=>{const c=await caches.open((await caches.keys())[0]);
+      await c.put('/js/main.js',new Response('',{headers:{'Content-Type':'text/javascript'}}))}""")
+    p.reload()
+    assert not p.evaluate(ready)
+    assert not p.locator("#offline").inner_text()
+    assert p.evaluate("async()=>await (await caches.match('/js/main.js')).text()") == ""
+    print("empty module and invalid repair rejected")
     Server.phase = "offline"
     ctx.set_offline(True)
     p.locator("#guest").tap()
@@ -141,7 +148,7 @@ with tempfile.TemporaryDirectory() as profile, sync_playwright() as pw:
     Server.phase = "current"
     ctx.set_offline(False)
     p.evaluate("""async()=>{for(let i=0; i<100; ++i){
-      if(await caches.match('/js/main.js')) return;
+      if((await (await caches.match('/js/main.js'))?.text())?.length) return;
       await new Promise(r=>setTimeout(r,100));
     } throw Error('main.js not restored')}""")
     p.get_by_text("Спробувати ще раз").tap()

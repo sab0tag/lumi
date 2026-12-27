@@ -17,12 +17,13 @@ function react(X, e) {
   if (e.kind === 'come') { A.bell(81, 0.14); A.bell(88, 0.08, 0.12); view.ring(G.star.x, 0.5, G.star.z, TINT[2], 3); once('come', 'Вона поруч, у воді. Поклич!', 5); }
   if (e.kind === 'plank') { A.bell(SCALE[e.k], 0.2, 0, 2.4); view.ring(0, 0.03, W.BRIDGE.z0 - (e.k + 0.5) * 2.07, '#ffe9b8', 5); }
   if (e.kind === 'done') { A.sfx.bloom([62, 66, 69, 74, 78]); say('Арка і її відображення стали одним колом. Озеро все згадало!', 7); for (let i = 0; i < 4; i++) X.after(i * 0.5, () => view.ring(0, 0.03, 0, i % 2 ? '#ff9ec4' : '#bfe9ff', 26, 3.2)); show = { dist: X.rig.dist, yaw: Math.PI + 0.55, t: 6 }; X.persist(); X.finish(9); }
+  if (e.kind === 'shell') { view.shell(e.i); A.sfx.orb(e.i); view.ring(e.x, e.y + 0.3, e.z, '#ff9ec4', 2.6, 1.2); X.persist(); }
 }
 let splash = 0, show = null, nest = Save.loadLakeNest();
 await runMap({
   id: 'lake', W, beats: 1, read: lakeState, create: createLake, build: buildLake, models: MODELS, day: { ...VALE, high: 0.3 },
   text: { first: 'Озеро пам\'ятає те, чого вже немає на березі. Поглянь у воду.', back: 'Озеро пам\'ятає тебе. Знайдене вже на арці.', full: 'Озеро все згадало. Гуляй, де хочеш.', forget: 'Справді забути озеро?', end: 'Озеро згадало', endNote: 'Усі три речі вдома. Нижче — для дорослого, який спостерігав.', head: ['Річ', 'Секунд', 'Порожній камінь', 'Підказок'] },
-  goal({ G }) { const n = G.next; if (n < 0) return nest ? 'Гніздо лишилося тут назавжди. Гуляй, де хочеш' : 'Знайди тиху траву на березі й звий тут гніздо.'; if (n === 3) return 'Міст справжній. Іди до арки'; return `${G.zone < 0 ? 'Шукай у воді те, чого немає на березі.' : ['Під яким каменем пляшечка?', 'Де на березі місце мушлі?', 'Стань на камінь і постій тихо.'][G.zone]} Знайдено:\u00a0${G.found}\u00a0з\u00a03`; },
+  goal({ G }) { const n = G.next, shells = G.shells.filter(Boolean).length, tail = shells ? ` Мушлі: ${shells} з ${W.SHELLS.length}.` : ''; if (n < 0) return (nest ? 'Гніздо лишилося тут назавжди. Гуляй, де хочеш' : 'Знайди тиху траву на березі й звий тут гніздо.') + tail; if (n === 3) return 'Міст справжній. Іди до арки'; return `${G.zone < 0 ? 'Шукай у воді те, чого немає на березі.' : ['Під яким каменем пляшечка?', 'Де на березі місце мушлі?', 'Стань на камінь і постій тихо.'][G.zone]} Знайдено:\u00a0${G.found}\u00a0з\u00a03`; },
   reset(X) { splash = 0; X.view.reset(X.G); X.view.nest(nest); if (show) X.rig.dist = show.dist; show = null; },
   step(X, dt, events) {
     const { P, G, view, rig, once } = X; for (const e of G.step(P, dt)) react(X, e);

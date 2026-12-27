@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { runInNewContext } from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { prepareOffline, VERSION } from '../web/js/offline.js';
 
@@ -41,4 +42,38 @@ test('Зони дотику та вихід за межами прокручув
   }
   assert.match(page('index'), /id="resume".*<div id="menuBody">/);
   assert.match(page('index'), /#menuBody\{[^}]*overflow:auto/);
+});
+
+test('сервіс-воркер відповідає на offline-ready за фактичним вмістом кешу', async () => {
+  const handlers = {}, scope = 'https://example.org/game/';
+  const self = { registration: { scope }, addEventListener(type, fn) { handlers[type] = fn; } };
+  const entries = new Map();
+  const cache = {
+    async match(url) {
+      const bytes = entries.get(url);
+      return bytes && new Response(bytes);
+    },
+    async addAll() {}, // Навіть успішний виклик не гарантує, що кеш став повним.
+  };
+  const files = runInNewContext(readFileSync(new URL('../web/sw.js', import.meta.url), 'utf8') + '\nFILES.slice()', {
+    self, URL, Request, Response, crypto, btoa, caches: { open: async () => cache },
+  });
+  for (const f of files) entries.set(new URL(f, scope).href, readFileSync(new URL('../web/' + f, import.meta.url)));
+  async function check(expected) {
+    let reply, pending;
+    handlers.message({ data: 'offline-ready', ports: [{ postMessage(value) { reply = value; } }], waitUntil(p) { pending = p; } });
+    await pending;
+    assert.equal(reply.version, VERSION);
+    assert.equal(reply.complete, expected);
+  }
+  await check(true);
+  for (const file of ['js/main.js', 'site.html', files.at(-1)]) {
+    const url = new URL(file, scope).href, original = entries.get(url);
+    entries.delete(url);
+    await check(false);
+    entries.set(url, new Uint8Array());
+    await check(false);
+    entries.set(url, original);
+  }
+  await check(true);
 });
