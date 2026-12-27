@@ -50,21 +50,35 @@ class Cape {
     toWorld(this.t, M); // ціль за фінальною позою грудей цього кадру — лише для рендера верхнього ряду й для скидання
     // знімок вільних рядів у координатах груди: лишається чинним, поки не порахований наступний крок фізики
     const snapshot = (dst, inv) => { for (let k = X * 3; k < n * 3; k += 3) { v.set(p[k], p[k + 1], p[k + 2]).applyMatrix4(inv); dst[k] = v.x; dst[k + 1] = v.y; dst[k + 2] = v.z; } };
-    if (this.first || teleport) { p.set(this.t); o.set(this.t); this.first = false; Minv.copy(M).invert(); snapshot(lp0, Minv); lp1.set(lp0); this.acc = 0; } // скидаємо інтерполяцію, інакше тканина потягнеться через усю карту
+    if (this.first || teleport) {
+      this.Mprev.copy(M);
+      this.prevSpheres = spheres.map(s => ({ ...s }));
+      this.tickSpheres = spheres.map(s => ({ ...s }));
+      p.set(this.t); o.set(this.t); this.first = false; Minv.copy(M).invert(); snapshot(lp0, Minv); lp1.set(lp0); this.acc = 0;
+    } // скидаємо інтерполяцію, інакше тканина потягнеться через усю карту
     const accBefore = this.acc; this.acc = Math.min(this.acc + dt, 0.05); const h = 1 / 60; let tick = 0;
     while (this.acc >= h) {
       this.acc -= h; tick++;
       // поза грудей на момент САМЕ цього підкроку, а не одна фінальна поза кадру на всі підкроки — інакше результат залежить від ритму кадрів
       const af = dt > 1e-9 ? Math.min(1, Math.max(0, (tick * h - accBefore) / dt)) : 1; this._lerpM(Mtick, this.Mprev, M, af); toWorld(tTick, Mtick);
+      // Колайдери й кріплення мають бути в одній позі на момент підкроку.
+      for (let i = 0; i < spheres.length; i++) {
+        const a = this.prevSpheres[i], b = spheres[i], s = this.tickSpheres[i];
+        s.x = a.x + (b.x - a.x) * af;
+        s.y = a.y + (b.y - a.y) * af;
+        s.z = a.z + (b.z - a.z) * af;
+        s.r = a.r + (b.r - a.r) * af;
+      }
       for (let k = X; k < n; k++) { const a = k * 3, jv = ((k / X) | 0) / (Y - 1), gu = Math.sin(t * 5.1 + p[a] * 3 + jv * 4) * 0.5 + Math.sin(t * 2.3 + p[a + 2] * 2) * 0.5, D = 0.955; for (let c = 0; c < 3; c++) { let vel = (p[a + c] - o[a + c]) * D; const m = 0.32; vel = vel > m ? m : vel < -m ? -m : vel; o[a + c] = p[a + c]; p[a + c] += vel; }
         p[a] += (air[0] * 0.55 + 1.6 * gu) * h * h * 2.4; p[a + 1] += (-21 * (1 - w * 0.85)) * h * h; p[a + 2] += (air[2] * 0.55 + 1.1 * gu) * h * h * 2.4; if (w > 0.02) { const f = 0.34 * w; for (let c = 0; c < 3; c++) p[a + c] += (tTick[a + c] - p[a + c]) * f; } }
       for (let it = 0; it < 4; it++) { for (let k = 0; k < X * 3; k++) p[k] = tTick[k];
         for (const [a, b, r0, r1] of this.c) { const i = a * 3, j = b * 3, dx = p[j] - p[i], dy = p[j + 1] - p[i + 1], dz = p[j + 2] - p[i + 2], d = Math.hypot(dx, dy, dz) || 1e-4, r = (r0 + (r1 - r0) * w) * this.sc, f = (d - r) / d * (a < X ? 0.9 : 0.5), g = a < X ? 0 : 1; p[i] += dx * f * g; p[i + 1] += dy * f * g; p[i + 2] += dz * f * g; p[j] -= dx * f; p[j + 1] -= dy * f; p[j + 2] -= dz * f; }
-        for (const s of spheres) for (let k = X; k < n; k++) { const a = k * 3, dx = p[a] - s.x, dy = p[a + 1] - s.y, dz = p[a + 2] - s.z, d = Math.hypot(dx, dy, dz); if (d < s.r) { const f = (s.r - d) / (d || 1); p[a] += dx * f; p[a + 1] += dy * f; p[a + 2] += dz * f; } } }
+        for (const s of this.tickSpheres) for (let k = X; k < n; k++) { const a = k * 3, dx = p[a] - s.x, dy = p[a + 1] - s.y, dz = p[a + 2] - s.z, d = Math.hypot(dx, dy, dz); if (d < s.r) { const f = (s.r - d) / (d || 1); p[a] += dx * f; p[a + 1] += dy * f; p[a + 2] += dz * f; } } }
       const fl = this.floor; for (let k = X; k < n; k++) if (p[k * 3 + 1] < fl) { p[k * 3 + 1] = fl; }
       MtickInv.copy(Mtick).invert(); lp0.set(lp1); snapshot(lp1, MtickInv); // крок фізики завершено: попередня поза відсувається, нова стає ціллю інтерполяції
     }
     this.Mprev.copy(M);
+    for (let i = 0; i < spheres.length; i++) Object.assign(this.prevSpheres[i], spheres[i]);
     // рендер щокадру: верхній ряд — точна поза груди цього кадру; вільні ряди — інтерполяція між двома останніми позами фізики
     // в координатах груди, перенесена на актуальну M цього кадру, тож уся тканина рухається разом із тілом, а не лише кріплення
     const alpha = this.acc / h; for (let k = 0; k < X * 3; k++) rp[k] = this.t[k];

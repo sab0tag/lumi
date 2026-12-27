@@ -70,7 +70,7 @@ function driveGround(simT) {
 }
 /** Один прогін реального createPlay.frame: політ → посадка → reset на SPAWN → хода/біг/гальмування/спокій.
  * teleportAt, якщо задано, — момент (с від старту), коли герой миттєво зсувається на +35 одиниць по X. */
-function fly(dtSeq, { maxSec = 5.2, teleportAt = null } = {}) {
+function fly(dtSeq, { maxSec = 8, teleportAt = null } = {}) {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1920 / 1080, 0.1, 1000);
   const bunny = createBunny(buildGltf(), null), pool = { ripple() {} };
   const play = createPlay({ scene, cam, bunny, pool, canvas: N.view, calm: false });
@@ -85,7 +85,9 @@ function fly(dtSeq, { maxSec = 5.2, teleportAt = null } = {}) {
     if (teleportAt != null && !teleported && simT >= teleportAt) { Object.assign(play.P, { x: play.P.x + 35 }); teleported = true; teleFrame = i; }
     const pos = bunny.cape.geometry.attributes.position.array, v = (idx) => [pos[idx * 3], pos[idx * 3 + 1], pos[idx * 3 + 2]];
     const toPx = (idx) => { const p = new THREE.Vector3(pos[idx * 3], pos[idx * 3 + 1], pos[idx * 3 + 2]).project(cam); return [(p.x * 0.5 + 0.5) * 1920, (1 - (p.y * 0.5 + 0.5)) * 1080]; };
-    frames.push({ i, t: simT, tLocal: didReset ? simT - resetT : simT, phase: didReset ? 'ground' : 'air', grounded: play.P.grounded,
+    const inv = bunny.root.getObjectByName('chest').matrixWorld.clone().invert();
+    const local = idx => new THREE.Vector3(...v(idx)).applyMatrix4(inv).toArray();
+    frames.push({ pin: local(6), local19: local(19), i, t: simT, tLocal: didReset ? simT - resetT : simT, phase: didReset ? 'ground' : 'air', grounded: play.P.grounded,
       v6: v(6), v19: v(19), v58: v(58), v110: v(110), px19: toPx(19), px58: toPx(58), px110: toPx(110) });
     t += dt; i++;
   }
@@ -109,8 +111,12 @@ test('плащ: вільні ряди не замирають у польоті 
     const { frames } = fly(dtSeq);
     const straight = win(frames, 'air', 0.9, 1.5), turn = win(frames, 'air', 1.5, 2.9);
     const walk = win(frames, 'ground', 0.5, 1.5, 'tLocal'), run = win(frames, 'ground', 1.9, 2.6, 'tLocal');
-    assert.ok(frames.some((f) => f.grounded), `${name}: герой не приземлився й не дійшов до ходи`);
+    assert.ok(frames.some(f => f.phase === 'air' && f.grounded), `${name}: герой не приземлився й не дійшов до ходи`);
+    for (const section of [straight, turn, walk, run]) assert.ok(section.length > 2, name);
+    for (const f of frames) assert.ok(dist3(f.pin, [0, 0.165, -0.24575]) < 1e-5, name);
     for (const key of ['v19', 'v58', 'v110']) {
+      const lengths = straight.map(f => dist3(f.v6, f[key]));
+      assert.ok(Math.max(...lengths) - Math.min(...lengths) > 0.001, name + ': тканина нерухома відносно грудей ' + key);
       assert.equal(freezes(straight, key), 0, `${name}: ${key} замирає на прямій`);
       assert.equal(freezes(turn, key), 0, `${name}: ${key} замирає в повороті`);
       assert.equal(freezes(walk, key), 0, `${name}: ${key} замирає на ході`);
@@ -119,36 +125,85 @@ test('плащ: вільні ряди не замирають у польоті 
   }
 });
 
-// Пороги нижче — виміряні межі: «до» — відхилений коміт b8b9d7c (та сама методика), «після» — поточна правка.
-// Межа для px19 навмисно слабша за px58/110: правка, що прибирає залишкову пульсацію вільних рядів через
-// точну позу грудей на кожному підкроці фізики, трохи підвищує екранний крок сусідньої з кріпленням точки 19
-// саме на 90 Гц (їхній підкрок деколи припадає точно на середину кадру). Поріг тут ловить подальше погіршення,
-// а не вдає, що це значення вже ідеальне — обговорено в звіті окремо.
-const PX_LIMITS = {
-  '90 Гц': { px19: 3.2, px58: 0.8, px110: 0.3 }, // до: 1.06/1.10/0.36 — після: 2.44/0.51/0.13
-  'нерівний крок 12/21/14/19 мс': { px19: 4.5, px58: 4.5, px110: 1.0 }, // до: 7.30/9.67/3.02 — після: 2.75/2.86/0.21
-  default: { px19: 1.0, px58: 1.0, px110: 1.0 }, // 30/60/120 Гц: і до, і після в межах 0.1-0.35px
-};
+// На 69e07d2 колайдери випереджали кріплення на проміжних підкроках.
+// На 90 Гц це давало цикл у три кадри з p95 2.443 px у першому вільному ряду.
 test('плащ: екранний крок вільних рядів на прямій і нерівному кроці не стрибає вище виміреної межі', () => {
   for (const [name, dtSeq] of Object.entries(RATES)) {
     const { frames } = fly(dtSeq);
     const straight = win(frames, 'air', 0.9, 1.5);
-    const limits = PX_LIMITS[name] ?? PX_LIMITS.default;
+    // Допуск на крок пропорційний найбільшій тривалості кадру.
+    const dtMax = Array.isArray(dtSeq) ? Math.max(...dtSeq) : dtSeq;
+    const limit = 20 * dtMax;
     for (const key of ['px19', 'px58', 'px110']) {
       const p95 = p95Step(straight, key);
-      assert.ok(p95 < limits[key], `${name}: ${key} екранний крок p95=${p95.toFixed(3)}px ≥ межі ${limits[key]}px`);
+      assert.ok(p95 < limit, `${name}: ${key} екранний крок p95=${p95.toFixed(3)}px ≥ межі ${limit}px`);
+    }
+    for (let i = 1; i < straight.length; i++) {
+      const a = straight[i - 1], b = straight[i];
+      assert.ok(dist3(a.local19, b.local19) < 0.2 * (b.t - a.t), name + ': ривок відносно грудей');
     }
   }
 });
 
 test('плащ: телепорт не тягне сітку через карту', () => {
-  for (const dtSeq of [1 / 60, 1 / 120]) {
+  for (const dtSeq of Object.values(RATES)) {
     const { frames, teleFrame } = fly(dtSeq, { maxSec: 2, teleportAt: 0.05 });
-    const after = frames.slice(teleFrame, teleFrame + 5);
+    const after = frames.slice(teleFrame + 1, teleFrame + 6);
     assert.ok(after.length === 5, 'замало кадрів після телепорту для перевірки');
     for (const f of after) {
       const radius = Math.max(dist3(f.v6, f.v19), dist3(f.v6, f.v58), dist3(f.v6, f.v110));
       assert.ok(radius < 1.5, `після телепорту радіус вільних рядів від точки 6 = ${radius.toFixed(3)} — тканина тягнеться через карту`);
+    }
+  }
+});
+
+/** Зліт, планування з хитанням (крен і поворот), коротке пікірування, планування до посадки — усе в межах карти-зрізу. */
+function drive(simT) {
+  if (simT < 1) return { x: 0, z: 0, hold: true, jump: false, sprint: false, dive: false };
+  if (simT < 2.2) return { x: Math.sin(simT * 3) * 0.6, z: -0.3, hold: true, jump: false, sprint: false, dive: false };
+  if (simT < 2.6) return { x: 0, z: 0.2, hold: true, jump: false, sprint: false, dive: true };
+  return { x: 0, z: 0, hold: true, jump: false, sprint: false, dive: false };
+}
+/** Один прогін реального createPlay.frame на заданому кроці кадру (число або послідовність для нерівного FPS). */
+function glide(dtSeq, maxSec = 20) {
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 1000);
+  const bunny = createBunny(buildGltf(), null), pool = { ripple() {} };
+  const play = createPlay({ scene, cam, bunny, pool, canvas: N.view, calm: true });
+  Object.assign(play.P, { x: 0, y: W.groundAt(0, 0).h + 9, z: 0, vx: 0, vy: -1, vz: -3, grounded: false, airT: 1 });
+  let simT = 0; play.drive = () => drive(simT);
+  const frames = []; let t = 0, i = 0, landedStreak = 0;
+  while (t < maxSec) {
+    const dt = Array.isArray(dtSeq) ? dtSeq[i % dtSeq.length] : dtSeq;
+    play.frame(dt, 50); simT += dt;
+    const pos = bunny.cape.geometry.attributes.position.array, v = (idx) => [pos[idx * 3], pos[idx * 3 + 1], pos[idx * 3 + 2]];
+    frames.push({ grounded: play.P.grounded, v6: v(6), v19: v(19), v58: v(58), v110: v(110) });
+    t += dt; i++; landedStreak = play.P.grounded ? landedStreak + 1 : 0;
+    if (landedStreak > 60) break;
+  }
+  return frames;
+}
+/** Скільки разів поспіль вершина `key` не зрушила між кадрами в польоті — замирання вільного ряду. */
+function airFreezes(frames, key) {
+  const air = frames.filter((f) => !f.grounded); let n = 0;
+  for (let k = 1; k < air.length; k++) if (dist3(air[k - 1][key], air[k][key]) < 1e-6) n++;
+  return n;
+}
+/** Найбільша друга різниця довжини відрізка a–b у польоті: ловить чергування «розтяг — схлопування», а не плавну зміну. */
+function stretchJitter(frames, a, b) {
+  const len = frames.filter((f) => !f.grounded).map((f) => dist3(f[a], f[b])); let max = 0;
+  for (let k = 1; k < len.length - 1; k++) max = Math.max(max, Math.abs(len[k] - (len[k - 1] + len[k + 1]) / 2));
+  return max;
+}
+
+test('плащ: вільні ряди тканини рухаються щокадру на 30/60/90/120 Гц і нерівному кроці, без замирання й без ривків розтягу', () => {
+  for (const [name, dtSeq] of Object.entries(RATES)) {
+    const frames = glide(dtSeq);
+    assert.ok(frames.some((f) => !f.grounded), `${name}: жодного кадру в польоті`);
+    assert.ok(frames.some((f) => f.grounded), `${name}: не приземлився`);
+    for (const key of ['v19', 'v58', 'v110']) assert.equal(airFreezes(frames, key), 0, `${name}: вільний ряд ${key} замирає між кадрами`);
+    for (const [a, b] of [['v6', 'v19'], ['v58', 'v110']]) {
+      const j = stretchJitter(frames, a, b);
+      assert.ok(j < 0.06, `${name}: тканина ${a}-${b} смикається (ривок ${j.toFixed(4)}) — верхній і вільний ряди рухаються різними темпами`);
     }
   }
 });
