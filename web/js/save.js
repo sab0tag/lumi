@@ -29,31 +29,49 @@ const snapshots = new WeakMap();
 // джерелом стає v2. Знімок v1 потрібен лише для виявлення окремої старої гри.
 // Дані та позначку скидання публікуємо одним setItem, без проміжної копії.
 const currentKey = key => key.replace(/\.v1$/, '.v2');
+const RESET = 'lumi.profile.reset';
+function profile(key) {
+  if (key === KEYS.walk) return '';
+  const value = localStorage.getItem(RESET);
+  if (value === null) return '';
+  if (!/^[1-9]\d*!?$/.test(value)) throw new Unreadable(RESET, value);
+  return value.replace(/!$/, '');
+}
+const activeKey = (key, id = profile(key)) => currentKey(key) + (id ? '@' + id : '');
+class Unreadable extends Error {
+  constructor(key, text) { super(key); this.text = text; }
+}
 function record(key) {
-  const text = localStorage.getItem(currentKey(key));
-  if (text === null) {
-    const raw = localStorage.getItem(key);
-    return { raw, legacy: raw, generation: localStorage.getItem(key + '.reset') };
-  }
-  const r = JSON.parse(text);
-  if (!r || ![r.raw, r.legacy, r.generation].every(v => v === null || typeof v === 'string')) throw Error('Invalid save');
-  return r;
+  const id = profile(key), name = activeKey(key, id);
+  const text = localStorage.getItem(name);
+  if (text === null && id) return { raw: null, legacy: null, generation: id + ':0' };
+  const old = text === null ? localStorage.getItem(key) : null;
+  const generation = text === null ? localStorage.getItem(key + '.reset') : null;
+  try {
+    const r = text === null ? { raw: old, legacy: old, generation } : JSON.parse(text);
+    if (!r || ![r.raw, r.legacy, r.generation].every(v => v === null || typeof v === 'string')) throw Error();
+    if (r.raw !== null) {
+      const data = JSON.parse(r.raw);
+      if (key === NEST_KEY ? !sanitizeNest(data) : data?.v !== 1) throw Error();
+    } else if (text !== null && !r.generation) throw Error();
+    return r;
+  } catch { throw new Unreadable(text === null ? key : name, text ?? old); }
 }
 function publish(key, raw, previous = record(key)) {
-  localStorage.setItem(currentKey(key), JSON.stringify({ ...previous, raw }));
+  localStorage.setItem(activeKey(key), JSON.stringify({ ...previous, raw }));
 }
 function readSlot(key, decode) {
-  let raw, generation;
+  let raw, generation, unreadable = false;
   try {
     ({ raw, generation } = record(key));
-  } catch { raw = generation = null; }
+  } catch { raw = generation = null; unreadable = true; }
   let state;
   try { state = decode(JSON.parse(raw)); } catch { state = decode(null); }
-  snapshots.set(state, { key, raw, generation });
+  snapshots.set(state, { key, raw, generation, unreadable });
   return state;
 }
 function changed(base, { raw, generation } = record(base.key)) {
-  return generation !== base.generation || raw !== base.raw;
+  return !!base.unreadable || generation !== base.generation || raw !== base.raw;
 }
 export function stale(state) {
   const base = snapshots.get(state);
@@ -64,8 +82,8 @@ export function stale(state) {
 // readwrite-транзакції одного сховища не перетинаються навіть на HTTP без Web Locks.
 // Самі дані лишаються в localStorage. У критичній секції немає await.
 let database;
-function serial(action) {
-  const run = () => { try { recover(); return action(); } catch { return false; } };
+function serial(action, resetting = false) {
+  const run = () => { try { finishCleanup(); if (!resetting) recover(); return action(); } catch { return false; } };
   if (typeof window === 'undefined') return run(); // синхронне сховище модульних тестів
   return new Promise((resolve, reject) => {
     const start = db => {
@@ -97,7 +115,8 @@ function recover() {
     let job;
     try { job = JSON.parse(localStorage.getItem(id)); } catch { continue; }
     if (!job || ![KEY, KEYS.walk, ...MAPS.map(slot)].includes(job.key) || typeof job.next !== 'string') continue;
-    const previous = record(job.key);
+    let previous;
+    try { previous = record(job.key); } catch { continue; }
     if (!changed(job, previous)) publish(job.key, job.next, previous);
     localStorage.removeItem(id);
   }
@@ -133,7 +152,8 @@ function writeSlot(key, state, source) {
 }
 function clearSlots(keys) {
   for (const key of keys) {
-    const generation = String(Number(record(key).generation) + 1);
+    const id = profile(key);
+    const generation = (id ? id + ':' : '') + (Number(record(key).generation?.split(':').pop() || 0) + 1);
     publish(key, null, { generation, legacy: null });
     localStorage.removeItem(key);
   }
@@ -161,11 +181,41 @@ export const storeLakeNest = (pos, source) => serial(() => {
   publish(NEST_KEY, JSON.stringify(valid));
   return true;
 });
+// Один setItem перемикає весь профіль на порожній простір ключів.
+// «!» означає, що прибирання треба завершити після перезапуску.
+function finishCleanup() {
+  try {
+    const marker = localStorage.getItem(RESET);
+    if (!marker?.endsWith('!')) return;
+    const id = profile(KEY);
+    const keys = [...MAPS.map(slot), NEST_KEY, KEY];
+    for (const key of keys) {
+      localStorage.removeItem(key);
+      localStorage.removeItem(key + '.reset');
+      localStorage.removeItem(currentKey(key));
+    }
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const name = localStorage.key(i);
+      if (keys.some(k => name?.startsWith(currentKey(k) + '@') && name !== activeKey(k, id))) localStorage.removeItem(name);
+      if (name?.startsWith(pending)) {
+        let job;
+        try { job = JSON.parse(localStorage.getItem(name)); } catch { /* застаріла заявка */ }
+        if (job?.key !== KEYS.walk && !String(job?.generation).startsWith(id + ':')) localStorage.removeItem(name);
+      }
+    }
+    localStorage.setItem(RESET, id);
+  } catch { /* Позначка лишається до наступної спроби. */ }
+}
+export const cleanupPending = () => {
+  try { return !!localStorage.getItem(RESET)?.endsWith('!'); } catch { return true; }
+};
 export const wipe = source => serial(() => {
   if (source && changed(snapshots.get(source))) return false;
-  clearSlots([...MAPS.map(slot), NEST_KEY, KEY]);
+  const id = String(Number(profile(KEY)) + 1);
+  localStorage.setItem(RESET, id + '!');
+  finishCleanup();
   return load();
-});
+}, true);
 if (typeof window !== 'undefined') {
   addEventListener('storage', e => {
     if (e.key?.startsWith(pending) && e.newValue) serial(() => true);
@@ -199,7 +249,17 @@ export function watchSave(current, reload = () => location.reload()) {
   notice.id = 'save-conflict';
   notice.style.cssText = 'position:fixed;top:12%;left:10%;width:80%;padding:12px;background:#ffd778;color:#33205c;border-radius:20px;height:auto;white-space:normal;z-index:10000;pointer-events:auto';
   const warning = 'Гру змінено в іншій вкладці. Тут зміни не збережуться. Завантажити останню версію?';
+  let broken;
   notice.onclick = () => {
+    if (broken) {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([broken.text], { type: 'application/octet-stream' }));
+      link.download = broken.message + '.original';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      return;
+    }
+    if (cleanupPending()) return;
     if (!stale(current())) {
       const link = document.createElement('a');
       link.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(legacyChanges(current())));
@@ -211,6 +271,22 @@ export function watchSave(current, reload = () => location.reload()) {
     if (confirm('Незбережені зміни в цій вкладці зникнуть. Продовжити?')) reload();
   };
   const check = () => {
+    broken = null;
+    const key = snapshots.get(current())?.key;
+    try {
+      if (key) record(key);
+      if (key === slot('lake')) record(NEST_KEY);
+    } catch (error) { if (error instanceof Unreadable) broken = error; }
+    if (broken) {
+      notice.textContent = 'Збереження пошкоджене або має невідому версію. Запис заблоковано. Завантажити оригінал';
+      if (!notice.isConnected) document.body.append(notice);
+      return;
+    }
+    if (cleanupPending()) {
+      notice.textContent = 'Очищення даних не завершено. Перезапусти гру, щоб повторити спробу.';
+      if (!notice.isConnected) document.body.append(notice);
+      return;
+    }
     const conflict = stale(current());
     let legacy = false;
     try { legacy = Object.keys(legacyChanges(current())).length > 0; } catch { /* повідомлення про помилку під час запису */ }

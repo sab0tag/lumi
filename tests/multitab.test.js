@@ -5,7 +5,7 @@ import * as Save from '../web/js/save.js';
 test.beforeEach(() => {
   const data = new Map();
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
-    getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: k => data.delete(k),
+    get length() { return data.size; }, key: i => [...data.keys()][i], getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: k => data.delete(k),
   } });
 });
 
@@ -40,12 +40,12 @@ test('повтор глави та повне скидання блокують 
   const read = raw => raw ?? { visits: 0 };
   const a = Save.loadMap('lake', read);
   Save.wipeMap('lake');
-  assert.equal(Save.storeMap('lake', { visits: 2 }, a), false);
+  assert.equal(Save.storeMap('lake', { v: 1, visits: 2 }, a), false);
   const b = Save.loadMap('lake', read);
-  assert.ok(Save.storeMap('lake', { visits: 1 }, b));
-  assert.ok(Save.storeMap('lake', { visits: 2 }, b));
+  assert.ok(Save.storeMap('lake', { v: 1, visits: 1 }, b));
+  assert.ok(Save.storeMap('lake', { v: 1, visits: 2 }, b));
   Save.wipe();
-  assert.equal(Save.storeMap('lake', { visits: 3 }, b), false);
+  assert.equal(Save.storeMap('lake', { v: 1, visits: 3 }, b), false);
   assert.equal(localStorage.getItem('lumi.lake.v1'), null);
 });
 
@@ -108,11 +108,11 @@ test('невдала міграція не публікує зміни, невд
 
 test('повтор озера й повне стирання відсікають пізні записи v1, гніздо має власний слот', () => {
   const key = 'lumi.lake.v1', nest = 'lumi.lake.nest.v1', read = r => r ?? { visits: 0 };
-  localStorage.setItem(key, '{"visits":3}');
+  localStorage.setItem(key, '{"v":1,"visits":3}');
   const s = Save.loadMap('lake', read);
   assert.ok(Save.storeLakeNest([32, 0], s));
   assert.ok(Save.wipeMap('lake', s));
-  localStorage.setItem(key, '{"visits":4}');
+  localStorage.setItem(key, '{"v":1,"visits":4}');
   localStorage.setItem(nest, '[-32,0]');
   assert.equal(Save.loadMap('lake', read).visits, 0);
   assert.deepEqual(Save.loadLakeNest(), [32, 0]);
@@ -162,4 +162,31 @@ test('відмова фіксації зберігає старі дані, по
   assert.equal(Save.store(s), false);
   assert.equal(Save.saveExit(s), false);
   assert.equal(Save.load().visits, 0);
+});
+
+test('перерване прибирання після фіксації не відновлює мапи, гніздо або старі заявки', () => {
+  const s = Save.load(), guest = Save.load('walk');
+  s.visits = 7; guest.visits = 2;
+  assert.ok(Save.store(s)); assert.ok(Save.store(guest, 'walk'));
+  assert.ok(Save.storeLakeNest([32, 0]));
+  for (const id of Save.MAPS) assert.ok(Save.storeMap(id, { v: 1, visits: 9 }));
+  s.visits++;
+  assert.equal(Save.saveExit(s), 'queued');
+  const remove = localStorage.removeItem;
+  localStorage.removeItem = k => { if (k === 'lumi.lake.v2') throw Error('interrupted'); remove(k); };
+  const fresh = Save.wipe(s);
+  assert.ok(fresh);
+  assert.ok(Save.cleanupPending());
+  assert.equal(Save.load().visits, 0);
+  assert.equal(Save.loadLakeNest(), null);
+  for (const id of Save.MAPS) assert.equal(Save.loadMap(id, r => r ?? {}).visits, undefined);
+  assert.equal(Save.load('walk').visits, 2);
+  localStorage.removeItem = remove;
+  fresh.visits = 1;
+  assert.ok(Save.store(fresh));
+  assert.equal(Save.cleanupPending(), false);
+  assert.equal(Save.load().visits, 1);
+  assert.equal(localStorage.getItem('lumi.lake.v2'), null);
+  assert.equal(localStorage.getItem('lumi.v2'), null);
+  assert.equal(Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).some(k => k.startsWith('lumi.exit.')), false);
 });
