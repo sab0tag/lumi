@@ -130,8 +130,5 @@ footer{padding:22px 16px max(22px,env(safe-area-inset-bottom))}
 </div></section>
 <footer>Локальний прототип LUMI. Без акаунтів. <span id="offline" role="status"></span></footer>
 <script type="module" src="js/site.js"></script>
-<script type="module">
-import { ready } from './js/offline.js';
-if (await ready) document.getElementById('offline').textContent = 'Працює офлайн, без мережі.';
-</script>
+<script type="module" src="js/offline.js"></script>
 </body></html>

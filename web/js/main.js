@@ -51,10 +51,11 @@ for (const b of document.querySelectorAll('#gfx button')) b.onclick = () => { ch
 // Прапорець гостя — властивість сеансу, що переживає перезавантаження. Відновлює його лише повернення з атласа
 // (нижче, за ?from); будь-яке інше свіже завантаження показує титул зі walking=false, тож і прапорець тут
 // приводимо до того самого — інакше він лишається «1» без жодної активної прогулянки.
-if (!new URLSearchParams(location.search).has('from') && Save.isGuest()) Save.setGuest(false);
+const fromWorld = Road.internalEntry(location.search);
+if (!fromWorld && Save.isGuest()) Save.setGuest(false);
 /** Гостьова прогулянка з сайту: index.html уже поставив клас walkentry синхронно, до першого малювання
  * (там титул і ховається по-справжньому); тут лише та сама умова, щоб вести далі власне мод. */
-const guestFromSite = new URLSearchParams(location.search).has('from') && Save.isGuest();
+const guestFromSite = fromWorld && Save.isGuest();
 let S = Save.load(), P = createPlayer(), t = 0, mode = 'title', duet = null, finaleT = -1, wake = 0, saveT = 0, hintT = 0, savedOk = true, dawn = 0, walking = false, eveT = -1;
 const flash = {}, near = { kind: null }, rest = [0, 1, 2, 3].map(() => ({ r: 0, to: 0, wave: 0, sec: 6 })), hints = new Set();
 const awakened = () => S.stones.length, count = () => awakened() + (S.finale ? 1 : 0);
@@ -355,15 +356,14 @@ function adapt(raw) {
 function place() { if (!S.pos || !S.visits) return; const h = W.groundAt(S.pos[0], S.pos[2], S.pos[1] + 1).h; if (Number.isFinite(h)) { Object.assign(P, { x: S.pos[0], y: h, z: S.pos[2], safe: { x: S.pos[0], y: h, z: S.pos[2] } }); P.yaw = Math.atan2(-P.x, W.TREE.z - P.z); } }
 place(); if (/swiftshader|llvmpipe|software/i.test(gpu)) $('note').textContent = 'Цей браузер малює гру без відеокарти, тому вона буде повільною. Спробуй відкрити її у Firefox.';
 setQuality(level); addEventListener('resize', resize); performance.measure('світ', 'build');
-const fromSite = new URLSearchParams(location.search).has('from');
-if (fromSite) history.replaceState(null, '', location.pathname);
+if (fromWorld) history.replaceState(null, '', location.pathname);
 soundUi(() => ({ ...moves.report(input), ...Load.stats })); applyState(); Load.progress(0.55); await Load.breathe(); bunny.root.visible = bunny.cape.visible = contact.visible = spark.visible = treeBeam.m.visible = orbBeam.m.visible = true; gate.open.value = 1; await Load.warm(gl, scene, () => { cam.updateMatrixWorld(); gl.setRenderTarget(post.main); gl.render(scene, cam); }, (k) => Load.progress(0.55 + k * 0.43)); treeBeam.m.visible = orbBeam.m.visible = toys.root.visible = false; gate.open.value = 0; view(0.001); Load.progress(1); await Load.breathe(); Load.done(); $('mute').textContent = S.mute ? 'Увімкнути звук' : 'Вимкнути звук'; $('start').textContent = S.visits ? 'Повернутися' : 'Прокинутися'; $('start').disabled = $('walk').disabled = false;
 const checkSave = Save.watchSave(() => S, () => {
   if (!walking) return location.reload();
   menu(false); enter(true); begin();
 });
 if (guestFromSite) { enter(true); begin(); P.yaw = rig.yaw = W.GATE.yaw; requestAnimationFrame(() => document.documentElement.classList.remove('walkentry')); }
-else { document.body.className = 'ready'; if (fromSite && S.visits) { begin(); P.yaw = rig.yaw = W.GATE.yaw; } }
+else { document.body.className = 'ready'; if (fromWorld && S.visits) { begin(); P.yaw = rig.yaw = W.GATE.yaw; } }
 addEventListener('visibilitychange', () => { if (document.hidden) { voice.stop(); if (mode !== 'title') persist(); A.pause(true); } else if (!paused()) A.pause(false); }); addEventListener('pagehide', () => { if (mode !== 'title') persist(); });
 requestAnimationFrame((n) => { last = n; frame(n); });
 // Для автоматичних перевірок: покроковий світ без очікування реального часу.

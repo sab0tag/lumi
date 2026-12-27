@@ -21,14 +21,14 @@ import * as Road from './road.js';
 export async function runMap(M) {
   const { W, id, text: T } = M, $ = (n) => document.getElementById(n), STEP = 1 / 60, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
   // Гостьова прогулянка — лише долина: прямий вхід на будь-яку іншу мапу не пускає й нічого не записує в збереження.
-  if (Save.isGuest() && !Road.canEnter(id, { valley: Save.load(), stops: Road.road() }, 'guest').allowed) { location.replace('index.html'); return; }
+  if (Save.isGuest() && !Road.canEnter(id, { valley: Save.load(), stops: Road.road() }, 'guest').allowed) { location.replace('index.html?from=atlas'); return; }
   const models = await loadModels(() => {}, M.models?.(touch) ?? ['bunny'], 'bunny', (f) => (f.endsWith('-lo') ? '_lo' : '')), canvas = $('view'), gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 0.12, 900), post = new Post(gl), light = new Lighting(scene, post, M.day), rig = new CameraRig(cam, calm, W); scene.background = scene.fog.color;
   const dbg = gl.getContext().getExtension('WEBGL_debug_renderer_info'), choice = readChoice(), level = choice === 'auto' ? guess(dbg ? String(gl.getContext().getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '', touch) : choice, Q = PROFILES[level]; LOOK.lite = !!Q.lite; light.size(Q.shadow);
   const bunny = createBunny(models.bunny), spark = createSpark(), contact = contactShadow(W), gate = createGate(W.GATE, '#ffd98a'); bunny.furLayers = Q.fur; scene.add(gate.root, bunny.root, bunny.cape, spark, contact); const view = M.build(scene, { level, Q, calm, touch, G: models.geo }); let fov = 50;
   const resize = () => { const w = innerWidth, h = innerHeight; gl.setPixelRatio(Math.min(Q.dpr, (devicePixelRatio || 1) * Math.min(1, Q.dpr))); gl.setSize(w, h, false); post.configure(Q, gl.domElement.width, gl.domElement.height); cam.aspect = w / h; fov = w < h ? 66 : 50; cam.updateProjectionMatrix(); }; resize(); addEventListener('resize', resize);
 
-  const from = new URLSearchParams(location.search).has('from'); let source, leaving = false, saveT = 0, rusT = 0, P, G, t = 0, on = false, started = false, sure = false, acc = 0, dawn = 0.76, sayT = 0, muted = Save.load().mute, told = new Set(), prev = { x: 0, y: 0, z: 0 }, aim = null, ended = -1, rest = []; const later = [];
+  const from = Road.internalEntry(location.search); let source, leaving = false, saveT = 0, rusT = 0, P, G, t = 0, on = false, started = false, sure = false, acc = 0, dawn = 0.76, sayT = 0, muted = Save.load().mute, told = new Set(), prev = { x: 0, y: 0, z: 0 }, aim = null, ended = -1, rest = []; const later = [];
   /** Усе, що мапа може використати у своїх функціях. */
   const X = { W, A, view, rig, cam, scene, spark, gate, calm, touch, STEP, get P() { return P; }, get G() { return G; }, get t() { return t; },
     after: (s, f) => later.push({ t: t + s, f }), say: (s, sec = 6) => { $('say').textContent = s; $('say').className = 'on'; sayT = sec; }, once: (k, s, sec) => { if (!told.has(k)) { told.add(k); X.say(s, sec); } },

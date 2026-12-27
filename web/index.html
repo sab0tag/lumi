@@ -3,7 +3,7 @@
 <!-- Гостьова прогулянка з сайту: титул не повинен промайнути жодним кадром, навіть поки js/main.js ще
      вантажить моделі. Синхронний класичний скрипт (не module, той відкладений) ставить клас до першого
      малювання; ключ сховища дублює GUEST_KEY із save.js, бо сюди ES-модуль імпортувати не можна. -->
-<script>if (new URLSearchParams(location.search).has('from') && sessionStorage.getItem('lumi.guest.v1') === '1') document.documentElement.className = 'walkentry';</script>
+<script>if (['site','atlas','valley','forest','lake','village','isles'].includes(new URLSearchParams(location.search).get('from')) && sessionStorage.getItem('lumi.guest.v1') === '1') document.documentElement.className = 'walkentry';</script>
 <title>LUMI</title>
 <meta name="claude:search" content="LUMI: a small 3D fantasy exploration game in Ukrainian, playable prototype. You are a bunny in a cape who runs, glides and flies over a sleeping floating valley, plays musical duets with singing stones, and brings colour, water and flowers back to the world. Dreamy dusk that turns to golden morning, in the spirit of cosy exploration games.">
 <link rel="stylesheet" href="vendor/fonts/fonts.css">
@@ -52,6 +52,16 @@ h1,h2,#sayT{font-family:Philosopher,Georgia,serif;margin:0;font-weight:700}
 <script type="module" src="js/loader.js"></script>
 <script type="module">
 addEventListener('error',e=>fail(e.message));addEventListener('unhandledrejection',e=>fail(e.reason));
-function fail(m){if(document.body.className)return;document.getElementById('ld')?.remove();document.getElementById('sub').textContent='Долина не змогла прокинутися на цьому пристрої. Потрібен браузер із WebGL 2 і доступ до мережі; на старих Mac зазвичай працює Firefox.';document.getElementById('start').textContent='Не вдалося завантажити';console.error(m)}
+function fail(m) {
+  if (document.body.className) return;
+  document.getElementById('ld')?.remove();
+  document.documentElement.classList.remove('walkentry');
+  document.getElementById('sub').textContent = 'Не вдалося завантажити Долину. Перевір підключення до мережі та спробуй ще раз. Для гри потрібен WebGL 2.';
+  const retry = document.getElementById('start');
+  retry.textContent = 'Спробувати ще раз';
+  retry.disabled = false;
+  retry.onclick = () => location.reload();
+  console.error(m);
+}
 import('./js/main.js').catch(fail);
 </script><script type="module" src="js/offline.js"></script></body></html>

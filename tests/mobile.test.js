@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { prepareOffline } from '../web/js/offline.js';
+import { prepareOffline, VERSION } from '../web/js/offline.js';
 
 const page = (name) => readFileSync(new URL('../web/' + name + '.html', import.meta.url), 'utf8');
 const browser = (serviceWorker) => ({ isSecureContext: true, navigator: { serviceWorker }, document: { readyState: 'complete' } });
@@ -17,11 +17,16 @@ test('Без захищеного контексту, підтримки чи р
 });
 
 test('Чекаємо на підтвердження кешу від активного worker', async () => {
-  for (const ok of [true, false]) {
+  for (const [answer, ok] of [
+    [{ version: VERSION, complete: true }, true],
+    [{ version: VERSION, complete: false }, false],
+    [{ version: 'previous', complete: true }, false],
+    [true, false], [false, false],
+  ]) {
     let reply;
     const active = { postMessage(type, [port]) {
       assert.equal(type, 'offline-ready');
-      reply = () => { port.postMessage(ok); port.close(); };
+      reply = () => { port.postMessage(answer); port.close(); };
     } };
     const ready = prepareOffline(browser({ register() {}, ready: Promise.resolve({ active }) }));
     assert.equal(await Promise.race([ready, new Promise((resolve) => setImmediate(resolve, 'pending'))]), 'pending');
