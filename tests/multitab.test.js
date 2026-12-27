@@ -120,3 +120,46 @@ test('повтор озера й повне стирання відсікают�
   localStorage.setItem(nest, '[32,0]');
   assert.equal(Save.loadLakeNest(), null);
 });
+
+test('нечитабельна raw не є порожнім слотом, навіть коли є старий v1', () => {
+  for (const raw of ['{"v":1,"visits":7,', '{"v":2}', '{}', 'null', '[]', 'false']) {
+    const original = JSON.stringify({ raw, legacy: null, generation: null });
+    localStorage.setItem('lumi.v1', '{"v":1,"visits":5}');
+    localStorage.setItem('lumi.v2', original);
+    const s = Save.load();
+    assert.equal(s.visits, 0);
+    s.visits++;
+    assert.equal(Save.store(s), false);
+    assert.equal(Save.store(s), false);
+    assert.equal(Save.saveExit(s), false);
+    assert.equal(localStorage.getItem('lumi.v2'), original);
+  }
+});
+
+test('відмова на другій мапі не залишає часткового скидання', () => {
+  for (const id of Save.MAPS) localStorage.setItem('lumi.' + id + '.v1', '{"v":1,"visits":9}');
+  const set = localStorage.setItem;
+  localStorage.setItem = (key, value) => {
+    if (key === 'lumi.lake.v2') throw Error('quota');
+    set(key, value);
+  };
+  const result = Save.wipe();
+  assert.deepEqual(Save.MAPS.map(id => Save.loadMap(id, x => x ?? {}).visits ?? 0), Array(4).fill(result ? 0 : 9));
+});
+
+test('відмова фіксації зберігає старі дані, повтор блокує пізні записи', () => {
+  const s = Save.load(); s.visits = 7;
+  assert.ok(Save.store(s));
+  const original = localStorage.getItem('lumi.v2'), set = localStorage.setItem;
+  localStorage.setItem = (key, value) => {
+    if (key === 'lumi.profile.reset') throw Error('quota');
+    set(key, value);
+  };
+  assert.equal(Save.wipe(s), false);
+  assert.equal(localStorage.getItem('lumi.v2'), original);
+  localStorage.setItem = set;
+  assert.ok(Save.wipe(s));
+  assert.equal(Save.store(s), false);
+  assert.equal(Save.saveExit(s), false);
+  assert.equal(Save.load().visits, 0);
+});
