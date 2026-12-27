@@ -57,6 +57,21 @@ export function groundAt(x, z, y = 999) {
   if (BRIDGE.on && Math.abs(x) < BRIDGE.w && z < BRIDGE.z0 && z > BRIDGE.z1) put(deckY(z), 'rock'); return { h, kind };
 }
 export const surfaceAt = (x, z, y, kind) => (kind !== 'grass' ? kind : y < -0.02 || flow(x, z).d < BROOK.w && y < flow(x, z).y ? 'water' : inland(x, z) < 3 ? 'path' : 'grass');
+/** 20 мушель на березі, «Усе знайдено» для цієї мапи: розкидані по всьому колу, кожна перевірена
+ * тим самим groundAt/surfaceAt, що й гніздо, тож жодна не опиняється у воді, на камені чи за краєм
+ * світу, і жодна — на смузі моста (вузька за x, z0..z1), навіть до того, як міст з'явився. */
+export const SHELLS = (() => {
+  const sr = rng(909), list = [];
+  for (let k = 0; k < 6000 && list.length < 20; k++) {
+    const a = sr() * 6.283, d = shore(a) + 0.5 + sr() * 9, x = Math.cos(a) * d, z = Math.sin(a) * d;
+    if (Math.abs(x) < BRIDGE.w + 1.5 && z < BRIDGE.z0 + 1 && z > BRIDGE.z1 - 1) continue;
+    if (!clear(x, z, 2.4) || edge(a) - d < 3) continue;
+    const g = groundAt(x, z); if (surfaceAt(x, z, g.h, g.kind) !== 'grass') continue;
+    if (list.some((s) => D(x, z, s) < 3)) continue;
+    list.push({ x, z, y: g.h, a: sr() * 6.283 });
+  }
+  return list;
+})();
 /** На якому камені стоїть гравець; −1 — на жодному. */
 export const stoneAt = (p) => (p.grounded ? STONES.findIndex((s) => D(p.x, p.z, s) < STONE.r + 0.25 && p.y > s.top - 0.3) : -1);
 export const onDais = (p) => p.grounded && Math.hypot(p.x, p.z) < 1.7 && p.y > 0.3;

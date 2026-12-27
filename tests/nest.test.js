@@ -1,7 +1,8 @@
 // Гніздо озера: окреме сховище, яке «Почати знову» не чіпає, а «Забути все» прибирає разом з усім профілем. Чиста логіка, без Three.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadLakeNest, storeLakeNest, wipeMap, wipe, MAPS } from '../web/js/save.js';
+import { loadLakeNest, storeLakeNest, loadMap, storeMap, wipeMap, wipe, MAPS } from '../web/js/save.js';
+import { createLake, lakeState } from '../web/js/lake.js';
 
 // Справжні перевірені точки трави на березі озера (ті самі, що й у tests/lake.test.js і живих Chrome-сценаріях):
 // sanitizeNest тепер звіряє збережену позицію з реальною геометрією (lake-world.js), тож довільні числа
@@ -88,5 +89,30 @@ test('гніздо на межі трави: точне місце пережи�
     assert.equal(storeLakeNest([5, 28.56]), false);
     wipeMap('lake');
     assert.deepEqual(loadLakeNest(), pos);
+  });
+});
+
+// Мушлі «Усе знайдено» живуть у lumi.lake.v1, поруч із got/misses, а не в окремому ключі гнізда:
+// на відміну від гнізда, вони мають скидатися разом з рештою прогресу мапи при «Почати знову».
+test('мушлі: лежать у lumi.lake.v1, не чіпають lumi.lake.nest.v1 і не зачіпаються ним', () => {
+  const ls = fakeStorage();
+  withStorage(ls, () => {
+    storeLakeNest(GRASS_A);
+    const G = createLake(); G.step({ x: GRASS_A[0] + 90, z: GRASS_A[1], y: 0, vx: 0, vz: 0, grounded: true }, 1 / 60); // точка поза мушлями, лише щоб крок пройшов
+    storeMap('lake', G.state({ x: 0, z: 0 }));
+    assert.deepEqual(loadLakeNest(), GRASS_A, 'гніздо ціле після запису прогресу мапи');
+    assert.ok(ls.getItem('lumi.lake.v1'), 'прогрес мапи записано окремо від гнізда');
+  });
+});
+test('мушлі: «Почати знову» скидає зібрані мушлі разом з рештою прогресу мапи, а гніздо лишає', () => {
+  const ls = fakeStorage();
+  withStorage(ls, () => {
+    storeLakeNest(GRASS_B);
+    const S = lakeState({ v: 1, got: [1, 1, 1], done: true, shells: [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] });
+    storeMap('lake', S);
+    assert.equal(loadMap('lake', lakeState).shells.filter(Boolean).length, 2, 'прочитали збережені мушлі');
+    wipeMap('lake');
+    assert.equal(loadMap('lake', lakeState).shells.filter(Boolean).length, 0, 'мушлі скинуто разом з прогресом мапи');
+    assert.deepEqual(loadLakeNest(), GRASS_B, 'гніздо не зачепило скидання мушель');
   });
 });
