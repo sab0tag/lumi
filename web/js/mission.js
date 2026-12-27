@@ -1,5 +1,6 @@
 // Коли мапу пройдено. «Історія» веде до фіналу, «усе знайдено» — для тих, хто любить шукати. Мапа ніколи не зачиняється. Чиста логіка.
 import * as W from './world.js';
+import * as Forest from './forest-world.js';
 import * as Lk from './lake-world.js';
 import { voicesHome, organDone } from './forest.js';
 import { homesLit, lanternLit } from './village.js';
@@ -9,11 +10,14 @@ export const VALLEY = {
   story: [{ label: 'Камені', need: 3, have: (S) => S.stones.length }, { label: 'Велике Дерево', need: 1, have: (S) => (S.finale ? 1 : 0) }, { label: 'Друзі', need: 3, have: helped }],
   extra: [{ label: 'Спогади', need: W.MEMORIES.length, have: (S) => S.memories.length }, { label: 'Світлячки', need: W.ORBS.length, have: (S) => S.orbs.filter((i) => i < W.ORBS.length).length }],
 };
-/** Друга мапа. Стан — із forestState; прохання друзів і знахідки з'являться разом зі справжніми моделями. */
-export const FOREST = { id: 'forest', name: 'Ліс забутих голосів', story: [{ label: 'Голоси', need: 3, have: voicesHome }, { label: 'Дерево-Орган', need: 1, have: (S) => (organDone(S) ? 1 : 0) }], extra: [] };
+/** Друга мапа. Дзвіночки та спогади не відчиняють дорогу до озера. */
+export const FOREST = { id: 'forest', name: 'Ліс забутих голосів', story: [{ label: 'Голоси', need: 3, have: voicesHome }, { label: 'Дерево-Орган', need: 1, have: (S) => (organDone(S) ? 1 : 0) }], extra: [
+  { label: 'Дзвіночки', need: Forest.BELLS.length, have: (S) => S.bells.filter(Boolean).length },
+  { label: 'Спогади', need: Forest.MEMORIES.length, have: (S) => S.memories.filter(Boolean).length },
+] };
 /** Четверта й п'ята мапи — теж макети: лише історія. */
 export const LAKE = {
-  id: 'lake', name: 'Озеро спогадів', story: [{ label: 'Речі', need: 3, have: (S) => S.got.filter(Boolean).length }, { label: 'Арка', need: 1, have: (S) => (S.done ? 1 : 0) }],
+  id: 'lake', name: 'Озеро спогадів', story: [{ label: 'Друзі, яким повернули речі', need: Lk.FRIENDS.length, have: (S) => S.got.filter(Boolean).length }, { label: 'Арка', need: 1, have: (S) => (S.done ? 1 : 0) }],
   extra: [{ label: 'Мушлі', need: Lk.SHELLS.length, have: (S) => S.shells.filter(Boolean).length }, { label: 'Спогади', need: Lk.MEMORIES.length, have: (S) => S.memories.filter(Boolean).length }],
 };
 export const VILLAGE = { id: 'village', name: 'Селище згаслих ліхтарів', story: [{ label: 'Хатинки', need: 3, have: homesLit }, { label: 'Великий ліхтар', need: 1, have: (S) => (lanternLit(S) ? 1 : 0) }], extra: [] };

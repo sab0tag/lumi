@@ -190,3 +190,25 @@ test('перерване прибирання після фіксації не �
   assert.equal(localStorage.getItem('lumi.v2'), null);
   assert.equal(Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).some(k => k.startsWith('lumi.exit.')), false);
 });
+
+test('скидання глави фіксується до очищення v1, нове покоління та гніздо незалежні', async () => {
+  const key = 'lumi.lake.v1', read = raw => raw ?? { v: 1, visits: 0 };
+  localStorage.setItem(key, '{"v":1,"visits":7}');
+  localStorage.setItem('lumi.lake.nest.v1', '[32,0]');
+  const old = Save.loadMap('lake', read);
+  const { setItem, removeItem } = localStorage;
+  localStorage.setItem = (k, v) => { if (k === 'lumi.lake.v2') throw Error('quota'); setItem(k, v); };
+  assert.equal(await Save.wipeMap('lake', old, read), false);
+  assert.equal(Save.loadMap('lake', read).visits, 7);
+  localStorage.setItem = setItem;
+  localStorage.removeItem = k => { if (k === key) throw Error('interrupted'); removeItem(k); };
+  const fresh = await Save.wipeMap('lake', old, read);
+  assert.equal(fresh.visits, 0);
+  assert.equal(await Save.wipeMap('lake', old, read), false);
+  assert.equal(await Save.storeMap('lake', old), false);
+  fresh.visits = 3;
+  assert.equal(await Save.storeMap('lake', fresh), true);
+  localStorage.removeItem = removeItem;
+  assert.equal(Save.loadMap('lake', read).visits, 3);
+  assert.deepEqual(Save.loadLakeNest(), [32, 0]);
+});

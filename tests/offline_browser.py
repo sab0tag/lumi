@@ -116,6 +116,45 @@ with tempfile.TemporaryDirectory() as profile, sync_playwright() as pw:
     assert p.evaluate(story)[0] == before[0]
     p.goto(origin + "/site.html")
     before = p.evaluate(story)
+    # A chapter reset commits at the v2 generation change, before legacy cleanup.
+    p.evaluate("""() => {
+      localStorage['lumi.lake.v1'] = JSON.stringify({v:1,visits:7,got:[1,0,0]});
+      localStorage['lumi.lake.nest.v1'] = '[32,0]';
+    }""")
+    p.goto(origin + "/map.html?m=lake&from=atlas")
+    p.wait_for_function("window.__lumi?.on")
+    p.evaluate("""async () => {
+      const L = window.__lumi;
+      L.hold(true);
+      document.querySelector('#menu').click();
+      await L.X.persist();
+      const {setItem, removeItem} = Storage.prototype;
+      Storage.prototype.setItem = function(k,v) {
+        if(k==='lumi.lake.v2' && JSON.parse(v).raw===null) throw Error('quota');
+        setItem.call(this,k,v);
+      };
+      const again = document.querySelector('#again');
+      await again.onclick();
+      await again.onclick();
+      Storage.prototype.setItem = setItem;
+      Storage.prototype.removeItem = function(k) {
+        if(k==='lumi.lake.v1') throw Error('interrupted');
+        removeItem.call(this,k);
+      };
+    }""")
+    assert "Не вдалося скинути" in p.locator("#pP").inner_text()
+    assert p.evaluate("__lumi.G.got[0]") == 1
+    p.locator("#again").click()
+    p.wait_for_function("window.__lumi.on")
+    assert "Главу скинуто" in p.locator("#save-conflict").inner_text()
+    assert p.evaluate("__lumi.G.got") == [0, 0, 0]
+    assert p.evaluate("async()=>{__lumi.G.got[1]=1; return await __lumi.X.persist()}")
+    p.goto(origin + "/site.html")
+    assert p.evaluate("""async()=>{
+      const s=await import('./js/save.js'), m=await import('./js/lake.js');
+      return [localStorage.getItem('lumi.lake.v1'),s.loadMap('lake',m.lakeState).got,s.loadLakeNest()];
+    }""") == [None, [0, 1, 0], [32, 0]]
+    print("chapter reset, retry and cleanup OK")
     print("back OK")
     p.evaluate("sessionStorage.setItem('lumi.guest.v1','1')")
     p.goto(origin + "/map.html?m=lake")

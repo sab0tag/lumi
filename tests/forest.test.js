@@ -55,3 +55,83 @@ test('брами: до них можна дійти, крізь них прой�
 test('брама відчиняється лише після історії долини', () => {
   const S = { v: 1, stones: [0, 1, 2], finale: true, forest: true, chapter: { q: [2, 2, 2], got: [[], [], []] } }; assert.equal(sanitize(S).forest, true); assert.equal(sanitize({ ...S, chapter: { q: [2, 2, 1], got: [[], [], []] } }).forest, false); assert.equal(sanitize({ v: 1 }).forest, false);
 });
+
+test('знахідки лісу: окремі сухі місця за межами пісень, кожне можна взяти лише раз', () => {
+  const F = createForest(), spots = [...W.BELLS, ...W.MEMORIES];
+  assert.deepEqual([W.BELLS.length, W.MEMORIES.length], [24, 3]);
+  for (const q of spots) {
+    assert.equal(W.groundAt(q.x, q.z).h, q.y);
+    assert.ok(W.flow(q.x, q.z).d > W.BROOK.w);
+    const d = (s) => Math.hypot(q.x - s.x, q.z - s.z);
+    assert.ok(W.SOLIDS.every((s) => d(s) > s.r + 1.5));
+    assert.ok(W.GLADES.every((g) => d(g) > ECHO.near + (g.organ ? 3 : 0) + 1.5));
+    assert.ok(spots.every((s) => s === q || d(s) > 3));
+    const take = () => F.step({ ...q, grounded: true }, dt, W.STUMPS).filter((e) => ['bell', 'memory'].includes(e.kind));
+    assert.equal(take()[0].kind, q.title ? 'memory' : 'bell');
+    assert.deepEqual(take(), []);
+  }
+  assert.equal(F.next, 0);
+  assert.equal(F.full, false);
+  const state = F.state();
+  assert.equal(Mission.allFound(state, Mission.FOREST), false);
+  state.k = W.GLADES.map((g) => g.song.length);
+  assert.equal(Mission.allFound(state, Mission.FOREST), true);
+  assert.equal(createForest(state).full, true);
+});
+
+test('ліс: межа дотику, висота, політ, повернення й незалежна копія стану', () => {
+  const q = W.BELLS[0], F = createForest();
+  const touch = (p) => F.step({ ...q, grounded: true, ...p }, dt, W.STUMPS).some((e) => e.kind === 'bell');
+  assert.ok(!touch({ grounded: false }));
+  assert.ok(!touch({ y: q.y + 1.41 }));
+  assert.ok(!touch({ x: q.x + 1.501 }));
+  assert.ok(touch({ x: q.x + 1.5 }));
+  const s = F.state(q), back = createForest(s);
+  s.bells[0] = 0;
+  assert.equal(F.bells[0], 1);
+  assert.equal(back.bells[0], 1);
+  assert.equal(back.begun, true);
+  assert.ok(!back.step({ ...q, grounded: true }, dt, W.STUMPS).some((e) => e.kind === 'bell'));
+});
+
+test('ліс: стара завершена історія, пошкоджені прапорці та повтор', () => {
+  const old = { v: 1, k: W.GLADES.map((g) => g.song.length), visits: 7, pos: [4, 7] };
+  const F = createForest(old);
+  assert.equal(F.done, true);
+  assert.equal(F.full, false);
+  assert.equal(F.state().visits, 7);
+  assert.deepEqual(forestState(old).pos, old.pos);
+  const bad = forestState({ ...old, bells: [1, true, '1', 2, -1, null, ...Array(30).fill(1)], memories: { 0: 1 }, full: true });
+  assert.equal(bad.bells.length, 24);
+  assert.deepEqual(bad.bells.slice(0, 6), [1, 0, 0, 0, 0, 0]);
+  assert.deepEqual(bad.memories, [0, 0, 0]);
+  assert.equal(createForest(bad).full, false);
+  assert.deepEqual(forestState({ ...bad, v: 2 }), forestState(null));
+  assert.equal(createForest().begun, false);
+});
+
+import { loadForest, storeMap } from '../web/js/save.js';
+test('ліс: відмова запису не нищить попередній стан, повтор зберігає знахідку окремо від гнізда', (t) => {
+  const slots = new Map([['lumi.lake.nest.v1', 'окремий слід'], ['lumi.forest.v1', '{"v":1,"visits":2}']]);
+  let fail = true;
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  t.after(() => { if (original) Object.defineProperty(globalThis, 'localStorage', original); else delete globalThis.localStorage; });
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key) => slots.get(key) ?? null,
+    setItem(key, value) { if (fail) throw Error('quota'); slots.set(key, value); },
+  } });
+  const saved = loadForest(), F = createForest(saved);
+  F.step({ ...W.MEMORIES[0], grounded: true }, dt, W.STUMPS);
+  assert.equal(storeMap('forest', F.state(), saved), false);
+  assert.equal(loadForest().memories[0], 0);
+  assert.equal(loadForest().visits, 2);
+  fail = false;
+  assert.equal(storeMap('forest', F.state(), saved), true);
+  assert.equal(loadForest().memories[0], 1);
+  assert.ok(storeMap('forest', forestState(null), saved));
+  assert.equal(loadForest().memories[0], 0);
+  assert.equal(slots.get('lumi.lake.nest.v1'), 'окремий слід');
+  slots.delete('lumi.forest.v2');
+  slots.set('lumi.forest.v1', '{');
+  assert.deepEqual(loadForest(), forestState(null));
+});

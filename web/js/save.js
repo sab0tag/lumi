@@ -150,13 +150,20 @@ function writeSlot(key, state, source) {
     return true;
   });
 }
-function clearSlots(keys) {
-  for (const key of keys) {
-    const id = profile(key);
-    const generation = (id ? id + ':' : '') + (Number(record(key).generation?.split(':').pop() || 0) + 1);
-    publish(key, null, { generation, legacy: null });
-    localStorage.removeItem(key);
-  }
+// Після фіксації покоління v2 старий слот уже не є джерелом прогресу.
+// Видаляємо тільки той вміст v1, який гравець погодився скинути.
+function cleanChapter(key) {
+  try {
+    const current = record(key);
+    if (current.cleanup !== true || typeof current.legacy !== 'string') return;
+    const old = localStorage.getItem(key);
+    if (old === current.legacy) localStorage.removeItem(key);
+    const { cleanup, ...rest } = current;
+    publish(key, current.raw, { ...rest, legacy: null });
+  } catch { /* повтор під час наступного відкриття, без відкату v2 */ }
+}
+function chapterPending(key) {
+  try { return !!key && record(key).cleanup === true; } catch { return false; }
 }
 export const load = (kind = 'story') => readSlot(KEYS[kind], kind === 'walk' ? walkState : sanitize);
 export const store = (s, kind = 'story') => writeSlot(KEYS[kind], s, s);
@@ -166,8 +173,14 @@ export const loadMap = (id, read) => readSlot(slot(id), read);
 // G.state() створює новий об’єкт на кожен запис. Знімок тримаємо на початковому saved.
 export const storeMap = (id, s, saved = s) => writeSlot(slot(id), s, saved);
 export const wipeMap = (id, source, read) => serial(() => {
-  if (source && changed(snapshots.get(source))) return false;
-  clearSlots([slot(id)]);
+  if (!MAPS.includes(id)) return false;
+  const key = slot(id), previous = record(key), base = snapshots.get(source);
+  if (source && (base?.key !== key || changed(base, previous))) return false;
+  const profileId = profile(key);
+  const generation = (profileId ? profileId + ':' : '') + (Number(previous.generation?.split(':').pop() || 0) + 1);
+  const legacy = previous.legacy;
+  publish(key, null, { generation, legacy, ...(legacy !== null && { cleanup: true }) });
+  if (legacy !== null) cleanChapter(key);
   return read ? loadMap(id, read) : true;
 });
 export const loadForest = () => loadMap('forest', forestState);
@@ -220,7 +233,7 @@ if (typeof window !== 'undefined') {
   addEventListener('storage', e => {
     if (e.key?.startsWith(pending) && e.newValue) serial(() => true);
   });
-  await serial(() => true);
+  await serial(() => { for (const id of MAPS) cleanChapter(slot(id)); });
 }
 /** Режим входу: гостьова прогулянка — лише долина, нічого з сюжету не записується.
  * Належить вкладці, не всьому браузеру: sessionStorage, а не localStorage, інакше гість в одній
@@ -259,7 +272,7 @@ export function watchSave(current, reload = () => location.reload()) {
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       return;
     }
-    if (cleanupPending()) return;
+    if (cleanupPending() || (!stale(current()) && chapterPending(snapshots.get(current())?.key))) return;
     if (!stale(current())) {
       const link = document.createElement('a');
       link.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(legacyChanges(current())));
@@ -288,6 +301,11 @@ export function watchSave(current, reload = () => location.reload()) {
       return;
     }
     const conflict = stale(current());
+    if (!conflict && chapterPending(key)) {
+      notice.textContent = 'Главу скинуто. Перезапусти гру, щоб завершити очищення старої копії.';
+      if (!notice.isConnected) document.body.append(notice);
+      return;
+    }
     let legacy = false;
     try { legacy = Object.keys(legacyChanges(current())).length > 0; } catch { /* повідомлення про помилку під час запису */ }
     if (conflict || legacy) {

@@ -1,5 +1,5 @@
 // Макет третьої мапи: річ видно лише у воді; знайди її місце й поклич. Без часу, програшу й штрафів. Чиста логіка, без Three.js.
-import { LOST, STONES, BRIDGE, SHELLS, MEMORIES, stonesOf, stoneAt, onDais, onDeck, along, groundAt, surfaceAt } from './lake-world.js';
+import { FRIENDS, LOST, STONES, BRIDGE, SHELLS, MEMORIES, stonesOf, stoneAt, onDais, onDeck, along, groundAt, surfaceAt } from './lake-world.js';
 import { LAKE, allFound } from './mission.js';
 /** lost, stuck — с до підказки здалеку й зблизька; misses — після скількох порожніх каменів показати місце; still — скільки постояти тихо; dwell — скільки зірочка гостює на камені; speed — м/с. */
 export const RULE = { lost: 30, stuck: 40, misses: 3, still: 0.8, dwell: 2.6, speed: 3.2, high: 0.15 };
@@ -72,11 +72,11 @@ export function createLake(saved = null) {
         if (onDais(p)) { F.done = true; out.push({ kind: 'done' }); }
       }
       if (!had && F.hint) F.hints[F.next]++;
-      if (!F.full && F.done && F.memories.every(Boolean) && allFound(F, LAKE)) { F.full = true; out.push({ kind: 'full' }); }
+      if (!F.full && allFound(F, LAKE)) { F.full = true; out.push({ kind: 'full' }); }
       return out;
     },
     /** Для дорослого, який спостерігає за грою дитини. */
-    report: () => [...[...LOST.map((l) => l.name), 'Міст і арка'].map((n, i) => [n + ((i < 3 ? F.got[i] : F.done) ? ' ✓' : ''), Math.round(F.spent[i]), F.misses[i], F.hints[i]]), [`Мушлі ${F.shells.filter(Boolean).length} / ${SHELLS.length}`, '', '', ''], [`Спогади ${F.memories.filter(Boolean).length} / ${MEMORIES.length}`, '', '', '']],
+    report: () => [...[...LOST.map((l) => l.name), 'Міст і арка'].map((n, i) => [(i < 3 ? FRIENDS[i].name + " · " : "") + n + ((i < 3 ? F.got[i] : F.done) ? ' ✓' : ''), Math.round(F.spent[i]), F.misses[i], F.hints[i]]), [`Мушлі ${F.shells.filter(Boolean).length} / ${SHELLS.length}`, '', '', ''], [`Спогади ${F.memories.filter(Boolean).length} / ${MEMORIES.length}`, '', '', '']],
   };
   /** Зірочка кружляє від каменя до каменя, а до того, хто стоїть тихо, припливає сама й лишається поруч. */
   function starStep(p, dt, out) {
