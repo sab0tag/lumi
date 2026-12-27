@@ -41,6 +41,7 @@ export async function runMap(M) {
   /** saved — збережена мапа; atGate — щойно прийшли, тож стаємо біля брами. */
   function reset(saved = null, atGate = true) {
     source = saved;
+    sayT = 0; $('say').className = ''; $('say').textContent = '';
     P = createPlayer(W); const at = !atGate && saved?.pos, h = at ? W.groundAt(at[0], at[1]).h : NaN; if (Number.isFinite(h)) { Object.assign(P, { x: at[0], y: h, z: at[1], safe: { x: at[0], y: h, z: at[1] } }); P.yaw = Math.atan2(-P.x, -P.z); } P.maxBeats = P.beats = M.beats ?? 1;
     G = M.create(saved); told = new Set(); later.length = 0; aim = null; ended = -1; rest = M.rest(G).slice(0, 4).map((r) => ({ r: r.to, wave: 0 })); U.uRest.value.forEach((v, i) => { const r = M.rest(G)[i]; v.set(r?.x ?? 0, r?.z ?? 0, 0, r?.to ?? 0); }); dawn = M.dawn(G); prev = { x: P.x, y: P.y, z: P.z }; rig.yaw = P.yaw; rig.pitch = 0.2; rig.cut = true; M.reset?.(X);
   }

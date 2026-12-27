@@ -39,6 +39,13 @@ test('гість: доступна лише долина, навіть якщо 
   assert.deepEqual(canEnter('lake', { valley: sanitize(null), stops: empty }, 'guest'), { allowed: false, reason: 'guest-locked' });
 });
 
+test('гість: озеро лишається зачиненим, навіть коли там уже «Усе знайдено» (20 мушель і 3 спогади)', () => {
+  const lakeAllFound = { v: 1, got: [1, 1, 1], done: true, shells: Array(20).fill(1), memories: [1, 1, 1], full: true, visits: 1 };
+  const doneAll = stopsWith({ ...DONE, lake: lakeAllFound });
+  assert.deepEqual(canEnter('lake', { valley: V, stops: doneAll }, 'guest'), { allowed: false, reason: 'guest-locked' });
+  assert.deepEqual(canEnter('lake', { valley: V, stops: doneAll }, 'story'), { allowed: true, reason: 'done' }); // звичайний режим тим часом заходить без проблем
+});
+
 test('мапа світу в гостьовому режимі: усе, крім долини, стоїть зачиненим — спроба обходу прямим входом нічого не дає', () => {
   const doneAll = stopsWith(DONE); // навіть повністю пройдена гра
   const guest = atlas(V, doneAll, 'guest'), story = atlas(V, doneAll, 'story');
