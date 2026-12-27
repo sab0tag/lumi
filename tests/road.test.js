@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STOPS, road, ahead, after, link } from '../web/js/road.js';
+import { STOPS, road, ahead, after, link, internalEntry } from '../web/js/road.js';
 import { MAPS, sanitize } from '../web/js/save.js';
+test('автоматичний вхід лише з відомих місць світу', () => {
+  for (const id of ['site', 'atlas', 'valley', ...STOPS.map((stop) => stop.id)]) {
+    assert.equal(internalEntry('?from=' + id), true);
+  }
+  for (const query of ['', '?from', '?from=unknown', '?from=//elsewhere', '?from=https://example.org', '?from=site%26x']) {
+    assert.equal(internalEntry(query), false);
+  }
+});
 const DONE = { forest: { v: 1, k: [3, 4, 5, 6], visits: 1 }, lake: { v: 1, got: [1, 1, 1], done: true, visits: 1 }, village: { v: 1, lit: [true, true, true, true], visits: 1 }, isles: { v: 1, mills: [true, true, true], arch: true, visits: 1 } };
 const has = (o) => road((id, read) => read(o[id] ?? null)), pick = (...ids) => Object.fromEntries(ids.map((i) => [i, DONE[i]]));
 test('дорога: мапи відкриваються по черзі, брама веде до першої непройденої', () => {

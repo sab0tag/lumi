@@ -17,6 +17,10 @@ export function road(load = loadMap) {
 export const ahead = (stops) => stops.find((r) => r.open && !r.done) ?? stops[0];
 /** Що відкрилося після мапи id; null — її не пройдено або вона остання. */
 export const after = (stops, id) => { const i = stops.findIndex((r) => r.id === id); return stops[i]?.done ? stops[i + 1] ?? null : null; };
+export const internalEntry = (search) => {
+  const from = new URLSearchParams(search).get('from');
+  return ['site', 'atlas', 'valley'].includes(from) || STOPS.some((stop) => stop.id === from);
+};
 export const link = (stop, from) => `${stop.url}${stop.url.includes('?') ? '&' : '?'}from=${from}`;
 /** Місцевості, які ще лише задумано: на мапі світу вони під замком. */
 export const SOON = [

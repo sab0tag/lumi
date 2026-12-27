@@ -31,6 +31,8 @@ jobs:
         run: test -f tools/evidence.py && echo "yes=1" >> "$GITHUB_OUTPUT" || echo "У цій гілці немає tools/evidence.py" >> "$GITHUB_STEP_SUMMARY"
       - if: steps.tool.outputs.yes
         run: pip install playwright==1.55.0 pillow && playwright install --with-deps chromium && python3 tools/evidence.py ci out
+      - if: steps.tool.outputs.yes && hashFiles('tests/offline_browser.py') != ''
+        run: python3 tests/offline_browser.py
       - if: steps.tool.outputs.yes && !cancelled()
         uses: actions/upload-artifact@v4
         with: { name: "evidence-${{ github.event.pull_request.head.sha }}", path: out, retention-days: 30, if-no-files-found: error }

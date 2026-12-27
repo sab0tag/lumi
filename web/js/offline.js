@@ -1,10 +1,12 @@
-// Активний worker може залишитися навіть після очищення кешу.
+// Версію підставляє npm run offline. Старий worker не може підтвердити нову сторінку.
+export const VERSION = 'a3e9ba33b7e5';
+
 function hasFiles(worker) {
   return new Promise((resolve) => {
     const { port1, port2 } = new MessageChannel();
     const finish = (ok) => { clearTimeout(timer); port1.close(); resolve(ok); };
-    const timer = setTimeout(() => finish(false), 5000);
-    port1.onmessage = (e) => finish(e.data === true);
+    const timer = setTimeout(() => finish(false), 15000);
+    port1.onmessage = ({ data }) => finish(data?.version === VERSION && data.complete === true);
     worker.postMessage('offline-ready', [port2]);
   });
 }
@@ -17,8 +19,9 @@ export async function prepareOffline(env) {
       await new Promise((resolve) => env.addEventListener('load', resolve, { once: true }));
     }
     await sw.register('sw.js');
-    const { active } = await sw.ready;
-    if (!active || !await hasFiles(active)) return false;
+    const registration = await sw.ready;
+    const { active } = registration;
+    if (!active || !await hasFiles(active) || registration.active !== active) return false;
     Promise.resolve().then(() => env.navigator.storage?.persist?.()).catch(() => {});
     return true;
   } catch {
@@ -26,4 +29,17 @@ export async function prepareOffline(env) {
   }
 }
 
-export const ready = prepareOffline(globalThis);
+let attempt = 0;
+async function check() {
+  const id = ++attempt;
+  const ok = await prepareOffline(globalThis);
+  if (id === attempt && globalThis.document) {
+    const site = document.getElementById('offline'), atlas = document.getElementById('off');
+    if (site) site.textContent = ok ? 'Працює офлайн, без мережі.' : '';
+    if (atlas) atlas.textContent = ok ? 'Гру збережено на пристрої: працює і без мережі' : '';
+  }
+  return ok;
+}
+globalThis.addEventListener?.('online', check);
+globalThis.navigator?.serviceWorker?.addEventListener('controllerchange', check);
+export const ready = check();

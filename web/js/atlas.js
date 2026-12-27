@@ -2,7 +2,7 @@
 import * as Save from './save.js';
 import { road, atlas, current } from './road.js';
 import { placeById } from './catalog.js';
-import { ready } from './offline.js';
+import './offline.js';
 const $ = (id) => document.getElementById(id), at = new URLSearchParams(location.search).get('at');
 // місця у відсотках екрана: [широкий екран, високий екран]
 const SPOT = { valley: [[12, 71], [27, 86.5]], forest: [[27, 41], [72, 76.5]], lake: [[43, 73], [28, 66]], village: [[56, 40], [73, 56]], isles: [[71, 73], [28, 45.5]], night: [[82, 39], [72, 35.5]], heart: [[91, 75], [30, 25]] };
@@ -34,5 +34,4 @@ $('isles').onclick = (e) => {
   const b = e.target.closest('button'), p = places.find((q) => q.id === b?.dataset.id); if (!p) return; if (p.url && p.state !== 'shut') { location.href = p.url; return; }
   tip(p.state === 'soon' ? `Цей острів ще малюємо. ${p.tease}` : `Спершу пройди: ${p.after}.`); const l = b.parentElement; l.classList.remove('no'); void l.offsetWidth; l.classList.add('no');
 };
-$('back').onclick = () => { location.href = here.url; };
-ready.then((ok) => { if (ok) $('off').textContent = 'Гру збережено на пристрої: працює і без мережі'; });
+$('back').onclick = () => { location.href = new URLSearchParams(location.search).get('from') === 'site' ? 'site.html' : here.url; };
