@@ -8,7 +8,7 @@ import { withKits } from './lush.js';
 import { VALE } from './lighting.js';
 import * as A from './audio.js';
 const touch = matchMedia('(pointer: coarse)').matches, HOLD = touch ? 'кнопку стрибка' : 'пробіл', DIVE = touch ? 'потягни кнопку стрибка вниз' : 'разом із пробілом натисни Shift';
-const NOTES = [[62, 66, 69], [62, 69, 74], [66, 74, 78], [62, 66, 69, 74, 78, 81]], WOKE = ['Перший вітряк закрутився! Поруч здійнявся потік.', 'Другий вітряк прокинувся! Стрічка несе далі.', 'Усі вітряки крутяться! Велика арка відчинилася.'];
+const NOTES = [[62, 66, 69], [62, 69, 74], [66, 74, 78], [62, 66, 69, 74, 78, 81]];
 const HINT = { ribbon: `Розбіжися, стрибни й тримай ${HOLD}: стрічка вітру понесе`, draft: `Стань у потік і тримай ${HOLD}: він підніме`, glide: 'Лети до вітряка: крила тримають', dive: `Пірнай крізь кільця: ${DIVE}`, arch: 'Лети крізь арку' };
 /** Повільно повертає камеру до цілі, доки гравець стоїть або піднімається в потоці; власний огляд має перевагу. У потоці — трохи збоку, щоб зайчик не заступав цілі. */
 let gaze = 0, hand = 0; const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -25,7 +25,7 @@ function react(X, e) {
     persist();
   }
   if (e.kind === 'full') { A.sfx.memory(); view.ring(P.x, P.y, P.z, 10); }
-  if (e.kind === 'wake') { const m = W.MILLS[e.k], n = NOTES[e.k]; A.sfx.bloom(n); say(WOKE[e.k], 5); view.ring(m.x, m.y + 0.6, m.z, 26); after(0.4, () => view.ring(m.x, m.hub, m.z, 14)); persist(); gaze = 5; if (e.k === 2) after(1.6, () => X.aim(W.ARCH, 2)); }
+  if (e.kind === 'wake') { const m = W.MILLS[e.k], n = NOTES[e.k]; A.sfx.bloom(n); say(e.friend.name + ' — ' + e.friend.reply + (G.next === 3 ? ' Арка відкрита!' : ''), 5); view.ring(m.x, m.y + 0.6, m.z, 26); after(0.4, () => view.ring(m.x, m.hub, m.z, 14)); persist(); gaze = 5; if (G.next === 3) after(1.6, () => X.aim(W.ARCH, 2)); }
   if (e.kind === 'ring') { view.flash(e.k); A.bell(74 + e.k * 4, 0.2, 0, 1.4); A.bell(86 + e.k * 4, 0.07, 0.05, 1); if (e.fresh) persist(); }
   if (e.kind === 'ride') { A.spirit(62); A.bell(69, 0.1, 0.12); if (G.next === 2 && e.u === 'step') say(`Угорі зазирни вниз: там кільця. ${DIVE[0].toUpperCase() + DIVE.slice(1)}`, 6); else once('ride', `Тримай ${HOLD}: потік підніме високо-високо`, 5); }
   if (e.kind === 'rush') { A.bell(81, 0.12, 0, 0.8); A.bell(88, 0.08, 0.08, 0.8); once('rush', 'Ось це швидкість! Тепер вирівняйся — і злетиш угору', 4); }
@@ -33,16 +33,17 @@ function react(X, e) {
   if (e.kind === 'lift') { A.rustle(1); view.ring(P.x, P.y - 0.3, P.z, 4); }
   if (e.kind === 'caught') { A.sfx.caught(); view.puff(P); X.rig.yaw = P.yaw; X.rig.cut = true; once('caught', 'Хмаринка впіймала! Спробуй ще, вона завжди поруч', 4); }
   if (e.kind === 'land') { view.ring(P.x, P.y + 0.1, P.z, 5); persist(); if (G.next >= 0) gaze = 3; }
-  if (e.kind === 'arch') { NOTES[3].forEach((m, i) => A.bell(m, 0.16, i * 0.09, 3)); view.ring(P.x, P.y, P.z, 18); if (e.fresh) { A.sfx.bloom(NOTES[3].slice(1, 5)); say('Арка співає! Лети стрічкою аж додому', 7); persist(); } }
+  if (e.kind === 'arch') { NOTES[3].forEach((m, i) => A.bell(m, 0.16, i * 0.09, 3)); view.ring(P.x, P.y, P.z, 18); if (e.fresh) { A.sfx.bloom(NOTES[3].slice(1, 5)); say('Сплюша — Чуєш? Арка співає! Летімо додому!', 7); persist(); } }
   if (e.kind === 'end') { say('Тепер стрічки вітру з\'єднують усі острови', 6); X.finish(7); }
 }
 let blown = 0;
 await runMap({
   id: 'isles', W, beats: 3, read: islesState, create: createIsles, build: buildIsles, models: withKits('homes', 'beasts'), day: VALE,
-  text: { first: 'Вітер заснув, і вітряки зупинилися. Збудімо їх!', back: 'Острови пам\'ятають тебе. Вітряки, що крутяться, не зупинилися.', full: 'Стрічки вітру несуть куди завгодно. Літай!', forget: 'Справді забути острови?', end: 'Вітер повернувся', endNote: 'Усі острови з\'єднано. Нижче — для дорослого, який спостерігав.', head: ['Місце', 'Секунд', 'Потоків', 'Ловила хмарка'] },
+  text: { first: 'Троє друзів чекають на вітер. Лети до першого вітряка!', back: 'Острови пам\'ятають тебе. Вітряки, що крутяться, не зупинилися.', full: 'Стрічки вітру несуть куди завгодно. Літай!', forget: 'Справді забути острови?', end: 'Вітер повернувся', endNote: 'Усі острови з\'єднано. Нижче — для дорослого, який спостерігав.', head: ['Місце', 'Секунд', 'Потоків', 'Ловила хмарка'] },
   goal({ G, P }) {
     const counts = ISLES.extra.map((r) => r.label + ' ' + r.have(G.S) + '/' + r.need).join(' · ');
-    return (G.S.full ? 'Усе знайдено' : hint(G, P)) + ' · ' + counts;
+    const request = G.request ? G.request.name + ' — ' + G.request.ask + ' ' : '';
+    return request + (G.S.full ? 'Усе знайдено' : hint(G, P)) + ' · Друзі ' + G.mills + '/3 · ' + counts;
   },
   reset({ P, G, rig }) { gaze = 0; blown = 0; const g = G.guide(P); if (g && g.kind !== 'draft') P.yaw = Math.atan2(g.x - P.x, g.z - P.z); rig.yaw = P.yaw; rig.pitch = 0.16; },
   step(X, dt) { for (const e of X.G.step(X.P, dt)) react(X, e); look(X, dt); if (X.G.wind === 'ribbon') { if ((blown -= dt) <= 0) { blown = 0.7; A.bell([74, 78, 81, 86][(X.t * 1.4 | 0) % 4], 0.045, 0, 1.6); } } else blown = 0; },
