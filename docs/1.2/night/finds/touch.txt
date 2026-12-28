@@ -1,0 +1,4 @@
+161.0.8219.4
+locked and guest redirects without night save, guest book locked
+offline touch [ 1.0090427361011396, 4, false ]
+touch star Зорі · 1/24
