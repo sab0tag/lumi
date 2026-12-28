@@ -7,9 +7,9 @@ const pass = (f, u, defines = {}) => new THREE.ShaderMaterial({ vertexShader: V,
 export class Post {
   /** grade — власна кольорокорекція замість ігрової (прототипи). */
   constructor(gl, grade) {
-    this.gl = gl; this.scene = new THREE.Scene(); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))); this.quad.frustumCulled = false; this.scene.add(this.quad);
+    this.gl = gl; this._v = new THREE.Vector3(); this._d = new THREE.Vector3(); this._i = {}; this.scene = new THREE.Scene(); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))); this.quad.frustumCulled = false; this.scene.add(this.quad);
     const s = this.s = { tC: { value: null }, tD: { value: null }, tB: { value: null }, tR: { value: null }, tA: { value: null }, px: { value: new THREE.Vector2() }, iP: { value: new THREE.Matrix4() }, iV: { value: new THREE.Matrix4() }, nf: { value: new THREE.Vector2() }, sun: { value: new THREE.Vector3() }, ray: { value: 0 }, rayC: { value: new THREE.Color() }, mist: { value: new THREE.Color() }, mistK: { value: 0.3 }, dir: { value: new THREE.Vector2() }, step: { value: 0 }, eye: { value: new THREE.Vector3() }, focus: { value: 0 }, uSun: U.uSun, uTime: U.uTime, uNoise: U.uNoise, uDawn: U.uDawn };
-    this.bright = pass(`uniform vec3 sun;uniform float ray;void main(){vec3 c=vec3(0.);float sk=0.;for(int i=0;i<4;i++){vec2 q=u+(vec2(i&1,i>>1)-.5)*px*2.;vec3 k=min(texture2D(tC,q).rgb,vec3(4.));c+=k;sk+=step(.99999,texture2D(tD,q).r)*min(1.5,dot(k,vec3(.4)));}c*=.25;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.85,1.7,l),sk*.25*smoothstep(.75,.0,distance((u-sun.xy)*vec2(px.y/px.x,1.),vec2(0.))));}`, s);
+    this.bright = pass(`uniform vec3 sun;uniform float ray;void main(){vec3 c=vec3(0.);float sk=0.;for(int i=0;i<4;i++){vec2 q=u+(vec2(i&1,i>>1)-.5)*px*2.;vec3 k=min(texture2D(tC,q).rgb,vec3(4.));c+=k;sk+=step(.99999,texture2D(tD,q).r)*min(1.5,dot(k,vec3(.4)));}c*=.25;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(1.15,2.4,l),sk*.25*smoothstep(.75,.0,distance((u-sun.xy)*vec2(px.y/px.x,1.),vec2(0.))));}`, s);
     this.blur = pass(`uniform vec2 dir;void main(){vec3 c=texture2D(tC,u).rgb*.2;for(int i=1;i<5;i++){vec2 o=dir*px*(float(i)*2.-.5);float w=.2*exp(-float(i*i)*.13);c+=(texture2D(tC,u+o).rgb+texture2D(tC,u-o).rgb)*w;}gl_FragColor=vec4(c*.72,1.);}`, s);
     this.radial = pass(`uniform vec3 sun;void main(){vec2 d=(sun.xy-u)*STEP;float a=0.,w=1.,t=0.;vec2 q=u+d*ign(gl_FragCoord.xy)*JIT;for(int i=0;i<12;i++){vec2 e=clamp(q,0.,1.);a+=texture2D(tC,e).CH*w;t+=w;w*=.93;q+=d;}gl_FragColor=vec4(a/t);}`, s, { STEP: '.065', CH: 'a', JIT: '1.' });
     this.radial2 = this.radial.clone(); this.radial2.uniforms = s; this.radial2.defines = { STEP: '.0075', CH: 'r', JIT: '0.' };
@@ -19,9 +19,9 @@ export class Post {
     this.out = pass(`uniform sampler2D tB,tR,tA,uNoise;uniform vec3 rayC,mist,uSun,eye;uniform float ray,mistK,uTime,uDawn;
       void main(){vec3 c=texture2D(tC,u).rgb;float d=texture2D(tD,u).r;vec3 p=vp(u);float D=length(p);vec3 w=(iV*vec4(p,1.)).xyz,v=normalize(w-eye);
       #ifdef AO
-        float ao=texture2D(tA,u).r;c*=mix(vec3(1.),mix(vec3(.3,.26,.42),vec3(1.),ao),smoothstep(75.,30.,D));
+        float ao=texture2D(tA,u).r;c*=mix(vec3(1.),mix(vec3(.2,.21,.24),vec3(1.),ao),smoothstep(75.,30.,D));
       #endif
-      if(d<.99999){float n=texture2D(uNoise,w.xz*.012+uTime*.004).r*.7+texture2D(uNoise,w.xz*.03-uTime*.006).r*.5;float m=(1.-exp(-max(0.,D-5.)*.02))*exp(-max(0.,w.y+.5)*.3)*smoothstep(.3,.85,n)*step(-14.,w.y);float s=pow(max(0.,dot(v,uSun)),6.);c=mix(c,mist+rayC*s*.6,clamp(m*mistK*1.6,0.,.75));c+=rayC*s*(1.-exp(-D*.012))*.22;}
+      if(d<.99999){float n=texture2D(uNoise,w.xz*.012+uTime*.004).r*.7+texture2D(uNoise,w.xz*.03-uTime*.006).r*.5;float m=(1.-exp(-max(0.,D-14.)*.02))*smoothstep(14.,38.,D)*exp(-max(0.,w.y+.5)*.3)*smoothstep(.3,.85,n)*step(-14.,w.y);float s=pow(max(0.,dot(v,uSun)),6.);c=mix(c,mist+rayC*s*.6,clamp(m*mistK*1.6,0.,.75));c+=rayC*s*(1.-exp(-D*.012))*.22;}
       #ifdef RAYS
         c+=rayC*texture2D(tR,u).r*ray;
       #endif
@@ -38,9 +38,9 @@ export class Post {
   }
   run(m, src, dst) { const s = this.s; s.tC.value = src.texture; s.px.value.set(1 / (dst?.width ?? this.main.width), 1 / (dst?.height ?? this.main.height)); this.quad.material = m; this.gl.setRenderTarget(dst); this.gl.render(this.scene, this.cam); }
   render(scene, cam) {
-    const { gl, s, q } = this; gl.setRenderTarget(this.main); gl.render(scene, cam); const info = { ...gl.info.render };
+    const { gl, s, q } = this; gl.setRenderTarget(this.main); gl.render(scene, cam); const info = Object.assign(this._i, gl.info.render);
     s.tD.value = this.main.depthTexture; s.iP.value.copy(cam.projectionMatrixInverse); s.iV.value.copy(cam.matrixWorld); s.nf.value.set(cam.near, cam.far); s.eye.value.copy(cam.position);
-    const v = new THREE.Vector3().copy(cam.position).addScaledVector(U.uSun.value, 300).project(cam), dot = U.uSun.value.dot(cam.getWorldDirection(new THREE.Vector3())); s.sun.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, 0); const on = Math.max(0, Math.min(1, (dot - 0.15) * 2.2)); s.ray.value = this.rayK * on;
+    const v = this._v.copy(cam.position).addScaledVector(U.uSun.value, 300).project(cam), dot = U.uSun.value.dot(cam.getWorldDirection(this._d)); s.sun.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, 0); const on = Math.max(0, Math.min(1, (dot - 0.15) * 2.2)); s.ray.value = this.rayK * on;
     const sh = gl.shadowMap.autoUpdate; gl.shadowMap.autoUpdate = false;
     if (q.rays || q.bloom) this.run(this.bright, this.main, this.A);
     if (q.bloom) { s.dir.value.set(1, 0); this.run(this.blur, this.A, this.B); s.dir.value.set(0, 1); this.run(this.blur, this.B, this.C); s.tB.value = this.C.texture; }
