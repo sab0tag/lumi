@@ -55,7 +55,7 @@ await runMap({
     const arrow = Math.cos(a) < -0.6 ? '↓' : Math.sin(a) > 0.36 ? '←' : Math.sin(a) < -0.36 ? '→' : '↑';
     return G.near(P)
       ? (actions[G.S.stage - 3] ?? hints[G.S.stage])
-      : arrow + ' ' + hints[G.S.stage] + ' · ' + Math.ceil(d) + ' м';
+      : arrow + ' ' + hints[G.S.stage] + ' · ' + Math.ceil(d) + '\u00a0м';
   },
   reset({ P, G, rig }) {
     if (G.goal && P.z !== W.SPAWN.z) rig.yaw = P.yaw = Math.atan2(G.goal.x - P.x, G.goal.z - P.z);

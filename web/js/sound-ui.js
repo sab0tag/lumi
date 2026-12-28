@@ -4,8 +4,11 @@ import { toLocal } from './report.js';
 const css = 'font:700 16px system-ui,sans-serif;min-height:44px;padding:8px 18px;border:0;border-radius:22px;cursor:pointer;';
 /** moves — функція з підсумком руху для панелі. */
 export function soundUi(moves = () => ({})) {
-  const b = document.createElement('button'); b.id = 'sound'; b.type = 'button'; b.textContent = 'Увімкнути звук'; b.hidden = true; b.style.cssText = css + 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 72px);transform:translateX(-50%);z-index:60;background:#fff8ff;color:#2b1d4d;box-shadow:0 2px 14px #0005'; document.body.append(b);
-  let since = 0; b.onclick = () => A.unlock(); const see = () => { const w = A.status() === 'wait' && !A.isMuted(); since = w ? since || Date.now() : 0; b.hidden = !w || Date.now() - since < 900; }; // коротке очікування старту не показуємо
+  const b = document.createElement('button'); b.id = 'sound'; b.type = 'button'; b.textContent = 'Увімкнути звук'; b.hidden = true; b.style.cssText = css + 'position:fixed;left:max(20px,env(safe-area-inset-left));top:calc(env(safe-area-inset-top) + 72px);max-width:calc(100vw - 40px);z-index:20;background:#fff8ff;color:#2b1d4d;box-shadow:0 2px 14px #0005'; document.body.append(b);
+  // Under every visible HUD block at the top edge (quest hint, menu, voice button), inside the safe area.
+  const base = 72, place = () => { let y = 0; for (const id of ['top', 'goal', 'menuB', 'menu', 'hear']) { const e = document.getElementById(id); if (e && !e.hidden && e.getClientRects().length) y = Math.max(y, e.getBoundingClientRect().bottom); } b.style.top = `max(calc(env(safe-area-inset-top) + ${base}px), ${Math.ceil(y) + 8}px)`; };
+  b.place = place; // для перевірки розкладки в тесті
+  let since = 0; b.onclick = () => A.unlock(); const see = () => { const w = A.status() === 'wait' && !A.isMuted(); since = w ? since || Date.now() : 0; b.hidden = !w || Date.now() - since < 900; if (!b.hidden) place(); }; // коротке очікування старту не показуємо
   setInterval(see, 300); A.onChange(see); if (new URLSearchParams(location.search).has('debug')) panel(moves);
 }
 function panel(moves) {

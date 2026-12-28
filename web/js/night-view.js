@@ -53,7 +53,7 @@ export function buildNight(scene, { calm }) {
     return m;
   }
   function glow(parent, x, y, z, size, color) {
-    const m = halo(color, size, 0.6);
+    const m = halo(color, size, 0.5);
     m.position.set(x, y, z);
     parent.add(m);
     return m;
@@ -84,48 +84,79 @@ export function buildNight(scene, { calm }) {
       h = W.terrainRaw(x, z);
     pos.setY(i, h);
     colors.push(
-      ...new T.Color(0x18294f).lerp(new T.Color(0x493872), 0.38 + 0.23 * Math.sin(x * 0.6 + z * 0.28) + h / 30).toArray(),
+      ...new T.Color(0x18294f)
+        .lerp(new T.Color(0x493872), 0.38 + 0.23 * Math.sin(x * 0.6 + z * 0.28) + h / 30)
+        .toArray(),
     );
   }
   ground.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   const land = mesh(ground, 0xffffff, 0, 0, 0, scene, { castShadow: false, receiveShadow: true });
   land.material = mat({ std: true, rough: 0.95, alive: true });
-  mesh(new T.CircleGeometry(10, 64).rotateX(-Math.PI / 2), 0x101933, -18, W.POND.now, -8, scene, { receiveShadow: true });
-  batch(gem, 240, (i) => {
-    const a = i * 2.4,
-      r = 32 + rnd() * 18,
-      x = r * Math.cos(a),
-      z = r * Math.sin(a);
-    if (Math.abs(x) < 10) return [x, -30, z, 1, 1, 1, 0x35336b];
-    return [
-      x,
-      W.terrainRaw(x, z) - 2,
-      z,
-      2 + rnd() * 4,
-      4 + rnd() * 14,
-      3,
-      [0x35336b, 0x504486, 0x245482][i % 3],
-      rnd() * 0.5 - 0.25,
-    ];
-  }, scene, lit(), { castShadow: false, receiveShadow: true });
-  const stones = batch(new T.CircleGeometry(1, 18).rotateX(-Math.PI / 2), 88, (i) => {
-    const z = 48 - i;
-    return [W.trail(z), 0.04, z, 1.65 + rnd() * 0.3, 1, 0.49, 0x506da6];
-  }, scene, lit({ glow: 0x0b2a2c }), { castShadow: false, receiveShadow: true });
-  const flowers = batch(ball, 480, (i) => {
-    const z = 44 - rnd() * 83,
-      x = W.trail(z) + (i % 2 ? 1 : -1) * (2 + rnd() ** 2 * 10);
-    const r = 0.05 + rnd() * 0.16;
-    return [x, W.terrainRaw(x, z) + 0.16, z, r, r * 1.65, r, 0xb28dff, rnd() - 0.5];
-  }, scene, lit({ glow: 0x241238 }), { castShadow: false, receiveShadow: false });
+  mesh(new T.CircleGeometry(10, 64).rotateX(-Math.PI / 2), 0x101933, -18, W.POND.now, -8, scene, {
+    receiveShadow: true,
+  });
+  batch(
+    gem,
+    240,
+    (i) => {
+      const a = i * 2.4,
+        r = 32 + rnd() * 18,
+        x = r * Math.cos(a),
+        z = r * Math.sin(a);
+      if (Math.abs(x) < 10) return [x, -30, z, 1, 1, 1, 0x35336b];
+      return [
+        x,
+        W.terrainRaw(x, z) - 2,
+        z,
+        2 + rnd() * 4,
+        4 + rnd() * 14,
+        3,
+        [0x35336b, 0x504486, 0x245482][i % 3],
+        rnd() * 0.5 - 0.25,
+      ];
+    },
+    scene,
+    lit(),
+    { castShadow: false, receiveShadow: true },
+  );
+  const stones = batch(
+    new T.CircleGeometry(1, 18).rotateX(-Math.PI / 2),
+    88,
+    (i) => {
+      const z = 48 - i;
+      return [W.trail(z), 0.04, z, 1.65 + rnd() * 0.3, 1, 0.49, 0x506da6];
+    },
+    scene,
+    lit({ glow: 0x0b2a2c }),
+    { castShadow: false, receiveShadow: true },
+  );
+  const flowers = batch(
+    ball,
+    480,
+    (i) => {
+      const z = 44 - rnd() * 83,
+        x = W.trail(z) + (i % 2 ? 1 : -1) * (2 + rnd() ** 2 * 10);
+      const r = 0.05 + rnd() * 0.16;
+      return [x, W.terrainRaw(x, z) + 0.16, z, r, r * 1.65, r, 0xb28dff, rnd() - 0.5];
+    },
+    scene,
+    lit({ glow: 0x241238 }),
+    { castShadow: false, receiveShadow: false },
+  );
   batch(new T.CylinderGeometry(0.045, 0.1, 0.55), 80, (i) => {
     const z = 42 - i;
     return [W.trail(z) + (i % 2 ? 1 : -1) * 2.3, 0.27, z, 1, 1, 1, 0x97aed5];
   });
-  const caps = batch(new T.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 80, (i) => {
-    const z = 42 - i;
-    return [W.trail(z) + (i % 2 ? 1 : -1) * 2.3, 0.48, z, 0.35, 0.24, 0.35, 0x68cadd];
-  }, scene, lit({ glow: 0x0b2a2c }));
+  const caps = batch(
+    new T.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2),
+    80,
+    (i) => {
+      const z = 42 - i;
+      return [W.trail(z) + (i % 2 ? 1 : -1) * 2.3, 0.48, z, 0.35, 0.24, 0.35, 0x68cadd];
+    },
+    scene,
+    lit({ glow: 0x0b2a2c }),
+  );
   const reactive = [
     [stones, 0x506da6, 0x86ffea],
     [caps, 0x65b6da, 0xffeeaa],
@@ -169,7 +200,14 @@ export function buildNight(scene, { calm }) {
     const path = points.map(([x, y]) => new T.Vector3(x, y, 0));
     const line = new T.Line(new T.BufferGeometry().setFromPoints(path), new T.LineBasicMaterial({ color: 0xffefac }));
     group.add(line);
-    batch(gem, points.length, (i) => [points[i][0], points[i][1], 0, 0.17, 0.27, 0.17, 0xfff6cd], group, new T.MeshBasicMaterial(), {});
+    batch(
+      gem,
+      points.length,
+      (i) => [points[i][0], points[i][1], 0, 0.17, 0.27, 0.17, 0xfff6cd],
+      group,
+      new T.MeshBasicMaterial(),
+      {},
+    );
     glow(group, 0, 0, 0, 6, 0x9073ff);
     return { group, line };
   });
@@ -178,33 +216,42 @@ export function buildNight(scene, { calm }) {
       fur = [0x9982df, 0xff9056, 0xc2cbff][i];
     scene.add(root);
     root.position.set(g.x + (i === 1 ? 2 : -2), 1, g.z);
-    const part = (x, y, z, w, h, d, c = fur) => {
-      const m = mesh(ball, c, x, y, z, root);
-      m.scale.set(w, h, d);
-      m.material.userData.glow.value.set(0x2a2338);
-      return m;
+    const body = (group, withWings) => {
+      const eyes = [],
+        wings = [];
+      const part = (x, y, z, w, h, d, c = fur) => {
+        const m = mesh(ball, c, x, y, z, group);
+        m.scale.set(w, h, d);
+        m.material.userData.glow.value.set(0x2a2338);
+        return m;
+      };
+      part(0, 0, 0, 0.68, 0.85, 0.55);
+      part(0, -0.13, 0.25, 0.5, 0.63, 0.4, 0xffeacf);
+      part(0, 0.56, 0, 0.86, 0.67, 0.65);
+      for (const s of [-1, 1]) {
+        const ear = mesh(new T.ConeGeometry(0.32, 0.83, 9), fur, s * 0.51, 1.27, 0, group);
+        ear.material.userData.glow.value.set(0x2a2338);
+        ear.rotation.z = -s * 0.32;
+        part(s * 0.32, 0.52, 0.46, 0.35, 0.36, 0.2, 0xffecd3);
+        eyes.push(part(s * 0.3, 0.54, 0.66, 0.085, 0.13, 0.05, 0x292347));
+        if (withWings) wings.push(part(s * 1.04, 0.13, 0, 0.83, 0.34, 0.13, 0x655bb4));
+      }
+      part(0, 0.35, 0.69, 0.12, 0.09, 0.08, i === 2 ? 0xffb23f : 0x443353);
+      return { eyes, wings };
     };
-    part(0, 0, 0, 0.68, 0.85, 0.55);
-    part(0, -0.13, 0.25, 0.5, 0.63, 0.4, 0xffeacf);
-    part(0, 0.56, 0, 0.86, 0.67, 0.65);
-    const eyes = [],
-      wings = [];
-    for (const s of [-1, 1]) {
-      const ear = mesh(new T.ConeGeometry(0.32, 0.83, 9), fur, s * 0.51, 1.27, 0, root);
-      ear.material.userData.glow.value.set(0x2a2338);
-      ear.rotation.z = -s * 0.32;
-      part(s * 0.32, 0.52, 0.46, 0.35, 0.36, 0.2, 0xffecd3);
-      eyes.push(part(s * 0.3, 0.54, 0.66, 0.085, 0.13, 0.05, 0x292347));
-      if (i === 0) wings.push(part(s * 1.04, 0.13, 0, 0.83, 0.34, 0.13, 0x655bb4));
+    const { eyes, wings } = body(root, i === 0);
+    if (i === 1) {
+      const tail = mesh(ball, fur, 0.95, -0.24, -0.2, root);
+      tail.scale.set(0.38, 0.87, 0.4);
+      tail.rotation.z = -0.88;
+      tail.material.userData.glow.value.set(0x2a2338);
     }
-    part(0, 0.35, 0.69, 0.12, 0.09, 0.08, i === 2 ? 0xffb23f : 0x443353);
-    if (i === 1) part(0.95, -0.24, -0.2, 0.38, 0.87, 0.4).rotation.z = -0.88;
     if (i === 2) {
-      const twin = root.clone();
+      const twin = new T.Group();
       twin.position.set(-1.4, -0.27, 0);
       twin.scale.setScalar(0.72);
       root.add(twin);
-      eyes.push(...eyes.map((e) => twin.children[root.children.indexOf(e)]));
+      eyes.push(...body(twin, false).eyes);
     }
     return { root, eyes, wings, light: glow(root, 0, 0, -0.5, 5, 0xffd49a) };
   });
@@ -222,7 +269,14 @@ export function buildNight(scene, { calm }) {
     return new T.CanvasTexture(c);
   })();
   const blobMat = () =>
-    new T.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, fog: false });
+    new T.MeshBasicMaterial({
+      map: blobTex,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      fog: false,
+    });
   const blobGeo = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   function blob(x, z, size, parent = scene) {
     const m = new T.Mesh(blobGeo, blobMat());
@@ -275,13 +329,21 @@ export function buildNight(scene, { calm }) {
   );
   aurora.position.y = 17;
   scene.add(aurora);
-  const festival = batch(gem, 650, (i) => {
-    const a = i * 2.4,
-      r = 4 + rnd() * 19;
-    return [r * Math.cos(a), rnd() * 14, r * Math.sin(a), 0.065, 0.16, 0.065, [0xffda85, 0x75ffe9, 0xf5b1ff][i % 3]];
-  }, scene, new T.MeshBasicMaterial(), {});
+  const festival = batch(
+    gem,
+    650,
+    (i) => {
+      const a = i * 2.4,
+        r = 4 + rnd() * 19;
+      return [r * Math.cos(a), rnd() * 14, r * Math.sin(a), 0.065, 0.16, 0.065, [0xffda85, 0x75ffe9, 0xf5b1ff][i % 3]];
+    },
+    scene,
+    new T.MeshBasicMaterial(),
+    {},
+  );
   const color = new T.Color();
-  let lastKey = -1,
+  let leafStage = -1,
+    lastKey = -1,
     lastX = 0,
     lastZ = 0;
   for (const r of reactive) {
@@ -301,12 +363,15 @@ export function buildNight(scene, { calm }) {
       signs.forEach(({ group, line }, i) => {
         group.position.y = (stage > i ? 6 : 3.3) + 0.13 * Math.sin(phase + i);
         line.visible = stage >= i;
-        line.material.color.set(stage > i ? 0xffefac : 0xc4bbff);
+        line.material.color.setHex(stage > i ? 0xffefac : 0xc4bbff);
         group.scale.setScalar(stage > i ? 1.5 : stage === i ? 1 : 0.55);
       });
       moon.visible = stage >= 4;
-      leaves.material.color.set(stage >= 4 ? 0xffffff : 0x999abe);
-      leaves.material.userData.glow.value.set(stage >= 4 ? 0x1c3a40 : 0);
+      if (stage !== leafStage) {
+        leafStage = stage;
+        leaves.material.color.set(stage >= 4 ? 0xffffff : 0x999abe);
+        leaves.material.userData.glow.value.set(stage >= 4 ? 0x1c3a40 : 0);
+      }
       friends.forEach(({ root, eyes, wings, light, shadow }, i) => {
         const helped = stage > 4 + i;
         light.visible = helped;
@@ -330,9 +395,12 @@ export function buildNight(scene, { calm }) {
         for (let i = 0; i < m.count; i++) {
           const x = xz[2 * i],
             z = xz[2 * i + 1],
-            d = Math.hypot(P.x - x, P.z - z);
+            d2 = (P.x - x) ** 2 + (P.z - z) ** 2;
           const on = G.done || (stage >= 6 && Math.abs(z + 20) < 4) || (stage >= 5 && z < -10 && m === caps);
-          m.setColorAt(i, color.copy(base).lerp(bright, Math.max(on ? 0.65 : 0, smooth(6, 1, d))));
+          m.setColorAt(
+            i,
+            color.copy(base).lerp(bright, Math.max(on ? 0.65 : 0, d2 < 36 ? smooth(6, 1, Math.sqrt(d2)) : 0)),
+          );
         }
         m.instanceColor.needsUpdate = true;
       }
