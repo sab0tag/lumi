@@ -144,7 +144,7 @@ test('відмова на другій мапі не залишає частко
     set(key, value);
   };
   const result = Save.wipe();
-  assert.deepEqual(Save.MAPS.map(id => Save.loadMap(id, x => x ?? {}).visits ?? 0), Array(4).fill(result ? 0 : 9));
+  assert.deepEqual(Save.MAPS.map(id => Save.loadMap(id, x => x ?? {}).visits ?? 0), Array(Save.MAPS.length).fill(result ? 0 : 9));
 });
 
 test('відмова фіксації зберігає старі дані, повтор блокує пізні записи', () => {
@@ -211,4 +211,32 @@ test('скидання глави фіксується до очищення v1,
   localStorage.removeItem = removeItem;
   assert.equal(Save.loadMap('lake', read).visits, 3);
   assert.deepEqual(Save.loadLakeNest(), [32, 0]);
+});
+
+import { createNight, nightState } from '../web/js/night.js';
+test('ніч: дві вкладки, відмова запису, скидання глави й профілю', () => {
+  const load = () => Save.loadMap('night',nightState);
+  const a = load(), b = load(), g = createNight(a);
+  g.S.visits = 1;
+  g.S.stage = 4;
+  assert.ok(Save.storeMap('night',g.state(),a));
+  assert.equal(Save.storeMap('night',createNight(b).state(),b),false);
+  assert.equal(Save.wipeMap('night',b,nightState),false);
+  const set = localStorage.setItem;
+  localStorage.setItem = (k,v) => { if (k==='lumi.night.v2') throw Error('quota'); set(k,v); };
+  g.S.stage = 7;
+  assert.equal(Save.storeMap('night',g.state(),a),false);
+  assert.equal(Save.wipeMap('night',a,nightState),false);
+  assert.equal(load().stage,4);
+  localStorage.setItem = set;
+  assert.ok(Save.storeMap('night',g.state(),a));
+  assert.equal(load().stage,7);
+  const fresh = Save.wipeMap('night',a,nightState);
+  assert.equal(fresh.stage,0);
+  Save.saveExit(a,g.state());
+  assert.equal(load().stage,0);
+  assert.ok(Save.storeMap('night',g.state(),fresh));
+  assert.ok(Save.wipe());
+  assert.equal(Save.storeMap('night',g.state(),fresh),false);
+  assert.deepEqual(load(),nightState(null));
 });

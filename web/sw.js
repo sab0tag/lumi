@@ -1,7 +1,7 @@
 // Гра без мережі. Поки мережа є, файли завжди свіжі з сервера; коли її немає — із запасу на пристрої.
 // Перелік між позначками складає `npm run offline`; без нього тести не пройдуть.
 /* files:start */
-const VERSION = '241780711de6';
+const VERSION = '08ce2dcf8cdb';
 const INTEGRITY = {
  "assets/beasts-lo.glb": "sha256-00EtO70O6rUJcr6CLYyRMwnpUdNPaHe0h/vhQpk0oyk=",
  "assets/beasts.glb": "sha256-JkXT9H1HnRmi726FaM4sN/VvagwmqQqBcYqqa6bbt8s=",
@@ -114,15 +114,15 @@ const INTEGRITY = {
  "js/loader.js": "sha256-KR4nesHDjSg1i498HN/mwdM8rLCMwjHndc3tCNhYyrs=",
  "js/lush.js": "sha256-jHBsAhmufiBNo/tRp65WMafxp0hKZXsFAXqZKgHxlSI=",
  "js/main.js": "sha256-SsPhZ2K90wEKlxxEjvFdcCsKP1n4KA/TeI7ZZawJpcQ=",
- "js/map-shell.js": "sha256-AWs2/hS+maQKpo50Ws4NYZz6yjZdwQWTapgYKQKTbdU=",
+ "js/map-shell.js": "sha256-ssTLiy7f2yQwxS/oJKE0FTDM4qrYQUIGCR9P6+sYXEU=",
  "js/memories.js": "sha256-4mneVEcldg9d6LQQuMoeQOGtupB28pB8SEqE7JanW5w=",
  "js/mission.js": "sha256-PiO1IpVhf4ZywjaY7hJkvDQx+SrlFAX7mcKQc931tHE=",
  "js/nature.js": "sha256-UGxfRGBf+nM+DEX1mtL+upcoAJ6NetB4WNzBCpYaFiE=",
- "js/night-main.js": "sha256-4pRtfE8M/x7Kd/BGUuQRK3oBn/6KT0kAxpebSNwMda0=",
- "js/night-view.js": "sha256-0RN31G06m+YE2Jursp9QB/R/PXx8f4vmb/lvot6Cuhk=",
- "js/night-world.js": "sha256-yVm1N7RgZEgI4GPIjH0vKd4ZieOf4tm6o0Cll/PxbNo=",
- "js/night.js": "sha256-mFnTM2Qlp9E+hycR2fVvcdbzCEQDSHjqPfj+M06qCx4=",
- "js/offline.js": "sha256-42QE4WeEaFjPlFbAf3ihwMwBjgNi4By4+Iqp8/WrWus=",
+ "js/night-main.js": "sha256-kU6jOQeowWTrSxjo5xa1AazAusxYMdwYG/pD7JoPQTY=",
+ "js/night-view.js": "sha256-zdShU+QDFhXPi6fuOsiocTYSyE9yHqkLFnvuM2pEsiM=",
+ "js/night-world.js": "sha256-k/zeOSsu9E4CSfLdppO/NOKD05cy9Q1nXVQOaRmxUms=",
+ "js/night.js": "sha256-7ByUGMFffXXYPfQSzr0jauahU73UmnxpCTjqeyoCZn0=",
+ "js/offline.js": "sha256-86VsqZ/hiPcjwF78bu8aWZd5ipypCT4HkpK2f2UX0tI=",
  "js/places.js": "sha256-74o4q1sWxHQsmNjG66YUmheflEjVU4yvkVTQC3j8oKc=",
  "js/player.js": "sha256-Y6n0OCvWzTp8N9VJiZxpG7abletZRmtZd4b2GDt0L4I=",
  "js/post.js": "sha256-cNPLsNiVm8LUPCMcqWKlhGJ2TZaBrk08cXrzrnaulFc=",
