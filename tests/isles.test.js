@@ -61,6 +61,90 @@ test('третій вітряк: розгін будить, повільний �
 });
 test('збереження: стан повертається, пошкоджене безпечне, арка чекає на три вітряки', () => {
   const { G, p } = born({ v: 1, mills: [true, true, false], rings: [true, false, true], tries: 2, spent: [5, 6, 7, 0], falls: [1, 0, 2, 0], rides: [0, 1, 2, 0], visits: 3 }), raw = JSON.parse(JSON.stringify(G.state({ x: 1.234, z: 80 }))); assert.deepEqual(raw.pos, [1.23, 80]); assert.deepEqual(createIsles(raw).state({ x: 1.234, z: 80 }), raw); assert.equal(G.next, 2); assert.ok(p);
-  for (const bad of [null, 5, 'x', [], { v: 2, mills: [true, true, true] }, { v: 1 }, { v: 1, mills: 'abc', rings: 3, spent: null, pos: [1] }, { v: 1, mills: [1, 'a', {}], arch: true, tries: -5, spent: [NaN, -4, 1e12], falls: ['a'], pos: ['a', 1] }]) { const S = islesState(bad), q = createIsles(bad); assert.equal(S.pos, null); assert.equal(S.arch, false); assert.deepEqual(S.mills, [false, false, false]); assert.ok([...S.spent, ...S.falls, S.tries].every((v) => Number.isInteger(v) && v >= 0)); assert.equal(q.next, 0); assert.equal(q.report().length, 4); }
+  for (const bad of [null, 5, 'x', [], { v: 2, mills: [true, true, true] }, { v: 1 }, { v: 1, mills: 'abc', rings: 3, spent: null, pos: [1] }, { v: 1, mills: [1, 'a', {}], arch: true, tries: -5, spent: [NaN, -4, 1e12], falls: ['a'], pos: ['a', 1] }]) { const S = islesState(bad), q = createIsles(bad); assert.equal(S.pos, null); assert.equal(S.arch, false); assert.deepEqual(S.mills, [false, false, false]); assert.ok([...S.spent, ...S.falls, S.tries].every((v) => Number.isInteger(v) && v >= 0)); assert.equal(q.next, 0); assert.equal(q.report().length, 6); }
   assert.equal(islesState({ v: 1, mills: [true, true, false], arch: true }).arch, false); assert.equal(createIsles({ ...all, arch: true }).next, -1); assert.ok(hopeful({ x: W.HOME.x, z: W.HOME.z, y: 9, beats: 0, gliding: true, vy: 0 }));
+});
+
+test('знахідки на землі, поза перешкодами, потоками та брамою', () => {
+  assert.equal(W.FEATHERS.length, 24);
+  assert.equal(W.MEMORIES.length, 3);
+  const points = [...W.FEATHERS, ...W.MEMORIES];
+  for (const q of points) {
+    assert.ok(Number.isFinite(q.y));
+    assert.equal(q.y, W.groundAt(q.x, q.z).h);
+    assert.ok(!W.inGate(W.GATE, q));
+    for (const s of [...W.SOLIDS.filter((s) => !s.taper), ...W.UPDRAFTS]) assert.ok(D(q.x, q.z, s) > s.r + 0.9);
+    for (const o of points) if (o !== q) assert.ok(D(q.x, q.z, o) > 3.4);
+  }
+});
+const collection = { ...all, arch: true, feathers: Array(24).fill(1), memories: [1, 1, 1] };
+test('кожна знахідка може стати останньою, повтор і відновлення не дають другої нагороди', () => {
+  for (const [key, list, kind] of [['feathers', W.FEATHERS, 'feather'], ['memories', W.MEMORIES, 'memory']]) {
+    list.forEach((q, k) => {
+      const raw = structuredClone(collection);
+      raw[key][k] = 0;
+      const { G, p } = born({ ...raw, full: true }, q);
+      assert.ok(G.done && !G.S.full);
+      const before = G.state(p);
+      const events = G.step(p, dt);
+      assert.equal(before[key][k], 0);
+      assert.equal(events.filter((e) => e.kind === kind && e.k === k).length, 1);
+      assert.equal(events.filter((e) => e.kind === 'full').length, 1);
+      for (const g of [G, createIsles(G.state(p))]) {
+        assert.ok(g.S.full);
+        assert.ok(!g.step(p, dt).some((e) => [kind, 'full'].includes(e.kind)));
+      }
+    });
+  }
+});
+test('арка остання, а самі знахідки ще не фінал', () => {
+  const q = born({ ...collection, arch: false });
+  assert.ok(!q.G.done && !q.G.S.full);
+  const { log } = play(q);
+  assert.ok(q.G.ended && q.G.S.full);
+  assert.equal(log.filter((e) => e.kind === 'full').length, 1);
+  const plain = born();
+  play(plain);
+  assert.ok(plain.G.ended && plain.G.done && !plain.G.S.full);
+});
+test('старі й пошкоджені профілі не отримують зайвих знахідок', () => {
+  const S = islesState({ ...all, arch: true, full: true, memories: '111', feathers: [true, 1, '1', -1, null, {}, ...Array(25).fill(2), 1] });
+  assert.ok(S.arch && !S.full);
+  assert.deepEqual(S.memories, [0, 0, 0]);
+  assert.equal(S.feathers.length, 24);
+  assert.equal(S.feathers.filter(Boolean).length, 1);
+  assert.equal(S.feathers[1], 1);
+  assert.deepEqual(islesState(all).feathers, Array(24).fill(0));
+});
+test('відмова запису не змінює старого слота, повтор зберігає знахідку', async (t) => {
+  const Save = await import('../web/js/save.js');
+  const data = new Map();
+  let deny = false;
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  t.after(() => { if (old) Object.defineProperty(globalThis, 'localStorage', old); else delete globalThis.localStorage; });
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (k) => data.get(k) ?? null, removeItem: k => data.delete(k), setItem(k, v) { if (deny) throw new Error('quota'); data.set(k, v); },
+  } });
+  assert.ok(await Save.storeLakeNest([30, 30]));
+  assert.ok(await Save.storeMap('isles', all));
+  const saved = Save.loadMap('isles', islesState);
+  const { G, p } = born(all, W.FEATHERS[0]);
+  G.step(p, dt);
+  deny = true;
+  assert.equal(await Save.storeMap('isles', G.state(p), saved), false);
+  assert.equal(Save.loadMap('isles', islesState).feathers[0], 0);
+  deny = false;
+  assert.ok(await Save.storeMap('isles', G.state(p), saved));
+  assert.equal(Save.loadMap('isles', islesState).feathers[0], 1);
+  assert.deepEqual(Save.loadLakeNest(), [30, 30]);
+});
+
+test('до кожної знахідки можна дійти звичайним кроком із середини острова', () => {
+  for (const q of [...W.FEATHERS, ...W.MEMORIES]) {
+    const { G, p } = born(null, W.isleAt(q.x, q.z));
+    const { t } = play({ G, p }, { to: { ...q, kind: 'walk' }, max: 8, until: () => D(p.x, p.z, q) < 1.5 });
+    assert.notEqual(t, null, JSON.stringify(q));
+    assert.ok(p.grounded);
+    assert.equal(W.FEATHERS.includes(q) ? G.S.feathers[W.FEATHERS.indexOf(q)] : G.S.memories[W.MEMORIES.indexOf(q)], 1);
+  }
 });
