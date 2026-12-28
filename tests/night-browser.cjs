@@ -37,7 +37,15 @@ const url = 'https://lumi.test/';
     await p.waitForURL('**/atlas.html');
     assert.equal(await p.evaluate(() => localStorage.getItem('lumi.night.v2')), null);
     await p.evaluate(() =>
-      localStorage.setItem('lumi.isles.v1', JSON.stringify({ v: 1, arch: true, mills: [true, true, true], visits: 1 })),
+      localStorage.setItem(
+        'lumi.isles.v1',
+        JSON.stringify({
+          v: 1,
+          arch: true,
+          mills: [true, true, true],
+          visits: 1,
+        }),
+      ),
     );
     await p.evaluate(() => sessionStorage.setItem('lumi.guest.v1', '1'));
     await p.goto(night + '&from=atlas');
@@ -54,7 +62,126 @@ const url = 'https://lumi.test/';
       await navigator.serviceWorker.ready;
     });
     await p.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    const noDebug = () =>
+      p.evaluate(() => ({
+        nodes: document.querySelectorAll('#lumi-debug, #lumi-debug-btn, #lumi-debug-css').length,
+        bus: typeof window.__lumiDebug,
+      }));
+    // Manual check of the Debug menu: node tests/night-browser.cjs --debug-menu [--touch]
+    if (process.argv.includes('--debug-menu')) {
+      await p.goto(night + '&from=atlas&debug');
+      await p.waitForFunction(() => window.__lumi?.on && window.__lumiDebug);
+      const rects = () =>
+        p.evaluate(() =>
+          Object.fromEntries(
+            ['top', 'sound', 'hear', 'menuB'].map((id) => {
+              const e = document.getElementById(id);
+              const r = e && !e.hidden ? e.getBoundingClientRect() : null;
+              return [id, r && [r.left, r.top, r.width, r.height].map(Math.round)];
+            }),
+          ),
+        );
+      await p.evaluate(() => window.__lumiDebug.open(false));
+      const closed = await rects();
+      await p.evaluate(() => window.__lumiDebug.open(true));
+      assert.deepEqual(await rects(), closed, 'opening the panel moves HUD boxes');
+      assert.equal(await p.locator('#lumi-debug').count(), 1);
+      await p.evaluate(() => {
+        const b = window.__lumiDebug;
+        b.set('body', 2);
+        b.set('fog', 0.01);
+        b.set('profile', 'low');
+        b.set('grid', true);
+      });
+      assert.deepEqual(
+        await p.evaluate(() => Object.keys(window.__lumiDebug.over).sort()),
+        ['body', 'fog', 'grid', 'profile'],
+      );
+      await p.getByRole('button', { name: 'Reset all' }).click();
+      assert.deepEqual(await p.evaluate(() => window.__lumiDebug.over), {}, 'Reset all keeps overrides');
+      assert.equal(await p.evaluate(() => localStorage.getItem('lumi.debug.preset')), null);
+      assert.equal(await p.evaluate(() => __lumi.level !== undefined && !!document.querySelector('#lumi-debug')), true);
+      await p.evaluate(() => window.__lumiDebug.set('grid', true));
+      await p.waitForTimeout(500);
+      await shot('debug-menu-grid');
+      await p.evaluate(() => window.__lumiDebug.reset());
+      assert.deepEqual(errors, []);
+      console.log('debug menu ok');
+      return;
+    }
     if (mobile) {
+      // Reference frames: HUD boxes must not overlap and the picture must not be washed out.
+      const refView = async (name, stage, dz, dx = 0) => {
+        await p.evaluate(
+          ([stage, dz, dx]) => {
+            const L = __lumi,
+              g = L.W.stops[Math.min(stage, 6)];
+            L.G.S.stage = stage;
+            if (dz !== null) {
+              L.P.x = g.x + dx;
+              L.P.z = g.z + dz;
+              L.rig.yaw = L.P.yaw = Math.PI;
+            }
+            L.run(0.6, true);
+            L.draw(20);
+            L.X.say('Тихо-тихо… Совенята заснули, а долина танцює.', 5);
+          },
+          [stage, dz, dx],
+        );
+        await p.waitForTimeout(700);
+        const hud = await p.evaluate(() => {
+          const snd = document.getElementById('sound');
+          if (snd) {
+            snd.hidden = false;
+            snd.place();
+          }
+          const box = (id) => {
+            const e = document.getElementById(id);
+            if (!e || e.hidden || getComputedStyle(e).display === 'none') return null;
+            if (id === 'say' && !e.classList.contains('on')) return null;
+            const r = e.getBoundingClientRect();
+            return { id, l: r.left, t: r.top, r: r.right, b: r.bottom };
+          };
+          return {
+            h: innerHeight,
+            w: innerWidth,
+            boxes: ['top', 'goal', 'menuB', 'menu', 'hear', 'sound', 'say', 'act', 'jump'].map(box).filter(Boolean),
+          };
+        });
+        for (const a of hud.boxes) {
+          assert.ok(a.l >= 0 && a.r <= hud.w && a.t >= 0 && a.b <= hud.h, name + ': ' + a.id + ' outside the screen');
+          for (const b of hud.boxes) {
+            if (a.id < b.id)
+              assert.ok(a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t, `${name}: ${a.id} overlaps ${b.id}`);
+          }
+        }
+        console.log(name, 'sound button', hud.boxes.some((b) => b.id === 'sound') ? 'checked' : 'hidden, not checked');
+        const goal = hud.boxes.find((b) => b.id === 'goal');
+        assert.ok(goal.b <= hud.h / 3, name + ': quest hint leaves the top third');
+        for (const b of hud.boxes.filter((b) => ['say', 'sound'].includes(b.id))) {
+          assert.ok(b.id === 'sound' || b.t >= hud.h / 3, name + ': banner covers the top third');
+        }
+        await shot('ref-' + name);
+        const img = fs.readFileSync(path.join(out, 'ref-' + name + '.jpg')).toString('base64');
+        const lum = await p.evaluate(async (b64) => {
+          const bmp = await createImageBitmap(await (await fetch('data:image/jpeg;base64,' + b64)).blob());
+          const c = new OffscreenCanvas(90, 160),
+            x = c.getContext('2d');
+          x.drawImage(bmp, 0, 0, 90, 160);
+          const d = x.getImageData(0, 0, 90, 160).data;
+          let sum = 0,
+            hot = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            const l = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+            sum += l;
+            hot += l > 0.9;
+          }
+          return { mean: sum / (d.length / 4), hot: hot / (d.length / 4) };
+        }, img);
+        console.log('ref', name, lum, hud.boxes.map((b) => b.id).join());
+        assert.ok(lum.mean < 0.6, name + ': frame is washed out ' + lum.mean);
+        assert.ok(lum.hot < 0.04, name + ': blown highlights ' + lum.hot);
+      };
       await c.unrouteAll();
       await c.setOffline(true);
       // Write the current zero-find arch through the public snapshot API.
@@ -68,15 +195,28 @@ const url = 'https://lumi.test/';
       );
       await p.goto(url + 'map.html?m=isles&from=atlas');
       await p.waitForFunction(() => window.__lumi?.on);
+      assert.deepEqual(await noDebug(), { nodes: 0, bus: 'undefined' }, 'debug menu leaked into the default run');
       await p.locator('#menu').tap();
       await p.getByText(/Далі: Країна/).tap();
       await p.waitForURL('**/map.html?m=night');
       await p.waitForFunction(() => window.__lumi?.on);
       assert.equal(await p.evaluate(() => navigator.onLine), false);
       const session = await c.newCDPSession(p);
-      const touch = (type, y) => session.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 65, y }] : [] });
+      const touch = (type, y) =>
+        session.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: y ? [{ x: 65, y }] : [],
+        });
       await p.waitForTimeout(800);
       await shot('phone');
+      for (const [w, h] of [
+        [390, 844],
+        [360, 640],
+      ]) {
+        await p.setViewportSize({ width: w, height: h });
+        await p.waitForTimeout(1500);
+        await refView(`start-${w}x${h}`, 0, null);
+      }
       await touch('touchStart', 460);
       await touch('touchMove', 390);
       await p.waitForFunction(() => __lumi.G.S.stage === 3 && __lumi.G.near(__lumi.P));
@@ -86,6 +226,25 @@ const url = 'https://lumi.test/';
       await p.locator('#act').tap();
       await p.waitForFunction(() => __lumi.G.S.stage === 4);
       console.log('offline touch', await p.evaluate(() => [__lumi.P.z, __lumi.G.S.stage, navigator.onLine]));
+      await refView('friend', 4, 5);
+      await refView('final', 7, 14);
+      await refView('trail-slabs', 0, 4);
+      await refView('ridges', 3, 6, 1.5);
+      // 360 degree turn on the spot: grass is camera-centred and never frustum-culled, so no sector may lose it.
+      const grass = await p.evaluate(() => {
+        const g = __lumi.view.lush.grass.children;
+        return g.map((m) => ({ culled: m.frustumCulled, n: m.geometry.instanceCount }));
+      });
+      assert.ok(grass.length >= 2 && grass.every((m) => !m.culled && m.n > 0), 'grass pools: ' + JSON.stringify(grass));
+      for (let k = 0; k < 4; k++) {
+        await p.evaluate((k) => {
+          __lumi.rig.yaw = __lumi.P.yaw = Math.PI + (k * Math.PI) / 2;
+          __lumi.run(0.3, true);
+          __lumi.draw(10);
+        }, k);
+        await p.waitForTimeout(300);
+        await shot('turn' + k * 90);
+      }
       await p.locator('#menu').tap();
       await p.locator('#again').tap();
       await p.locator('#again').tap();
@@ -117,6 +276,7 @@ const url = 'https://lumi.test/';
     }
     await p.goto(url + 'map.html?m=isles&from=atlas');
     await p.waitForFunction(() => window.__lumi?.on);
+    assert.deepEqual(await noDebug(), { nodes: 0, bus: 'undefined' }, 'debug menu leaked into the default run');
     await p.keyboard.press('Escape');
     await p.getByText(/Далі: Країна/).click();
     await p.waitForURL('**/map.html?m=night');
@@ -179,13 +339,27 @@ const url = 'https://lumi.test/';
     }
     await p.waitForTimeout(1500);
     await shot('festival');
-    console.log(
-      'rAF',
-      await p.evaluate(() => {
-        const sorted = framesMs.slice().sort((a, b) => a - b);
-        return { n: sorted.length, p95: sorted[Math.floor(sorted.length * 0.95)], quality: __lumi.level };
-      }),
-    );
+    const rAF = await p.evaluate(() => {
+      const sorted = framesMs.slice().sort((a, b) => a - b);
+      return {
+        n: sorted.length,
+        p95: sorted[Math.floor(sorted.length * 0.95)],
+        quality: __lumi.level,
+      };
+    });
+    console.log('rAF', rAF);
+    // Budget classes from docs/PERFORMANCE_BUDGET.md; only this headless runner was measured, devices were not.
+    const budget = (target, limit) => ({ target, p95LimitMs: limit, measured: null, status: 'not measured' });
+    const p95Report = {
+      commit: require('child_process').execSync('git rev-parse HEAD').toString().trim(),
+      runner: { mobile, viewport: p.viewportSize(), browser: 'headless Chromium, not a target device', ...rAF },
+      classes: {
+        'Legacy GT 750M': budget('30 fps', 33.4),
+        'iPhone 13 / 13 Pro, Pixel 7': budget('60 fps, fallback 30', 16.7),
+        'M1 / M3 Pro / RTX 4060': budget('60 fps', 16.7),
+      },
+    };
+    fs.writeFileSync(path.join(out, 'p95-report.json'), JSON.stringify(p95Report, null, 2));
     await p.waitForFunction(() => !__lumi.on);
     assert.equal(await p.locator('#pT').textContent(), 'Свято тихої ночі');
     const report = await p.evaluate(() => __lumi.G.report());

@@ -69,17 +69,17 @@ function updrafts(root) {
 }
 /** hole — GLSL-умова «не малювати» для мапи, де крізь воду видно небо, а не хмари під островом. */
 export function sky(root, { dome = true, hole = '' } = {}) {
-  const s = new THREE.Mesh(new THREE.SphereGeometry(420, 32, 20), shader({ side: THREE.BackSide, depthTest: true, transparent: false, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}', fragmentShader: `uniform float uTime,uDawn,uLow;uniform vec3 uDay;varying vec3 d;
+  const s = new THREE.Mesh(new THREE.SphereGeometry(420, 32, 20), shader({ side: THREE.BackSide, depthTest: true, transparent: false, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}', fragmentShader: `uniform float uTime,uDawn,uLow;uniform vec2 uSky;uniform vec3 uDay;varying vec3 d;
     float h(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5);}float n(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
     float fb(vec3 p){return n(p)*.5+n(p*2.1)*.27+n(p*4.3)*.15+n(p*8.7)*.08;}
     void main(){vec3 v=normalize(d);float y=v.y;
-      vec3 night=mix(mix(vec3(.36,.24,.42),vec3(.13,.12,.34),smoothstep(-.02,.32,y)),vec3(.03,.035,.14),smoothstep(.25,.85,y));
+      vec3 night=mix(mix(vec3(.3,.2,.38),vec3(.13,.12,.34),smoothstep(-.02,.32,y)),vec3(.03,.035,.14),smoothstep(.25,.85,y));
       float lo=uLow,gl=pow(max(dot(normalize(v.xz+1e-4),normalize(uDay.xz)),0.),2.);vec3 day=mix(mix(mix(vec3(.66,.83,.95),mix(vec3(.93,.6,.6),vec3(1.,.62,.3),gl),lo),mix(vec3(.3,.58,.9),vec3(.62,.5,.72),lo),smoothstep(-.02,.3,y)),mix(vec3(.07,.27,.66),vec3(.2,.24,.56),lo),smoothstep(.16,.9,y));
-      vec3 c=mix(night,day,uDawn);
+      vec3 c=mix(night,day,uDawn);c+=mix(vec3(.2,.16,.3),vec3(.5,.38,.3),uDawn)*(uSky.y-1.)*exp(-abs(y)*7.)*.5;c=max(c,0.);
       vec3 sd=uDay;float s=max(dot(v,sd),0.);c+=mix(vec3(.25,.12,.2),vec3(1.,.66,.3),uDawn)*(pow(s,7.)*.2+pow(s,70.)*.4)+vec3(5.,3.9,2.4)*smoothstep(.9978,.9988,s)*uDawn;
-      vec3 q=floor(v*170.);float st=step(.9965,h(q))*smoothstep(.75,.1,length(fract(v*170.)-.5))*smoothstep(.02,.3,y);c+=st*(.6+.4*sin(uTime*2.+h(q+1.)*40.))*(1.-uDawn)*1.4;
-      vec3 md=normalize(vec3(-.5,.42,-.76));float m=dot(v,md),R=.968;if(m>R){vec3 l=(v-md*m)/sqrt(1.-R*R);float cr=fb(l*3.2+4.);float ed=smoothstep(R,R+.0016,m);vec3 mc=mix(vec3(.62,.82,.8),vec3(.95,1.,.94),smoothstep(.3,.7,cr))*(.72+.4*dot(normalize(l+vec3(0,0,.4)),normalize(sd)));c=mix(c,mc,ed*mix(.92,.4,uDawn));}c+=vec3(.3,.5,.55)*pow(max(m,0.),18.)*.28*(1.-.7*uDawn);
-      float cl=smoothstep(.46,.72,fb(vec3(v.x/(abs(y)+.22)*1.3+uTime*.006,v.z/(abs(y)+.22)*1.3,uTime*.008)))*smoothstep(.0,.2,y);c=mix(c,mix(vec3(.34,.28,.52),mix(vec3(1.,.99,.98),mix(vec3(.95,.62,.62),vec3(1.,.74,.45),gl),lo),uDawn),cl*mix(.55,.8,uDawn));
+      vec3 q=floor(v*170.);float st=step(.9965,h(q))*smoothstep(.75,.1,length(fract(v*170.)-.5))*smoothstep(.02,.3,y);c+=st*(.6+.4*sin(uTime*2.+h(q+1.)*40.))*(1.-uDawn)*2.3*uSky.x;
+      vec3 md=normalize(vec3(-.5,.42,-.76));float m=dot(v,md),R=.968;if(m>R){vec3 l=(v-md*m)/sqrt(1.-R*R);float cr=fb(l*3.2+4.);float ed=smoothstep(R,R+.0016,m);vec3 mc=mix(vec3(.62,.82,.8),vec3(1.,1.,.96),smoothstep(.3,.7,cr))*(.72+.4*dot(normalize(l+vec3(0,0,.4)),normalize(sd)))*mix(1.5,1.,uDawn);c=mix(c,mc,ed*mix(.92,.4,uDawn));}c+=vec3(.3,.5,.55)*pow(max(m,0.),18.)*.28*(1.-.7*uDawn);
+      float cl=smoothstep(.46,.72,fb(vec3(v.x/(abs(y)+.22)*1.3+uTime*.006,v.z/(abs(y)+.22)*1.3,uTime*.008)))*smoothstep(.0,.2,y);c=mix(c,mix(vec3(.3,.25,.46)*mix(.6,1.,smoothstep(.0,.45,y)),mix(vec3(1.,.99,.98),mix(vec3(.95,.62,.62),vec3(1.,.74,.45),gl),lo),uDawn),cl*mix(.55,.8,uDawn));
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }` })); s.frustumCulled = false; s.renderOrder = 5; if (dome) root.add(s); // останнім: лише там, де нічого не затуляє
@@ -97,7 +97,7 @@ export function motes(root) {
   const r = rng(3), n = 420, p = new Float32Array(n * 3), k = new Float32Array(n * 2); for (let i = 0; i < n; i++) { p.set([r() * 50, r() * 16, r() * 50], i * 3); k.set([r(), i % 3 === 0 ? 1 : 0], i * 2); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('k', new THREE.BufferAttribute(k, 2));
   const m = new THREE.Points(g, shader({ vertexShader: `${LIFE}uniform vec3 uPlayer;attribute vec2 k;varying float a,pet,rot;varying vec3 c;void main(){pet=k.y;vec3 q=position;q.y-=pet*uTime*(.7+k.x*.5);q.x+=sin(uTime*.4+k.x*40.)*1.5+pet*uTime*.8;q.z+=cos(uTime*.33+k.x*30.)*1.5;vec3 b=uPlayer-vec3(25.,3.,25.);vec3 w=b+mod(q-b,vec3(50.,16.,50.));vec3 dp=w-uPlayer-vec3(0.,.8,0.);float pr=smoothstep(3.,.2,length(dp));w+=normalize(dp+.001)*pr*1.9;float L=lifeAt(w);vec4 m=viewMatrix*vec4(w,1.);gl_Position=projectionMatrix*m;rot=uTime*(1.+k.x)+k.x*20.;
-    a=(pet>.5?L*.9:(.3+.5*L+pr*1.5)*(.5+.5*sin(uTime*(1.+k.x*2.)+k.x*50.))*mix(1.,.42,uDawn))*smoothstep(25.,18.,distance(w.xz,uPlayer.xz));c=pet>.5?vec3(1.,.62,.78):mix(vec3(.6,.75,1.),vec3(1.,.85,.45),L);gl_PointSize=min(26.,(pet>.5?62.:mix(85.,38.,uDawn))*(.7+k.x*.7)/-m.z);}`, fragmentShader: `varying float a,pet,rot;varying vec3 c;void main(){vec2 u=gl_PointCoord*2.-1.;float v;if(pet>.5){u=mat2(cos(rot),sin(rot),-sin(rot),cos(rot))*u;v=smoothstep(1.,.85,length(vec2(u.x,u.y*(1.7+.9*sin(rot*1.3)))));}else{float d=length(u);v=smoothstep(1.,0.,d)*.4+smoothstep(.35,.1,d);}if(v*a<.02)discard;gl_FragColor=vec4(c,v*a);
+    a=(pet>.5?L*.9:(.3+.5*L+pr*1.5)*(.5+.5*sin(uTime*(1.+k.x*2.)+k.x*50.))*mix(1.,.42,uDawn))*smoothstep(25.,18.,distance(w.xz,uPlayer.xz))*smoothstep(3.,8.,-m.z);c=pet>.5?vec3(1.,.62,.78):mix(vec3(.6,.75,1.),vec3(1.,.85,.45),L);gl_PointSize=min(18.,(pet>.5?62.:mix(85.,38.,uDawn))*(.7+k.x*.7)/-m.z);}`, fragmentShader: `varying float a,pet,rot;varying vec3 c;void main(){vec2 u=gl_PointCoord*2.-1.;float v;if(pet>.5){u=mat2(cos(rot),sin(rot),-sin(rot),cos(rot))*u;v=smoothstep(1.,.85,length(vec2(u.x,u.y*(1.7+.9*sin(rot*1.3)))));}else{float d=length(u);v=smoothstep(1.,0.,d)*.4+smoothstep(.35,.1,d);}if(v*a<.02)discard;gl_FragColor=vec4(c,v*a);
     #include <colorspace_fragment>
     }` })); m.frustumCulled = false; root.add(m); return m;
 }

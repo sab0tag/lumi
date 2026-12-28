@@ -11,6 +11,6 @@ export function readChoice() { try { const v = localStorage.getItem(KEY); return
 export function saveChoice(v) { try { localStorage.setItem(KEY, v); } catch { /* сховище недоступне */ } }
 /** Стартовий профіль за назвою відеокарти; далі працює вимір кадру. */
 export function guess(gpu, touch) {
-  if (/swiftshader|llvmpipe|software/i.test(gpu)) return 'low'; if (touch) return 'low';
+  if (/swiftshader|llvmpipe|software/i.test(gpu)) return 'low'; if (touch) return 'mobile'; // телефон: власний профіль; далі кадр міряють Adaptive/main.js і знижують роздільність за P95
   return /RTX|RX [5-9]\d{3}|Radeon Pro|Apple M|GTX 1[06]\d0|Arc/i.test(gpu) ? 'high' : 'medium';
 }
