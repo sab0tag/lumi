@@ -134,5 +134,14 @@ export function limb(pts, r0, r1, seg = 10, sides = 8) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 export const haloTex = canvasTex(128, (g, s) => { const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.16, 'rgba(255,255,255,.5)'); r.addColorStop(0.45, 'rgba(255,255,255,.08)'); r.addColorStop(0.75, 'rgba(255,255,255,.01)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s); });
-export function halo(color, size, opacity = 1) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color, opacity, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); s.scale.setScalar(size); return s; }
+/** Гало гасне, коли підходить до камери ближче ~3 м: воно не закриває мордочку героя й не дає ватної плями на екрані. */
+function fadeNear(m) {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHD;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvHD=-mvPosition.z;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHD;').replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\ndiffuseColor.a*=smoothstep(.8,3.,vHD);');
+  };
+  m.customProgramCacheKey = () => 'halo-near';
+  return m;
+}
+export function halo(color, size, opacity = 1) { const s = new THREE.Sprite(fadeNear(new THREE.SpriteMaterial({ map: haloTex, color, opacity, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))); s.scale.setScalar(size); return s; }
 export const shader = (o) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, ...o, uniforms: { ...U, ...o.uniforms } });
