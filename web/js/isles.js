@@ -1,6 +1,12 @@
 // Правила макета п'ятої мапи: долетіти, піднятися, розігнатися в піке — і пролетіти крізь арку. Без часу, програшу й штрафів. Чиста логіка.
 import { allFound, ISLES as mission } from './mission.js';
 import { FEATHERS, MEMORIES, ISLES, MILLS, MILL, OPEN, UPDRAFTS, RIBBONS, RINGS, ARCH, U3, FAR, CLOUD, nearest, TOP, isleAt, damp, clamp, D } from './isles-world.js';
+// Порядок відповідає MILLS. Єдине джерело поступу друзів — збережені вітряки.
+export const FRIENDS = [
+  { name: 'Дракончик', ask: 'Боюся летіти! Збуди вітряк на луці.', reply: 'Я лечу! Бачиш, навіть очі розплющив!' },
+  { name: 'Зграя', ask: 'Збуди високий вітряк для нас!', reply: 'Усі в повітрі! Лови нашу стрічку вітру!' },
+  { name: 'Сплюша', ask: 'Розкрути швидкий вітряк!', reply: 'Угу! Я лечу сама!' },
+];
 export const WIND = {
   air: 14.5, pull: 3.5, lift: 6, turn: 1.3, // стрічка: до якої швидкості розганяє, як тягне до середини й довертає
   skirt: 3.2, deep: 6, toss: 8.5, // подушка під краєм острова: ширина, глибина, поштовх угору
@@ -42,6 +48,7 @@ export function createIsles(saved = null) {
   const S = islesState(saved), last = { x: 0, y: 0, z: 0 }; let rush = 0, riding = null, isle = null, seen = false, flown = false, by = false;
   const G = {
     S, lost: 0, ended: false, wind: '', get rush() { return rush > 0; }, get mills() { return S.mills.filter(Boolean).length; }, get done() { return S.arch; }, get begun() { return S.mills.some(Boolean) || S.feathers.some(Boolean) || S.memories.some(Boolean); },
+    get request() { return FRIENDS[G.next] ?? null; },
     /** 0–2 — вітряк, 3 — арка, −1 — усе зроблено. */
     get next() { const i = S.mills.indexOf(false); return i >= 0 ? i : S.arch ? -1 : 3; },
     state: (p) => ({ ...S, feathers: [...S.feathers], memories: [...S.memories], mills: [...S.mills], rings: [...S.rings], spent: S.spent.map(Math.round), falls: [...S.falls], rides: [...S.rides], pos: p ? [+p.x.toFixed(2), +p.z.toFixed(2)] : null }),
@@ -63,7 +70,7 @@ export function createIsles(saved = null) {
       if (u && !p.grounded) carry(p, u, i < 0 ? null : i < 3 ? MILLS[i] : ARCH, dt);
       if (S.mills[1]) RINGS.forEach((r, k) => { const near = Math.hypot(p.x - r.x, p.y + 0.7 - r.y, p.z - r.z) < r.r + (S.tries ? 1.6 : 0.4); if (near && !p.grounded && !p.inDraft && !r.in) { const fresh = !S.rings[k]; S.rings[k] = true; if (p.gliding) p.air = Math.min(21, p.air + 1.5); out.push({ kind: 'ring', k, fresh }); } r.in = near; });
       MILLS.forEach((m, k) => { if (S.mills[k]) return; if (D(p.x, p.z, m) > MILL.near + 1 || p.y < m.isle.y - 1 || p.y > m.isle.y + (k === 2 ? MILL.swoop : MILL.tall)) { if (k === 2 && by && D(p.x, p.z, m) > MILL.near + 4) { by = false; } return; }
-        if (k === 2 && !rush && !S.rings.every(Boolean) && !(S.tries >= WIND.rush.length && p.gliding)) { if (!by && !p.grounded && !p.inDraft) { by = true; S.tries++; out.push({ kind: 'slow' }); } return; } S.mills[k] = true; G.lost = 0; G.sync(); out.push({ kind: 'wake', k }); });
+        if (k === 2 && !rush && !S.rings.every(Boolean) && !(S.tries >= WIND.rush.length && p.gliding)) { if (!by && !p.grounded && !p.inDraft) { by = true; S.tries++; out.push({ kind: 'slow' }); } return; } S.mills[k] = true; G.lost = 0; G.sync(); out.push({ kind: 'wake', k, friend: FRIENDS[k] }); });
       if (p.grounded) { const o = isleAt(p.x, p.z); if (o && o !== isle) { isle = o; G.lost = 0; out.push({ kind: 'land', isle: o.id }); } if (flown && !G.ended) { G.ended = true; out.push({ kind: 'end' }); } }
       const side = (q) => (q.x - ARCH.x) * ARCH.n.x + (q.z - ARCH.z) * ARCH.n.z, across = Math.hypot((p.x - ARCH.x) * ARCH.t.x + (p.z - ARCH.z) * ARCH.t.z, p.y + 0.7 - ARCH.y); if (OPEN.all && !p.grounded && side(p) * side(last) <= 0 && side(p) !== side(last) && across < ARCH.hole && D(p.x, p.z, last) < 3) { const fresh = !S.arch; S.arch = true; G.lost = 0; G.sync(); if (fresh) flown = true; out.push({ kind: 'arch', fresh }); }
       if (!p.grounded && !p.inDraft && w !== 'lift' && !hopeful(p)) { S.falls[slot]++; G.save(p); out.push({ kind: 'caught' }); }
