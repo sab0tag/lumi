@@ -1,0 +1,7 @@
+legacy {"v":1,"feathers":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"memories":[0,0,0],"mills":[true,true,true],"arch":true,"rings":[true,false,true],"tries":0,"spent":[0,0,0,0],"falls":[0,0,0,0],"rides":[0,0,0,0],"visits":3,"pos":[2.94,86.89],"full":false}
+frame x y z mills arch feathers memories full
+0 2.9 5.8 86.9 3 1 0 0 0
+44 4.4 5.7 83.5 3 1 1 0 0
+44 4.4 5.7 83.5 3 1 1 0 0
+Не вдалося зберегти гру. Спробуй ще раз.
+retry {"v":1,"feathers":[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"memories":[0,0,0],"mills":[true,true,true],"arch":true,"rings":[true,false,true],"tries":0,"spent":[0,0,0,0],"falls":[0,0,0,0],"rides":[0,0,0,0],"visits":3,"pos":[4.78,82.66],"full":false}

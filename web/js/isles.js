@@ -1,5 +1,6 @@
 // Правила макета п'ятої мапи: долетіти, піднятися, розігнатися в піке — і пролетіти крізь арку. Без часу, програшу й штрафів. Чиста логіка.
-import { ISLES, MILLS, MILL, OPEN, UPDRAFTS, RIBBONS, RINGS, ARCH, U3, FAR, CLOUD, nearest, TOP, isleAt, damp, clamp, D } from './isles-world.js';
+import { allFound, ISLES as mission } from './mission.js';
+import { FEATHERS, MEMORIES, ISLES, MILLS, MILL, OPEN, UPDRAFTS, RIBBONS, RINGS, ARCH, U3, FAR, CLOUD, nearest, TOP, isleAt, damp, clamp, D } from './isles-world.js';
 export const WIND = {
   air: 14.5, pull: 3.5, lift: 6, turn: 1.3, // стрічка: до якої швидкості розганяє, як тягне до середини й довертає
   skirt: 3.2, deep: 6, toss: 8.5, // подушка під краєм острова: ширина, глибина, поштовх угору
@@ -10,7 +11,10 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), flag = (v) => v === tr
 /** Безпечний стан із будь-чого прочитаного. */
 export function islesState(raw) {
   const o = raw && typeof raw === 'object' && raw.v === 1 ? raw : {}, mills = [0, 1, 2].map((i) => flag(o.mills?.[i])), arch = flag(o.arch) && mills.every(Boolean);
-  return { v: 1, mills, arch, rings: RINGS.map((_, i) => flag(o.rings?.[i])), tries: nat(o.tries), spent: four(o.spent), falls: four(o.falls), rides: four(o.rides), visits: nat(o.visits), pos: Array.isArray(o.pos) && o.pos.length === 2 && o.pos.every(Number.isFinite) ? [...o.pos] : null };
+  const flags = (list, raw) => list.map((_, i) => Number(Array.isArray(raw) && raw[i] === 1));
+  const S = { v: 1, feathers: flags(FEATHERS, o.feathers), memories: flags(MEMORIES, o.memories), mills, arch, rings: RINGS.map((_, i) => flag(o.rings?.[i])), tries: nat(o.tries), spent: four(o.spent), falls: four(o.falls), rides: four(o.rides), visits: nat(o.visits), pos: Array.isArray(o.pos) && o.pos.length === 2 && o.pos.every(Number.isFinite) ? [...o.pos] : null };
+  S.full = allFound(S, mission);
+  return S;
 }
 /** Чи ще можна звідси кудись долетіти; рахуємо щедро: помахи, подушка під краєм, потоки. */
 export function hopeful(p) {
@@ -37,10 +41,10 @@ export function carry(p, u, aim, dt) {
 export function createIsles(saved = null) {
   const S = islesState(saved), last = { x: 0, y: 0, z: 0 }; let rush = 0, riding = null, isle = null, seen = false, flown = false, by = false;
   const G = {
-    S, lost: 0, ended: false, wind: '', get rush() { return rush > 0; }, get mills() { return S.mills.filter(Boolean).length; }, get done() { return S.arch; }, get begun() { return S.mills.some(Boolean); },
+    S, lost: 0, ended: false, wind: '', get rush() { return rush > 0; }, get mills() { return S.mills.filter(Boolean).length; }, get done() { return S.arch; }, get begun() { return S.mills.some(Boolean) || S.feathers.some(Boolean) || S.memories.some(Boolean); },
     /** 0–2 — вітряк, 3 — арка, −1 — усе зроблено. */
     get next() { const i = S.mills.indexOf(false); return i >= 0 ? i : S.arch ? -1 : 3; },
-    state: (p) => ({ ...S, mills: [...S.mills], rings: [...S.rings], spent: S.spent.map(Math.round), falls: [...S.falls], rides: [...S.rides], pos: p ? [+p.x.toFixed(2), +p.z.toFixed(2)] : null }),
+    state: (p) => ({ ...S, feathers: [...S.feathers], memories: [...S.memories], mills: [...S.mills], rings: [...S.rings], spent: S.spent.map(Math.round), falls: [...S.falls], rides: [...S.rides], pos: p ? [+p.x.toFixed(2), +p.z.toFixed(2)] : null }),
     sync() { OPEN.mills = [...S.mills]; OPEN.arch = S.arch; }, get need() { return WIND.rush[Math.min(S.tries, WIND.rush.length - 1)]; },
     /** Куди летіти саме зараз: {x, y, z, kind}. */
     guide(p) {
@@ -50,7 +54,7 @@ export function createIsles(saved = null) {
       const near = UPDRAFTS.filter((u) => u.after === 0 && can(u.top - 2, u) && (isleAt(p.x, p.z) === u.isle || p.y > u.y0 + (D(p.x, p.z, u) - u.r) / 4.9)).sort((a, b) => D(p.x, p.z, a) - D(p.x, p.z, b))[0]; if (near) return { ...at(near), kind: 'draft' };
       const home = MILLS[0]; return { x: home.x, y: home.hub, z: home.z, kind: 'ribbon' };
     },
-    /** Один крок після stepPlayer. Події: wake, ring, arch, caught, ride, rush, slow, lift, land, end. */
+    /** Один крок після stepPlayer. Події: wake, ring, arch, caught, ride, rush, slow, lift, land, end, feather, memory, full. */
     step(p, dt) {
       G.sync(); const out = [], i = G.next, slot = i < 0 ? 3 : i; if (i >= 0) { S.spent[i] += dt; G.lost += dt; } if (!seen) { Object.assign(last, { x: p.x, y: p.y, z: p.z }); isle = isleAt(p.x, p.z); seen = true; }
       const w = blow(p, dt); if (w === 'lift' && G.wind !== 'lift') out.push({ kind: 'lift' }); G.wind = w;
@@ -63,12 +67,29 @@ export function createIsles(saved = null) {
       if (p.grounded) { const o = isleAt(p.x, p.z); if (o && o !== isle) { isle = o; G.lost = 0; out.push({ kind: 'land', isle: o.id }); } if (flown && !G.ended) { G.ended = true; out.push({ kind: 'end' }); } }
       const side = (q) => (q.x - ARCH.x) * ARCH.n.x + (q.z - ARCH.z) * ARCH.n.z, across = Math.hypot((p.x - ARCH.x) * ARCH.t.x + (p.z - ARCH.z) * ARCH.t.z, p.y + 0.7 - ARCH.y); if (OPEN.all && !p.grounded && side(p) * side(last) <= 0 && side(p) !== side(last) && across < ARCH.hole && D(p.x, p.z, last) < 3) { const fresh = !S.arch; S.arch = true; G.lost = 0; G.sync(); if (fresh) flown = true; out.push({ kind: 'arch', fresh }); }
       if (!p.grounded && !p.inDraft && w !== 'lift' && !hopeful(p)) { S.falls[slot]++; G.save(p); out.push({ kind: 'caught' }); }
+      if (p.grounded) {
+        const collect = (list, flags, kind) => list.forEach((q, k) => {
+          if (flags[k] || D(p.x, p.z, q) > 1.7 || Math.abs(p.y - q.y) > 1) return;
+          flags[k] = 1;
+          out.push({ kind, k, ...q });
+        });
+        collect(FEATHERS, S.feathers, 'feather');
+        collect(MEMORIES, S.memories, 'memory');
+      }
+      if (!S.full && out.length && allFound(S, mission)) {
+        S.full = true;
+        out.push({ kind: 'full' });
+      }
       Object.assign(last, { x: p.x, y: p.y, z: p.z }); return out;
     },
     /** Хмарка підхоплює й опускає на останній безпечний острів, обличчям до цілі. */
     save(p) { const s = p.safe; Object.assign(p, { x: s.x, y: s.y + WIND.back, z: s.z, vx: 0, vy: 0, vz: 0, air: 0, grounded: false, gliding: false, wasGliding: false, diving: false, prep: 0, airT: 0, beats: p.maxBeats, roll: 0, bank: 0 }); rush = 0; if (UPDRAFTS.some((u) => D(s.x, s.z, u) < u.r + 0.5)) Object.assign(p, { y: s.y, grounded: true }); // у потоці одразу на землю, щоб не понесло знову
       const g = G.guide(p); if (g) p.yaw = Math.atan2(g.x - p.x, g.z - p.z); },
-    report: () => [...MILLS.map((m) => m.name), 'Арка вітрів'].map((n, i) => [n + ((i < 3 ? S.mills[i] : S.arch) ? ' ✓' : ''), Math.round(S.spent[i]), S.rides[i], S.falls[i]]),
+    report: () => [
+      ...[...MILLS.map((m) => m.name), 'Арка вітрів'].map((n, i) => [n + ((i < 3 ? S.mills[i] : S.arch) ? ' ✓' : ''), Math.round(S.spent[i]), S.rides[i], S.falls[i]]),
+      ...mission.extra.map((r) => [r.label + ' ' + r.have(S) + ' / ' + r.need, '', '', '']),
+      ...(S.full ? [['Усе знайдено ✓', '', '', '']] : []),
+    ],
   }; G.sync(); return G;
 }
 const at = (u) => ({ x: u.x, y: u.y0 + 6, z: u.z });

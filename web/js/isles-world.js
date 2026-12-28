@@ -66,3 +66,24 @@ export const SOLIDS = [
 ];
 export const surfaceAt = (x, z, y, kind) => kind;
 export { noise, smooth, lerp, clamp, damp, rng, inGate, D };
+
+// Порядок — індекси збереження. Стежки огинають місця зльоту й посадки.
+const find = (o, dx, dz) => {
+  const x = o.x + dx, z = o.z + dz;
+  return { x, z, y: terrainRaw(x, z) };
+};
+export const FEATHERS = [
+  find(HOME, 5, -3), find(HOME, 0, -8), find(HOME, -5, -9),
+  find(HOME, -10, 0), find(HOME, -4, 7), find(HOME, 3, 9),
+  find(I1, 8, 5), find(I1, 3, 9), find(I1, -3, 10),
+  find(I1, -5, 5), find(I1, -10, -2), find(I1, -7, -8),
+  find(I2, -5, 9), find(I2, -10, 1), find(I2, -3, -9),
+  find(I2, 2, -11), find(I2, 6, -5), find(I2, 4, 5),
+  find(I3, -5, -4), find(I3, 0, -6), find(I3, 9, -5),
+  find(I3, 12, 0), find(I3, 7, 6), find(I3, 2, 5),
+];
+export const MEMORIES = [
+  { ...find(I1, -4, -12), title: 'Вузлик', text: 'На краю мосту теліпалася мотузка. Дракончик зав’язав на ній вузлик. «Тримайся, я спробую злетіти». І міцно заплющив очі.' },
+  { ...find(I2, 2, 11), title: 'Дві тіні', text: 'Я тримався за вузлик, а дракончик махав крильми. По хмарі під нами бігли дві тіні. «Розплющ очі! Ми вже летимо!»' },
+  { ...find(I3, -2, 3), title: 'Міст', text: 'На тому березі ми прив’язали мотузку до стовпчика. Додому дракончик полетів сам. А я побіг поруч по нашому мосту.' },
+];
