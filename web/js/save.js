@@ -168,7 +168,7 @@ function chapterPending(key) {
 export const load = (kind = 'story') => readSlot(KEYS[kind], kind === 'walk' ? walkState : sanitize);
 export const store = (s, kind = 'story') => writeSlot(KEYS[kind], s, s);
 /** Кожна мапа має своє збереження lumi.<мапа>.v2: старі не змінюються, коли додаємо нову. */
-export const MAPS = ['forest', 'lake', 'village', 'isles']; const slot = (id) => `lumi.${id}.v1`;
+export const MAPS = ['forest', 'lake', 'village', 'isles', 'night']; const slot = (id) => `lumi.${id}.v1`;
 export const loadMap = (id, read) => readSlot(slot(id), read);
 // G.state() створює новий об’єкт на кожен запис. Знімок тримаємо на початковому saved.
 export const storeMap = (id, s, saved = s) => writeSlot(slot(id), s, saved);
