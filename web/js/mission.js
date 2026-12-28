@@ -1,6 +1,7 @@
 // Коли мапу пройдено. «Історія» веде до фіналу, «усе знайдено» — для тих, хто любить шукати. Мапа ніколи не зачиняється. Чиста логіка.
 import * as W from './world.js';
 import * as Forest from './forest-world.js';
+import * as Night from './night-world.js';
 import * as Isles from './isles-world.js';
 import * as Village from './village-world.js';
 import * as Lk from './lake-world.js';
@@ -36,4 +37,7 @@ export const NIGHT = { id: 'night', name: 'Країна тихої ночі', st
   { label: 'Сузір’я', need: 3, have: s => Math.min(s.stage, 3) },
   { label: 'Місячне дерево', need: 1, have: s => Number(s.stage >= 4) },
   { label: 'Друзі', need: 3, have: s => Math.max(0, s.stage - 4) },
-], extra: [] };
+], extra: [
+  { label: 'Зорі', need: Night.STARS.length, have: s => s.stars.filter(Boolean).length },
+  { label: 'Спогади', need: Night.MEMORIES.length, have: s => s.memories.filter(Boolean).length },
+] };

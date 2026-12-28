@@ -27,8 +27,8 @@ const replies = [
 function advance(X, action) {
   const { G, P } = X;
   if (!G.advance(P, action)) return;
+  X.say(replies[G.S.stage - 1] + (G.full ? ' Усе знайдено!' : ''), 5);
   X.persist();
-  X.say(replies[G.S.stage - 1], 5);
   [62, 69, 74].forEach((n, i) => bell(n, 0.1, i * 0.16, 2));
   if (G.done) X.finish(10);
 }
@@ -49,7 +49,7 @@ await runMap({
   },
   goal({ G, P, rig }) {
     const g = G.goal;
-    if (!g) return hints[7];
+    if (!g) return G.full ? 'Усе знайдено! ' + hints[7] : 'Шукай зорі й спогади обабіч стежки';
     const d = Math.hypot(P.x - g.x, P.z - g.z);
     const a = Math.atan2(g.x - P.x, g.z - P.z) - rig.yaw;
     const arrow = Math.cos(a) < -0.6 ? '↓' : Math.sin(a) > 0.36 ? '←' : Math.sin(a) < -0.36 ? '→' : '↑';
@@ -60,7 +60,16 @@ await runMap({
   reset({ P, G, rig }) {
     if (G.goal && P.z !== W.SPAWN.z) rig.yaw = P.yaw = Math.atan2(G.goal.x - P.x, G.goal.z - P.z);
   },
-  step: (X) => advance(X, false),
+  step(X) {
+    advance(X, false);
+    const find = X.G.collect(X.P);
+    if (!find) return;
+    const { item, count, total } = find;
+    const label = item.title ? 'Спогад «' + item.title + '» у книзі' : 'Зорі';
+    X.say(label + ' · ' + count + '/' + total + (X.G.full ? ' · Усе знайдено!' : ''), 3);
+    bell(item.title ? 81 : 74, 0.08, 0, 1);
+    X.persist();
+  },
   look: ({ G }) => G.goal,
   action: ({ G, P }) => (G.near(P) ? (actions[G.S.stage - 3] ?? '') : ''),
   act: (X) => advance(X, true),

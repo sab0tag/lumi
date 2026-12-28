@@ -10,3 +10,14 @@ export const TREE = { x: 2.65, z: -2.6, r: 1, y0: 0, top: 7 };
 export const SOLIDS = [...gatePosts(GATE), TREE];
 export const groundAt = (x, z) => ({ h: Math.hypot(x, z) < 56 ? terrainRaw(x, z) : -Infinity, kind: 'grass' });
 export const surfaceAt = (x, z) => (Math.abs(x - trail(z)) < 2 ? 'path' : 'grass');
+
+// Stable save indices follow the loop out along the right bank and back on the left.
+export const STARS = Array.from({ length: 24 }, (_, i) => ({
+  x: i < 12 ? 6.5 : -6.5,
+  z: 33 - 6 * Math.min(i, 23 - i),
+}));
+export const MEMORIES = [
+  { x: 6.5, z: 24, title: 'Кишенька', text: 'Кажаня зашило в крило кишеньку. «Для чого?» — «Раптом уночі знайду щось тепле».' },
+  { x: 6.5, z: -24, title: 'Пелюстка', text: 'Лисичка дмухнула на квітку. Одна пелюстка впала мені на ніс. Пахла теплим молоком.' },
+  { x: -6.5, z: 0, title: 'Ковдра', text: 'З кишеньки визирав краєчок пелюстки. Під нею спав джміль. Ми навшпиньки обійшли ціле озеро.' },
+];

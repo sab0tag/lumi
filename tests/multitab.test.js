@@ -240,3 +240,33 @@ test('ніч: дві вкладки, відмова запису, скиданн
   assert.equal(Save.storeMap('night',g.state(),fresh),false);
   assert.deepEqual(load(),nightState(null));
 });
+
+test('старе свято v2 зберігається при додаванні знахідок, відмові запису й конфлікті', () => {
+  const load = () => Save.loadMap('night', nightState);
+  assert.ok(Save.storeMap('night', { v: 1, stage: 7, visits: 2 }, load()));
+  const a = load(), b = load(), g = createNight(a);
+  assert.ok(g.done);
+  assert.equal(g.full, false);
+  const set = localStorage.setItem;
+  localStorage.setItem = () => { throw Error('quota'); };
+  g.S.stars[0] = 1;
+  assert.equal(Save.storeMap('night', g.state(), a), false);
+  assert.deepEqual(load(), a);
+  localStorage.setItem = set;
+  g.S.memories[1] = 1;
+  assert.ok(Save.storeMap('night', g.state(), a));
+  Save.saveExit(b, b);
+  assert.equal(Save.storeMap('night', b), false);
+  assert.deepEqual(load(), g.state());
+});
+
+test('ніч: не перезаписуємо пошкоджений знімок знахідкою', () => {
+  const key = 'lumi.night.v2', broken = JSON.stringify({ raw: '{', legacy: null, generation: null });
+  localStorage.setItem(key, broken);
+  const saved = Save.loadMap('night', nightState);
+  const g = createNight(saved);
+  g.S.memories[0] = 1;
+  assert.equal(Save.storeMap('night', g.state(), saved), false);
+  Save.saveExit(saved, g.state());
+  assert.equal(localStorage.getItem(key), broken);
+});
