@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { canEnter, atlas, road, STOPS } from '../web/js/road.js';
 import { sanitize, isGuest, setGuest } from '../web/js/save.js';
 
-const DONE = { forest: { v: 1, k: [3, 4, 5, 6], visits: 1 }, lake: { v: 1, got: [1, 1, 1], done: true, visits: 1 }, village: { v: 1, lit: [true, true, true, true], visits: 1 }, isles: { v: 1, mills: [true, true, true], arch: true, visits: 1 } };
+const DONE = { forest: { v: 1, k: [3, 4, 5, 6], visits: 1 }, lake: { v: 1, got: [1, 1, 1], done: true, visits: 1 }, village: { v: 1, lit: [true, true, true, true], visits: 1 }, isles: { v: 1, mills: [true, true, true], arch: true, visits: 1 }, night: { v: 1, stage: 7, visits: 1 } };
 const SEEN = { lake: { v: 1, got: [0, 0, 0], done: false, visits: 1 } }; // був, але не пройшов
 const V = sanitize({ v: 1, stones: [0, 1, 2], finale: true, visits: 3, chapter: { q: [2, 2, 2], got: [[0, 1, 2], [0, 1, 2], [0, 1, 2]] } });
 const stopsWith = (raw = {}) => road((id, read) => read(raw[id] ?? null));
@@ -22,7 +22,7 @@ test('canEnter: пройдену чи вже бачену мапу завжди 
   const seenLake = stopsWith(SEEN); // озеро відкрили прямим посиланням, ліс не пройдено
   assert.deepEqual(canEnter('lake', { valley: sanitize(null), stops: seenLake }, 'story'), { allowed: true, reason: 'seen' });
   const doneAll = stopsWith(DONE);
-  for (const id of ['forest', 'lake', 'village', 'isles']) assert.equal(canEnter(id, { valley: V, stops: doneAll }).reason, 'done');
+  for (const id of ['forest', 'lake', 'village', 'isles', 'night']) assert.equal(canEnter(id, { valley: V, stops: doneAll }).reason, 'done');
 });
 
 test('canEnter: повторний вхід у те саме селище — village перевіряє порядок через попередню зупинку, не лише долину', () => {
@@ -34,7 +34,7 @@ test('canEnter: повторний вхід у те саме селище — vi
 test('гість: доступна лише долина, навіть якщо мапа вже пройдена чи бачена в реальному збереженні', () => {
   const doneAll = stopsWith(DONE);
   assert.deepEqual(canEnter('valley', { valley: V, stops: doneAll }, 'guest'), { allowed: true, reason: 'valley' });
-  for (const id of ['forest', 'lake', 'village', 'isles']) assert.deepEqual(canEnter(id, { valley: V, stops: doneAll }, 'guest'), { allowed: false, reason: 'guest-locked' });
+  for (const id of ['forest', 'lake', 'village', 'isles', 'night']) assert.deepEqual(canEnter(id, { valley: V, stops: doneAll }, 'guest'), { allowed: false, reason: 'guest-locked' });
   const empty = stopsWith();
   assert.deepEqual(canEnter('lake', { valley: sanitize(null), stops: empty }, 'guest'), { allowed: false, reason: 'guest-locked' });
 });
@@ -124,5 +124,5 @@ test('дві вкладки: гість в одній не замикає шта
 });
 
 test('STOPS і road() лишаються джерелом порядку для canEnter: немає другого списку мап', () => {
-  assert.deepEqual(STOPS.map((s) => s.id), ['forest', 'lake', 'village', 'isles']);
+  assert.deepEqual(STOPS.map((s) => s.id), ['forest', 'lake', 'village', 'isles', 'night']);
 });

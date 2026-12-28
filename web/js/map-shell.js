@@ -21,7 +21,14 @@ import * as Road from './road.js';
 export async function runMap(M) {
   const { W, id, text: T } = M, $ = (n) => document.getElementById(n), STEP = 1 / 60, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
   // Гостьова прогулянка — лише долина: прямий вхід на будь-яку іншу мапу не пускає й нічого не записує в збереження.
-  if (Save.isGuest() && !Road.canEnter(id, { valley: Save.load(), stops: Road.road() }, 'guest').allowed) { location.replace('index.html?from=atlas'); return; }
+  function admitted() {
+    const guest = Save.isGuest();
+    if (!guest && id !== 'night') return true;
+    if (Road.canEnter(id, { valley: Save.load(), stops: Road.road() }, guest ? 'guest' : 'story').allowed) return true;
+    location.replace(guest ? 'index.html?from=atlas' : 'atlas.html');
+    return false;
+  }
+  if (!admitted()) return;
   const models = await loadModels(() => {}, M.models?.(touch) ?? ['bunny'], 'bunny', (f) => (f.endsWith('-lo') ? '_lo' : '')), canvas = $('view'), gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 0.12, 900), post = new Post(gl), light = new Lighting(scene, post, M.day), rig = new CameraRig(cam, calm, W); scene.background = scene.fog.color;
   const dbg = gl.getContext().getExtension('WEBGL_debug_renderer_info'), choice = readChoice(), level = choice === 'auto' ? guess(dbg ? String(gl.getContext().getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '', touch) : choice, Q = PROFILES[level]; LOOK.lite = !!Q.lite; light.size(Q.shadow);
@@ -95,6 +102,7 @@ export async function runMap(M) {
     } finally { $('again').disabled = false; }
   };
   addEventListener('visibilitychange', () => { if (document.hidden && on) pause(true); });
+  if (!admitted()) return;
   { const s = Save.loadMap(id, M.read); s.visits++; reset(s, from || !s.visits); } if (from) history.replaceState(null, '', location.pathname + (new URLSearchParams(location.search).has('m') ? '?m=' + id : '')); gate.open.value = 1; view.warm?.(); draw(0.001); await new Promise((r) => setTimeout(r)); $('go').disabled = false; $('go').textContent = G.begun ? 'Повернутися' : 'Почати'; soundUi(); if (from) $('go').click();
   const checkSave = Save.watchSave(() => source);
   let last = performance.now(); function frame(now) { requestAnimationFrame(frame); const dt = Math.min((now - last) / 1000, 0.1); last = now; frame.ms = lerp(frame.ms ?? 16, dt * 1000, 0.05); if (frame.hold || (!on && $('intro').hidden)) return; if (on) { acc += dt; while (acc >= STEP) { prev = { x: P.x, y: P.y, z: P.z }; sim(); acc -= STEP; } } draw(Math.max(dt, 0.001), acc / STEP); } requestAnimationFrame(frame);
