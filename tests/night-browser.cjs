@@ -181,6 +181,21 @@ const url = 'https://lumi.test/';
       await refView('final', 7, 14);
       await refView('trail-slabs', 0, 4);
       await refView('ridges', 3, 6, 1.5);
+      // 360 degree turn on the spot: grass is camera-centred and never frustum-culled, so no sector may lose it.
+      const grass = await p.evaluate(() => {
+        const g = __lumi.view.lush.grass.children;
+        return g.map((m) => ({ culled: m.frustumCulled, n: m.geometry.instanceCount }));
+      });
+      assert.ok(grass.length >= 2 && grass.every((m) => !m.culled && m.n > 0), 'grass pools: ' + JSON.stringify(grass));
+      for (let k = 0; k < 4; k++) {
+        await p.evaluate((k) => {
+          __lumi.rig.yaw = __lumi.P.yaw = Math.PI + (k * Math.PI) / 2;
+          __lumi.run(0.3, true);
+          __lumi.draw(10);
+        }, k);
+        await p.waitForTimeout(300);
+        await shot('turn' + k * 90);
+      }
       await p.locator('#menu').tap();
       await p.locator('#again').tap();
       await p.locator('#again').tap();

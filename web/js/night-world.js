@@ -9,6 +9,7 @@ export const terrainRaw = (x, z) =>
 export const GATE = makeGate(0, 49, Math.PI, terrainRaw);
 export const TREE = { x: 2.65, z: -2.6, r: 1, y0: 0, top: 7 };
 // Framing trees: a few silhouettes around the glade, kept off the trail, the pond and the central tree.
+export const pathDist = (x, z) => Math.abs(x - trail(z)) - 1.15;
 export const TREES = [];
 {
   const r = rng(77);

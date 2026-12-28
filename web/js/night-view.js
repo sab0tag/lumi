@@ -52,7 +52,6 @@ export function wild() {
       ],
       { seed: 8 },
     ),
-    pathDist: (x, z) => Math.abs(x - W.trail(z)) - 1.15,
     rimD: (x, z) => 55 - Math.hypot(x, z),
     keep: [[W.GATE.x, W.GATE.z, 4], ...W.stops.map((g) => [g.x, g.z, 2.2]), [W.TREE.x, W.TREE.z, 8]],
     count: { bushes: 70, rocks: 110, ferns: 90 },
@@ -125,8 +124,8 @@ export function buildNight(scene, { calm, Q, G }) {
   });
   // Three ridge layers: nearer ones are darker and sharper, farther ones lift toward the mist colour.
   const RIDGE = [
-    [47, 0x241f52, 80, 1.1],
-    [59, 0x34306c, 96, 1.5],
+    [47, 0x35336f, 80, 1.1],
+    [59, 0x413e7c, 96, 1.5],
     [73, 0x4a4888, 112, 2],
   ];
   RIDGE.forEach(([radius, tone, n, size], layer) =>
@@ -152,7 +151,7 @@ export function buildNight(scene, { calm, Q, G }) {
         ];
       },
       scene,
-      lit(),
+      lit({ glow: 0x1e2458, rim: 0.6 }), // cold fill so near ridges keep form instead of a black wall
       { castShadow: false, receiveShadow: true },
     ),
   );
@@ -177,7 +176,7 @@ export function buildNight(scene, { calm, Q, G }) {
     scene.add(band);
   });
   // Trail edge: low boulders half-buried along the border plus sparse cold glints (moss, fireflies) that wake up near the player.
-  const edgeRock = Lush.boulder(0.34, 3).scale(1, 0.62, 1);
+  const edgeRock = Lush.boulder(0.2, 3).scale(1, 0.62, 1);
   batch(
     edgeRock,
     90,
@@ -449,6 +448,7 @@ export function buildNight(scene, { calm, Q, G }) {
     for (let i = 0; i < r.m.count; i++) r.xz.set([a[16 * i + 12], a[16 * i + 14]], 2 * i);
   }
   return {
+    lush,
     draw(G, cam, t, dt, { P }) {
       const stage = G.S.stage,
         phase = calm ? 0 : t;
