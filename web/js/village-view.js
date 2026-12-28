@@ -43,7 +43,7 @@ function partGeo(i) {
 /** Природа селища: сади довкола хат, квітники при дверях, вишні й золоті клени в синіх сутінках. */
 export function wild() {
   const beds = W.HOUSES.flatMap((h) => [-1, 1].map((s) => { const a = h.yaw + s * 1.15; return [{ x: h.x + Math.sin(a) * 4.5, z: h.z + Math.cos(a) * 4.5 }, 1.7, 46]; }));
-  return Lush.world(W, { seed: 63, trees: species(W.TREES, [['sakura', 0.4, 1.05], ['gold', 0.34, 1.2], ['oak', 0.26, 0.82]], { near: (x, z) => W.flow(x, z).d, wet: ['wisteria', 1, 1.05] }), keep: [[0, 0, W.SQUARE * 0.86, 0.7], [W.WELL.x, W.WELL.z, 2.6, 0.8], [W.MILL.x, W.MILL.z, 3], [W.GATE.x, W.GATE.z, 4], ...W.HOUSES.flatMap((h) => [[h.x, h.z, 3.2], [h.door.x, h.door.z, 1.6, 0.6]]), ...W.PARTS.map((p) => [p.x, p.z, 1.6, 0.95])],
+  return Lush.world(W, { seed: 63, trees: species(W.TREES, [['sakura', 0.4, 1.05], ['gold', 0.34, 1.2], ['oak', 0.26, 0.82]], { near: (x, z) => W.flow(x, z).d, wet: ['wisteria', 1, 1.05] }), keep: [[0, 0, W.SQUARE * 0.86, 0.7], [W.WELL.x, W.WELL.z, 2.6, 0.8], [W.MILL.x, W.MILL.z, 3], [W.GATE.x, W.GATE.z, 4], ...W.HOUSES.flatMap((h) => [[h.x, h.z, 3.2], [h.door.x, h.door.z, 1.6, 0.6]]), ...[...W.PARTS, ...W.LIGHTS, ...W.MEMORIES].map((p) => [p.x, p.z, 1.6, 0.95])],
     HOUSES: W.HOUSES.map((h) => ({ x: h.x, z: h.z, r: W.HOUSE.r })), count: { bushes: 62, rocks: 80, ferns: 110 }, BEDS: [...beds, [{ x: W.MILL.x, z: W.MILL.z }, 8, 130], [{ x: 0, z: 0 }, 13, 160]], PETALS: [0, 1, 4, 2, 3, 5], FLOWERS: { all: 1000, dense: 1700, R: 51 }, grassTone: Lush.toned('#4d8a4c', 0.3, '#b9a94e') });
 }
 export function buildVillage(scene, { Q: profile, G }) {
@@ -86,6 +86,19 @@ export function buildVillage(scene, { Q: profile, G }) {
     return { i, g, m, h, buds, wet: 0, k: 0, y: W.terrainRaw(p.x, p.z), try: null }; });
   // один обруч під річчю на землі: видно, що її можна взяти
   const spot = parts.map(() => { const m = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff0c8', transparent: true, depthWrite: false, fog: false })); scene.add(m); return m; });
+  const finds = (list, key, geometry, color, tint) => {
+    const material = new THREE.MeshBasicMaterial({ color });
+    return list.map((p, i) => {
+      const core = new THREE.Mesh(geometry, material);
+      core.add(halo(tint, key === 'lights' ? 2 : 3, 0.85));
+      scene.add(core);
+      return { core, p, key, i };
+    });
+  };
+  const tokens = [
+    ...finds(W.LIGHTS, 'lights', new THREE.IcosahedronGeometry(0.22, 1), '#fff4aa', '#ffac37'),
+    ...finds(W.MEMORIES, 'memories', new THREE.OctahedronGeometry(0.43).scale(1, 1.5, 1), '#f3dcff', '#ba89ff'),
+  ];
   const smoke = Array.from({ length: 15 }, () => { const s = halo('#e6dcf6', 1, 0); s.material.blending = THREE.NormalBlending; scene.add(s); return s; });
   // іскри й краплі: спільний запас, нові витісняють старі
   const NB = 60, bits = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.1, 0), new THREE.MeshBasicMaterial({ fog: false }), NB), B = Array.from({ length: NB }, () => ({ t: 9, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 })); let bi = 0; bits.frustumCulled = false; scene.add(bits); for (let i = 0; i < NB; i++) bits.setColorAt(i, C('#fff'));
@@ -99,6 +112,11 @@ export function buildVillage(scene, { Q: profile, G }) {
     ring(x, y, z, color = '#fff3c4', big = 4) { const r = rings[ri++ % rings.length]; r.t = 0; r.big = big; r.m.position.set(x, y + 0.2, z); r.m.material.color.set(color); },
     burst(x, y, z, color, n = 16, up = 4, wide = 2.4) { for (let k = 0; k < n; k++) { const i = bi++ % NB, a = Math.random() * T, w = wide * (0.4 + Math.random() * 0.6); Object.assign(B[i], { t: 0, x, y, z, vx: Math.cos(a) * w, vz: Math.sin(a) * w, vy: up * (0.5 + Math.random() * 0.6) }); bits.setColorAt(i, C(color)); } bits.instanceColor.needsUpdate = true; },
     draw(G, cam, t, dt, X) {
+      for (const { core, p, key, i } of tokens) {
+        core.visible = !G[key][i];
+        core.position.set(p.x, p.y + 1.1 + 0.16 * Math.sin(t * 2 + i), p.z);
+        core.rotation.y = t + i;
+      }
       const P = X.P, fresh = G !== game, ease = (a, b, k) => (fresh ? b : damp(a, b, k, dt)); if (fresh) { game = G; since = G.done ? 99 : 0; think.t = show = 0; for (const p of parts) p.try = null; for (const b of B) b.t = 9; } since += dt; show -= dt; turn = Math.atan2(cam.position.x - P.x, cam.position.z - P.z);
       lineM.color.set('#cfd8ff').multiplyScalar(G.carry >= 0 ? 0.95 + 0.45 * Math.sin(t * 4) ** 2 : 0.85);
       const flame = parts[FLAME].g.position, hot0 = G.carry === FLAME; // дорогою вогник будить ліхтарі, повз які його несуть

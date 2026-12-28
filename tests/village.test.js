@@ -1,3 +1,6 @@
+import { VILLAGE, allFound, storyDone } from '../web/js/mission.js';
+import { after, road } from '../web/js/road.js';
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as W from '../web/js/village-world.js';
@@ -22,7 +25,7 @@ test('уся історія проходиться пішки від старт�
   for (const order of [[0, 1, 2], [2, 1, 0], [1, 2, 0]]) {
     const p = createPlayer(W), G = createVillage(), go = bot(p, G), act = (kind) => { assert.equal(G.can(p)?.kind, kind, `${kind} біля ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`); const e = G.act(p); for (let i = 0; i < 100; i++) { stepPlayer(p, { x: 0, z: 0 }, dt, 0, W); G.step(p, dt); } return e; };
     for (const i of order) { assert.ok(go(W.PARTS[i].x, W.PARTS[i].z, 1.5), W.PARTS[i].name); act('take'); if (i === FLOWERS) { assert.ok(go(W.WELL.x, W.WELL.z, 2.9), 'криниця'); act('fill'); } assert.ok(go(W.SLOTS[i].x, W.SLOTS[i].z, 1), W.HOUSES[i].name); assert.equal(act('put').kind, 'lit'); }
-    assert.equal(G.next, FLAME); assert.ok(go(W.PARTS[FLAME].x, W.PARTS[FLAME].z, 1.5), 'вогник'); act('take'); assert.ok(go(0, 0, 2.6), 'ліхтар'); assert.equal(act('put').kind, 'lit'); assert.ok(G.done); assert.equal(G.next, -1); assert.equal(G.goal, null); assert.equal(G.can(p), null); assert.deepEqual(G.report().map((r) => r[2]), [0, 0, 0, 0]);
+    assert.equal(G.next, FLAME); assert.ok(go(W.PARTS[FLAME].x, W.PARTS[FLAME].z, 1.5), 'вогник'); act('take'); assert.ok(go(0, 0, 2.6), 'ліхтар'); assert.equal(act('put').kind, 'lit'); assert.ok(G.done); assert.equal(G.next, -1); assert.equal(G.goal, null); assert.equal(G.can(p), null); assert.deepEqual(G.report().slice(0, 4).map((r) => r[2]), [0, 0, 0, 0]);
     assert.ok(go(W.MILL.x, W.MILL.z, 3.4), 'на пагорб до млина'); assert.ok(go(0, 12, 2), 'назад'); assert.ok(go(W.GATE.front.x, W.GATE.front.z, 1)); let home = false; for (let i = 0; i < 900 && !home; i++) { const d = D(p, W.GATE) || 1; stepPlayer(p, { x: (W.GATE.x - p.x) / d, z: (W.GATE.z - p.z) / d }, dt, 0, W); home = W.inGate(W.GATE, p); } assert.ok(home, 'брама');
   }
 });
@@ -55,4 +58,57 @@ test('пошкоджене збереження безпечне', () => {
 });
 test('хто заблукав, бачить промінь; поруч із метою він не потрібен', () => {
   const G = createVillage(), p = createPlayer(W); put(p, -30, -20); for (let i = 0; i < 31 * 60; i++) G.step(p, dt); assert.ok(G.lost > FIX.hint); put(p, W.PARTS[0].x + 2, W.PARTS[0].z); G.step(p, dt); assert.equal(G.lost, 0);
+});
+
+test('селище: старе збереження відкриває острови без жодної знахідки', () => {
+  const old = { v: 1, lit: Array(4).fill(true), visits: 2, wrong: [1], pos: [3, 5] };
+  const s = villageState(old);
+  assert.equal(s.wrong[0], 1);
+  assert.deepEqual(s.pos, old.pos);
+  assert.equal(after(road((id, read) => read(id === 'village' ? old : null)), 'village').id, 'isles');
+  assert.equal(s.full, false);
+  assert.deepEqual(createVillage(s).report().slice(4).map(r => r[0]), ['Вогники 0 / 20', 'Спогади 0 / 3']);
+  for (const bad of ['111', { 0: 1 }, true, null, [true, '1', -1, 2, {}, []]]) {
+    const broken = villageState({ ...old, full: true, lights: bad, memories: bad });
+    assert.ok(!broken.full && !broken.lights.some(Boolean) && !broken.memories.some(Boolean));
+  }
+});
+
+test('селище: вогник, спогад чи великий ліхтар завершують пошук рівно раз', () => {
+  for (const last of ['lights', 'memories', 'lantern']) {
+    const raw = { v: 1, lit: [true, true, true, last !== 'lantern'], lights: Array(21).fill(1), memories: Array(4).fill(1), full: true };
+    if (last !== 'lantern') raw[last][0] = 0;
+    const g = createVillage(raw);
+    assert.equal(g.full, false);
+    assert.equal(storyDone(g, VILLAGE), last !== 'lantern');
+    assert.equal(allFound(g, VILLAGE), false);
+    let event;
+    if (last === 'lantern') {
+      g.act(W.PARTS[3]);
+      event = g.act({ x: 0, z: 3, grounded: true });
+    } else {
+      const q = (last === 'lights' ? W.LIGHTS : W.MEMORIES)[0];
+      assert.deepEqual(g.step({ ...q, y: q.y + 6 }, dt), []);
+      [event] = g.step(q, dt);
+      assert.deepEqual(g.step(q, dt), []);
+    }
+    assert.equal(event.complete, true);
+    assert.ok(g.full && allFound(g, VILLAGE));
+    const restored = createVillage(json(g.state()));
+    assert.ok(restored.full);
+    assert.deepEqual(restored.report().slice(4).map(r => r[0]), ['Вогники 20 / 20', 'Спогади 3 / 3', 'Усе знайдено']);
+    for (const q of [...W.LIGHTS, ...W.MEMORIES]) assert.deepEqual(restored.step(q, dt), []);
+  }
+});
+
+test('селище: усі знахідки на землі, не заважають нести річ і не запалюють ліхтар', () => {
+  const g = createVillage();
+  g.act(W.PARTS[0]);
+  for (const q of [...W.LIGHTS, ...W.MEMORIES]) {
+    assert.ok(W.lies(q.x, q.z));
+    assert.equal(g.step(q, dt).length, 1);
+    assert.equal(g.carry, 0);
+  }
+  assert.ok(!g.done && !g.full && g.begun);
+  assert.equal(createVillage(g.state()).lights.filter(Boolean).length, 20);
 });

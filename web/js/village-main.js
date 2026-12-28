@@ -1,4 +1,5 @@
 // Четверта мапа: Селище згаслих ліхтарів. Правила — у village.js, вигляд — у village-view.js, решта — спільна обв'язка map-shell.js.
+import { VILLAGE } from './mission.js';
 import * as W from './village-world.js';
 import { createVillage, villageState, FLAME, FLOWERS } from './village.js';
 import { buildVillage } from './village-view.js';
@@ -28,7 +29,19 @@ function react(X, e) {
       if (e.homes === 3) after(5.5, () => { A.sfx.memory(); view.call(7); view.ring(W.WELL.x, W.terrainRaw(W.WELL.x, W.WELL.z), W.WELL.z, '#ffd98a', 9); X.aim({ x: W.WELL.x, y: P.y + 4, z: W.WELL.z }, 2.5); say('У криниці щось засяяло! Поглянь, що там.', 6); }); }
     else { view.spread(); const y = W.terrainRaw(0, 0); view.burst(0, y + 5, 0, '#ffd98a', 40, 6, 5); view.ring(0, y, 0, '#ffd98a', 22); after(1, () => view.ring(0, y, 0, '#ffd98a', 40)); after(4.2, () => { A.rustle(2); say('Поглянь на пагорб: млин крутиться! Усі вдома.', 6); X.aim({ x: P.x + (W.MILL.x - P.x) * 0.15, y: P.y + 3, z: P.z + (W.MILL.z - P.z) * 0.15 }, 3); }); X.finish(13); }
   }
-  X.persist();
+  if (e.kind === 'light' || e.kind === 'memory') {
+    const memory = e.kind === 'memory', color = memory ? '#d8baff' : '#ffde85';
+    view.burst(e.x, e.y + 1, e.z, color);
+    view.ring(e.x, e.y, e.z, color, 3);
+    if (memory) { A.sfx.memory(); say(`${e.title}. ${e.text}`, 9); }
+    else A.sfx.orb(e.i);
+  }
+  if (e.complete) after(e.kind === 'lit' ? 10.3 : e.kind === 'memory' ? 9 : 0.5, () => {
+    A.sfx.memory();
+    view.ring(P.x, P.y, P.z, '#ffde85', 8);
+    say('Усе знайдено.', 6);
+  });
+  if (!X.persist()) say('Не вдалося зберегти гру. Спробую ще раз за мить.', 5);
 }
 const FIRST = 'У селищі згасло світло. Хатинкам чогось бракує. Допоможеш?';
 const LOST = ['Одній хатинці бракує круглого віконця. Пошукай біля стежки', 'Над дверима бракує зірки. Вона десь у саду за площею', 'Під вікном порожньо. Пошукай квітник за криницею', 'У криниці прокинувся вогник. Візьми його'];
@@ -36,9 +49,14 @@ const LABEL = { take: 'Взяти', swap: 'Поміняти', put: 'Постав
 await runMap({
   id: 'village', W, beats: 1, read: villageState, create: createVillage, build: buildVillage, models: withKits('homes', 'beasts'), day: VALE,
   text: { first: FIRST, back: 'Селище чекає на тебе. Усе, що світилося, світиться й далі.', full: 'Вікна світяться. Селище тебе пам\'ятає.', forget: 'Справді погасити селище?', end: 'Селище світиться', endNote: 'Усі вдома. Нижче — для дорослого, який спостерігав.', head: ['Місце', 'Секунд', 'Не туди', 'Брали'] },
-  goal({ G }) { const g = G.goal; if (!g) return 'Селище світиться. Гуляй вулицями'; if (g.kind === 'well') return 'Квіти хочуть пити. Неси їх до криниці'; if (g.kind === 'slot') return g.i === FLAME ? 'Неси вогник до великого ліхтаря на площі' : 'Знайди на хатинці такий самий обрис'; return LOST[g.i]; },
-  step(X, dt) { X.G.step(X.P, dt); }, action: ({ P, G }) => LABEL[G.can(P)?.kind] ?? '', act(X) { const e = X.G.act(X.P); if (e) react(X, e); },
+  goal({ G }) {
+    const tail = G.full ? 'Усе знайдено' : VILLAGE.extra.map((r) => `${r.label} ${r.have(G)}/${r.need}`).join(' · ');
+    return `${objective(G)} · ${tail}`;
+  },
+  step(X, dt) { for (const e of X.G.step(X.P, dt)) react(X, e); },
+  action: ({ P, G }) => LABEL[G.can(P)?.kind] ?? '', act(X) { const e = X.G.act(X.P); if (e) react(X, e); },
   reset(X) { if (X.t > 0) X.once('go', FIRST, 7); },
   look: ({ G }) => G.goal, dawn: (G) => (G.done ? 0.34 : 0.2 + G.homes * 0.03), vitality: (G) => G.homes / 4 + (G.done ? 0.25 : 0),
   rest: (G) => [...W.HOUSES.map((h, i) => ({ x: h.x, z: h.z, to: G.lit[i] ? 17 : 0, sec: 3 })), { x: W.LANTERN.x, z: W.LANTERN.z, to: G.done ? 90 : 0, sec: 7 }],
 });
+function objective(G) { const g = G.goal; if (!g) return 'Селище світиться. Гуляй вулицями'; if (g.kind === 'well') return 'Квіти хочуть пити. Неси їх до криниці'; if (g.kind === 'slot') return g.i === FLAME ? 'Неси вогник до великого ліхтаря на площі' : 'Знайди на хатинці такий самий обрис'; return LOST[g.i]; }
