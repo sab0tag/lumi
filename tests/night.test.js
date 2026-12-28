@@ -19,7 +19,7 @@ test('ніч відкривається після старої й нової а
         atlas(valley, stops)
           .slice(-2)
           .map((s) => s.state),
-        [arch ? 'open' : 'shut', 'soon'],
+        [arch ? 'open' : 'shut', 'shut'],
       );
     }
   }
@@ -92,7 +92,7 @@ test('останніми можуть бути зоря, спогад або к�
     assert.equal(g.report().at(-1)[0], 'Усе знайдено ✓');
     assert.equal(g.advance({ ...W.stops[6], grounded: true }, true), false);
     assert.equal(take(W.STARS[0]), undefined);
-    assert.equal(after(road((id, read) => read(id === 'night' ? g.state() : null)), 'night'), null);
+    assert.equal(after(road((id, read) => read(id === 'night' ? g.state() : null)), 'night')?.id, 'heart');
   }
 });
 

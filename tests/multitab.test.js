@@ -270,3 +270,28 @@ test('ніч: не перезаписуємо пошкоджений знімо�
   Save.saveExit(saved, g.state());
   assert.equal(localStorage.getItem(key), broken);
 });
+
+import { heartState } from '../web/js/heart.js';
+test('серце: відмова й повтор, стара вкладка та скидання не пошкоджують ніч', () => {
+  const night = Save.loadMap('night', nightState);
+  assert.ok(Save.storeMap('night', { v: 1, stage: 7, stars: Array(24).fill(1), memories: [1,1,1] }, night));
+  const before = localStorage.getItem('lumi.night.v2');
+  const load = () => Save.loadMap('heart', heartState);
+  const a = load(), b = load();
+  a.stage = 6;
+  assert.ok(Save.storeMap('heart', a));
+  assert.equal(Save.wipeMap('heart', b, heartState), false);
+  const set = localStorage.setItem;
+  localStorage.setItem = (k,v) => { if (k === 'lumi.heart.v2') throw Error('quota'); set(k,v); };
+  a.stage = 7;
+  assert.equal(Save.storeMap('heart', a), false);
+  assert.equal(load().stage, 6);
+  localStorage.setItem = set;
+  assert.ok(Save.storeMap('heart', a));
+  assert.equal(load().stage, 7);
+  assert.equal(Save.storeMap('heart', b), false);
+  assert.ok(Save.wipeMap('heart', a, heartState));
+  Save.saveExit(a, a);
+  assert.equal(load().stage, 0);
+  assert.equal(localStorage.getItem('lumi.night.v2'), before);
+});

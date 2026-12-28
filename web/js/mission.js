@@ -41,3 +41,7 @@ export const NIGHT = { id: 'night', name: 'Країна тихої ночі', st
   { label: 'Зорі', need: Night.STARS.length, have: s => s.stars.filter(Boolean).length },
   { label: 'Спогади', need: Night.MEMORIES.length, have: s => s.memories.filter(Boolean).length },
 ] };
+export const HEART = { id: 'heart', name: 'Серце світу', story: [
+  { label: 'Голоси', need: 6, have: s => Math.min(s.stage, 6) },
+  { label: 'Спільна пісня', need: 1, have: s => Number(s.stage === 7) },
+], extra: [] };
