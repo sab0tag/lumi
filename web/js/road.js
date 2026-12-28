@@ -5,9 +5,11 @@ import { forestState } from './forest.js';
 import { lakeState } from './lake.js';
 import { villageState } from './village.js';
 import { islesState } from './isles.js';
+import { nightState } from './night.js';
 export const STOPS = [
   { id: 'forest', url: 'forest.html', read: forestState, M: Mission.FOREST }, { id: 'lake', url: 'map.html?m=lake', read: lakeState, M: Mission.LAKE },
   { id: 'village', url: 'map.html?m=village', read: villageState, M: Mission.VILLAGE }, { id: 'isles', url: 'map.html?m=isles', read: islesState, M: Mission.ISLES },
+  { id: 'night', url: 'map.html?m=night', read: nightState, M: Mission.NIGHT },
 ];
 /** load(id, read) → стан мапи. Повертає зупинки по порядку: чи відкрито, чи вже там були, чи пройдено. */
 export function road(load = loadMap) {
@@ -24,7 +26,6 @@ export const internalEntry = (search) => {
 export const link = (stop, from) => `${stop.url}${stop.url.includes('?') ? '&' : '?'}from=${from}`;
 /** Місцевості, які ще лише задумано: на мапі світу вони під замком. */
 export const SOON = [
-  { id: 'night', name: 'Країна тихої ночі', tease: 'Там сяють квіти.' },
   { id: 'heart', name: 'Серце світу', tease: 'Там зберуться всі друзі.' },
 ];
 /** canEnter(id, save, mode) → чи можна зайти на мапу зараз: { allowed, reason }.

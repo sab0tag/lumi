@@ -1,7 +1,7 @@
 // Гра без мережі. Поки мережа є, файли завжди свіжі з сервера; коли її немає — із запасу на пристрої.
 // Перелік між позначками складає `npm run offline`; без нього тести не пройдуть.
 /* files:start */
-const VERSION = 'f1260d7706e9';
+const VERSION = 'bc89918af975';
 const INTEGRITY = {
  "assets/beasts-lo.glb": "sha256-00EtO70O6rUJcr6CLYyRMwnpUdNPaHe0h/vhQpk0oyk=",
  "assets/beasts.glb": "sha256-JkXT9H1HnRmi726FaM4sN/VvagwmqQqBcYqqa6bbt8s=",
@@ -114,11 +114,15 @@ const INTEGRITY = {
  "js/loader.js": "sha256-KR4nesHDjSg1i498HN/mwdM8rLCMwjHndc3tCNhYyrs=",
  "js/lush.js": "sha256-jHBsAhmufiBNo/tRp65WMafxp0hKZXsFAXqZKgHxlSI=",
  "js/main.js": "sha256-SsPhZ2K90wEKlxxEjvFdcCsKP1n4KA/TeI7ZZawJpcQ=",
- "js/map-shell.js": "sha256-aLqBjyQRNabOYCyE2efP+TGdrLOAMh6aNRJnDY6wvTA=",
+ "js/map-shell.js": "sha256-Gh3QE0xgFC+Y6lAQugeaPDMMv7dL1Jva45qzEneAJ3c=",
  "js/memories.js": "sha256-4mneVEcldg9d6LQQuMoeQOGtupB28pB8SEqE7JanW5w=",
- "js/mission.js": "sha256-XtRkKK0b4UhtjNVF2Lnd1aWC6lF/lKRECqCYmQfBMXY=",
+ "js/mission.js": "sha256-PiO1IpVhf4ZywjaY7hJkvDQx+SrlFAX7mcKQc931tHE=",
  "js/nature.js": "sha256-UGxfRGBf+nM+DEX1mtL+upcoAJ6NetB4WNzBCpYaFiE=",
- "js/offline.js": "sha256-nkPSKA71gNa8Npfeu611DdvNSjN0jnswx9Q2j4eiIoY=",
+ "js/night-main.js": "sha256-kU6jOQeowWTrSxjo5xa1AazAusxYMdwYG/pD7JoPQTY=",
+ "js/night-view.js": "sha256-zdShU+QDFhXPi6fuOsiocTYSyE9yHqkLFnvuM2pEsiM=",
+ "js/night-world.js": "sha256-k/zeOSsu9E4CSfLdppO/NOKD05cy9Q1nXVQOaRmxUms=",
+ "js/night.js": "sha256-7ByUGMFffXXYPfQSzr0jauahU73UmnxpCTjqeyoCZn0=",
+ "js/offline.js": "sha256-FE35l4bV6jh39akiXf41O+hG15PbHGmDLJI1qlyIOZ4=",
  "js/places.js": "sha256-74o4q1sWxHQsmNjG66YUmheflEjVU4yvkVTQC3j8oKc=",
  "js/player.js": "sha256-Y6n0OCvWzTp8N9VJiZxpG7abletZRmtZd4b2GDt0L4I=",
  "js/post.js": "sha256-cNPLsNiVm8LUPCMcqWKlhGJ2TZaBrk08cXrzrnaulFc=",
@@ -127,8 +131,8 @@ const INTEGRITY = {
  "js/report.js": "sha256-37slHh7LlHd7JmZq/uxoRSmacBfXihwYF+oP8f4yRHs=",
  "js/resonance.js": "sha256-XVmLrglNYwv2nbcfJbZQL5RplRlyX6ST9Wa7msuoQkM=",
  "js/rig.js": "sha256-tHsNPixesytnsn8QCbNBrqiG3H0tlQjewPOrZLALG1Y=",
- "js/road.js": "sha256-qOBzpHT8bJDD3R+7sTJ1XTshmIfvgBD+GK4rQLrk8NI=",
- "js/save.js": "sha256-4W/QnlKnH20mPjVXDqGah5dgw6IKfUjwmbvx8FXjV20=",
+ "js/road.js": "sha256-Ga1iRI8mgRmNghhN7DxTGkaR2mH0+cDv+9RpPFNcfHg=",
+ "js/save.js": "sha256-UGrJzkmdDrJc2WnsF6kotIrxeq6/lza1CIrZZSO/TGA=",
  "js/scenery.js": "sha256-RS/rOCpdyWM+iPPw4pWkkPJFQEvyq2b6cid5ozxtYcM=",
  "js/site-access.js": "sha256-P1n/rxwj8NfPOfQ8JZ3EwVuRdv0b2mc3zVf8W48Ab2Y=",
  "js/site.js": "sha256-l1FMoQnsCEd7gN4cPmHKY9aPs2JhrdPa7j7iJDFk0OQ=",
@@ -149,7 +153,7 @@ const INTEGRITY = {
  "js/water.js": "sha256-TPZrrHdDSvd1fg0caGqNQH7zk2Y9mb21thbc0d8DhaU=",
  "js/world.js": "sha256-542YDddigyVUirVI2p1OV3dxi2TtdfcQ/mcPk4cDbQY=",
  "manifest.webmanifest": "sha256-kBd4uBYjS8kNdDKRZXPGGYg8dif9IKwVhKMF1YVpt+Y=",
- "map.html": "sha256-9kKr86PpqOyY+wEXGMGMN4sAPBZ8+eNOO8FwUOM9Huc=",
+ "map.html": "sha256-l0/ihSvlxeZRszSTcGU4UVr5GnXl6HQ3CSxrTUQXuRE=",
  "memories.html": "sha256-laPZFbORn7apjrZkWxOdH2tfzDqddLTN+8hN+gE3CrE=",
  "site.html": "sha256-XIjTuG0kUYjMQT+j03LfQuI9zH419nFS6hYiIXmPmYc=",
  "vendor/fonts/OFL.txt": "sha256-geY37DPrmTQ8+iAnoU4RW/cwmMAAHKnQfjbUZyhWBWE=",

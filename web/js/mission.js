@@ -32,3 +32,8 @@ export const ISLES = { id: 'isles', name: 'Архіпелаг вітрів', sto
 export const rows = (S, list) => list.map(({ label, need, have }) => { const n = Math.min(need, have(S)); return { label, need, have: n, done: n === need }; });
 export const storyDone = (S, M = VALLEY) => rows(S, M.story).every((r) => r.done);
 export const allFound = (S, M = VALLEY) => M.extra.length > 0 && storyDone(S, M) && rows(S, M.extra).every((r) => r.done);
+export const NIGHT = { id: 'night', name: 'Країна тихої ночі', story: [
+  { label: 'Сузір’я', need: 3, have: s => Math.min(s.stage, 3) },
+  { label: 'Місячне дерево', need: 1, have: s => Number(s.stage >= 4) },
+  { label: 'Друзі', need: 3, have: s => Math.max(0, s.stage - 4) },
+], extra: [] };
