@@ -84,7 +84,15 @@ export async function runMap(M) {
   const world = document.createElement('button'); world.id = 'world'; world.className = 'b'; world.textContent = 'Мапа світу'; $('home').after(' ', world); world.onclick = async () => { if (leaving || !await X.persist() && !Save.leaveAnyway()) return; location.href = 'atlas.html?at=' + id; };
   const toSite = document.createElement('button'); toSite.id = 'site'; toSite.className = 'b'; toSite.textContent = 'На сайт'; world.after(' ', toSite); toSite.onclick = async () => { if (leaving || !await X.persist() && !Save.leaveAnyway()) return; location.href = 'site.html'; };
   const cells = (tag, row) => `<tr>${row.map((c) => `<${tag}>${c}</${tag}>`).join('')}</tr>`;
-  function pause(v, end = false) { if (v && started) X.persist(); sure = false; $('again').textContent = 'Почати знову'; on = !v; I.clear(); A.pause(v); $('pause').hidden = !v; $('goal').hidden = $('menu').hidden = $('jump').hidden = v; if (v && $('act')) $('act').hidden = true; if (!v) { canvas.focus(); return; } $('pT').textContent = end ? T.end : 'Перепочинок'; $('pP').textContent = end ? T.endNote : ''; $('head').innerHTML = cells('th', T.head); $('rep').innerHTML = G.report().map((r) => cells('td', r)).join(''); const n = Road.after(Road.road(), id); onward.hidden = !n; onward.stop = n; onward.textContent = n ? 'Далі: ' + n.name : ''; (end && n ? onward : $('back')).focus(); }
+  function refreshOnward() { const n = Road.after(Road.road(), id); onward.hidden = !n; onward.stop = n; onward.textContent = n ? 'Далі: ' + n.name : ''; return n; }
+  let pauseVersion = 0;
+  function pause(v, end = false) {
+    const version = ++pauseVersion;
+    if (v && started) X.persist().then((ok) => {
+      // Арка могла ще чекати на запис, коли відкрили меню.
+      if (ok && version === pauseVersion && !X.stale()) refreshOnward();
+    });
+    sure = false; $('again').textContent = 'Почати знову'; on = !v; I.clear(); A.pause(v); $('pause').hidden = !v; $('goal').hidden = $('menu').hidden = $('jump').hidden = v; if (v && $('act')) $('act').hidden = true; if (!v) { canvas.focus(); return; } $('pT').textContent = end ? T.end : 'Перепочинок'; $('pP').textContent = end ? T.endNote : ''; $('head').innerHTML = cells('th', T.head); $('rep').innerHTML = G.report().map((r) => cells('td', r)).join(''); const n = refreshOnward(); (end && n ? onward : $('back')).focus(); }
   const label = () => { $('mute').textContent = muted ? 'Увімкнути звук' : 'Вимкнути звук'; }; label();
   function mute() { muted = !muted; A.mute(muted); label(); if (X.stale() || (id === 'night' && !admitted(false))) return; const s = Save.load(); s.mute = muted; Save.store(s); }
   $('go').onclick = () => { $('intro').hidden = true; started = true; A.start(muted); pause(false); $('veil').className = ''; if (G.done) X.say(T.full, 5); else if (G.begun) X.say(T.back, 6); else X.once('go', T.first, 7); }; $('menu').onclick = () => pause(true); $('back').onclick = () => pause(false); $('home').onclick = () => { pause(false); home(); }; $('mute').onclick = mute;

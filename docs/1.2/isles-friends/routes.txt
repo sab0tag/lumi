@@ -37,6 +37,7 @@ frame x y z mills arch feathers memories full
 4949 0.2 52.0 0.4 3 1 24 3 1
 6000 2.2 9.2 86.9 3 1 24 3 1
 6512 3.0 5.8 83.7 3 1 24 3 1
+night full online
 reload {"v":1,"feathers":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"memories":[1,1,1],"mills":[true,true,true],"arch":true,"rings":[true,true,true],"tries":0,"spent":[15,21,24,22],"falls":[0,0,0,0],"rides":[0,1,2,1],"visits":2,"pos":[2.97,83.74],"full":true}
 ← Уся книга спогадів
 
@@ -53,7 +54,7 @@ reload {"v":1,"feathers":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"memo
 
 На тому березі ми прив’язали мотузку до стовпчика. Додому дракончик полетів сам. А я побіг поруч по нашому мосту.
 guest /index.html
-replay {"lumi.isles.v2":"{\"generation\":\"1\",\"legacy\":null,\"raw\":\"{\\\"v\\\":1,\\\"feathers\\\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\\\"memories\\\":[0,0,0],\\\"mills\\\":[false,false,false],\\\"arch\\\":false,\\\"rings\\\":[false,false,false],\\\"tries\\\":0,\\\"spent\\\":[0,0,0,0],\\\"falls\\\":[0,0,0,0],\\\"rides\\\":[0,0,0,0],\\\"visits\\\":0,\\\"pos\\\":[2.94,86.89],\\\"full\\\":false}\"}","lumi.village.v1":"{\"v\":1,\"lit\":[true,true,true,true]}","lumi.forest.v1":"{\"v\":1,\"k\":[3,4,5,6]}","lumi.lake.nest.v1":"[30,30]","lumi.quality":"low","lumi.lake.v1":"{\"v\":1,\"got\":[1,1,1],\"done\":true}"}
+replay {"lumi.isles.v2":"{\"generation\":\"1\",\"legacy\":null,\"raw\":\"{\\\"v\\\":1,\\\"feathers\\\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\\\"memories\\\":[0,0,0],\\\"mills\\\":[false,false,false],\\\"arch\\\":false,\\\"rings\\\":[false,false,false],\\\"tries\\\":0,\\\"spent\\\":[0,0,0,0],\\\"falls\\\":[0,0,0,0],\\\"rides\\\":[0,0,0,0],\\\"visits\\\":0,\\\"pos\\\":[2.94,86.89],\\\"full\\\":false}\"}","lumi.night.v2":"{\"raw\":\"{\\\"v\\\":1,\\\"stage\\\":0,\\\"visits\\\":1,\\\"pos\\\":[0,38]}\",\"legacy\":null,\"generation\":null}","lumi.forest.v1":"{\"v\":1,\"k\":[3,4,5,6]}","lumi.lake.nest.v1":"[30,30]","lumi.village.v1":"{\"v\":1,\"lit\":[true,true,true,true]}","lumi.quality":"low","lumi.lake.v1":"{\"v\":1,\"got\":[1,1,1],\"done\":true}"}
 frame x y z mills arch feathers memories full
 0 2.9 5.8 86.9 0 0 0 0 0
 469 -65.2 12.0 46.3 1 0 0 0 0
@@ -64,11 +65,13 @@ frame x y z mills arch feathers memories full
 2943 0.3 52.0 0.4 3 1 0 0 0
 3600 -3.1 25.8 84.7 3 1 0 0 0
 4506 1.5 5.8 82.6 3 1 0 0 0
+night story offline
 cold offline OK
-legacy {"v":1,"feathers":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"memories":[0,0,0],"mills":[true,true,true],"arch":true,"rings":[true,false,true],"tries":0,"spent":[0,0,0,0],"falls":[0,0,0,0],"rides":[0,0,0,0],"visits":3,"pos":[2.94,86.89],"full":false}
+night legacy online
+legacy {"v":1,"feathers":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"memories":[0,0,0],"mills":[true,true,true],"arch":true,"rings":[true,false,true],"tries":0,"spent":[0,0,0,0],"falls":[0,0,0,0],"rides":[0,0,0,0],"visits":4,"pos":[2.94,86.89],"full":false}
 frame x y z mills arch feathers memories full
 0 2.9 5.8 86.9 3 1 0 0 0
-44 4.4 5.7 83.5 3 1 1 0 0
-44 4.4 5.7 83.5 3 1 1 0 0
+43 4.4 5.7 83.6 3 1 1 0 0
+43 4.4 5.7 83.6 3 1 1 0 0
 Не вдалося скинути главу. Спробуй ще раз.
-retry {"v":1,"feathers":[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"memories":[0,0,0],"mills":[true,true,true],"arch":true,"rings":[true,false,true],"tries":0,"spent":[0,0,0,0],"falls":[0,0,0,0],"rides":[0,0,0,0],"visits":3,"pos":[4.78,82.66],"full":false}
+retry {"v":1,"feathers":[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"memories":[0,0,0],"mills":[true,true,true],"arch":true,"rings":[true,false,true],"tries":0,"spent":[0,0,0,0],"falls":[0,0,0,0],"rides":[0,0,0,0],"visits":4,"pos":[4.76,82.72],"full":false}
