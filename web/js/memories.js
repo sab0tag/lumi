@@ -29,6 +29,9 @@ const RECORDED = {
   lake: { list: LAKE_MEMORIES, found: () => { const flags = Save.loadMap('lake', lakeState).memories; return (i) => flags[i] === 1; } },
 };
 function body(id) {
+  if (id === 'heart') return placeState(id).reason === 'done'
+    ? '<div class="mem"><b>Фінал Книги I</b><p>Шість голосів стали піснею. Іскра згадала, що вона — голос Великого Дерева.</p></div>'
+    : '<p class="mem empty">Збери шість голосів і заспівай у Серці світу.</p>';
   const rec = RECORDED[id];
   if (!rec) return `<p class="mem empty">У цьому місці спогади ще не записані: тут поки лише чернетка мапи.</p>`;
   const found = rec.found();
