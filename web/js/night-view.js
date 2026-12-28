@@ -437,6 +437,22 @@ export function buildNight(scene, { calm, Q, G }) {
     new T.MeshBasicMaterial(),
     {},
   );
+  const shape = new T.Shape();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 0.22 : 0.52, a = i * Math.PI / 5;
+    shape[i ? 'lineTo' : 'moveTo'](r * Math.sin(a), r * Math.cos(a));
+  }
+  const star = new T.ShapeGeometry(shape);
+  const finds = [...W.STARS, ...W.MEMORIES].map((q, i) => {
+    const memory = !!q.title;
+    const m = mesh(memory ? gem : star, memory ? 0xff9ee9 : 0xffde69, q.x, 1, q.z);
+    if (memory) {
+      m.scale.set(0.48, 0.83, 0.48);
+      mesh(new T.TorusGeometry(0.7, 0.05, 6, 32), 0xffdcff, 0, 0, 0, m).scale.set(2, 1.2, 1);
+    }
+    glow(m, 0, 0, 0, memory ? 5 : 2, memory ? 0xff61ee : 0xffbd47);
+    return { m, key: memory ? 'memories' : 'stars', index: memory ? i - W.STARS.length : i };
+  });
   const color = new T.Color();
   let leafStage = -1,
     lastKey = -1,
@@ -452,6 +468,13 @@ export function buildNight(scene, { calm, Q, G }) {
     draw(G, cam, t, dt, { P }) {
       const stage = G.S.stage,
         phase = calm ? 0 : t;
+      finds.forEach(({ m, key, index }, i) => {
+        m.visible = !G.S[key][index];
+        if (!m.visible) return;
+        m.quaternion.copy(cam.quaternion);
+        m.position.y = 1.25 + 0.12 * Math.sin(phase * 2 + i);
+      });
+      moon.material.color.set(G.full ? 0xffbaeb : 0x79ffee);
       ring.visible = beacon.visible = !!G.goal;
       if (G.goal) {
         ring.position.set(G.goal.x, 0.08, G.goal.z);

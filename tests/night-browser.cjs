@@ -6,28 +6,25 @@ const out = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'night-'));
 const url = 'https://lumi.test/';
 (async () => {
   console.log(out);
-  const browser = await chromium.launch({
+  const full = process.argv.includes('--full');
+  const mobile = process.argv.includes('--touch');
+  const launch = (offline) => chromium.launchPersistentContext(path.join(out, 'profile'), {
     executablePath: process.env.CHROME,
     args: [process.platform === 'darwin' ? '--use-angle=metal' : '--use-angle=swiftshader'],
+    offline,
+    viewport: mobile ? { width: 360, height: 640 } : { width: 960, height: 600 },
+    isMobile: mobile,
+    hasTouch: mobile,
   });
+  let c = await launch(false);
   try {
-    console.log(browser.version());
-    const mobile = process.argv.includes('--touch');
-    const c = await browser.newContext(
-      mobile
-        ? {
-            viewport: { width: 360, height: 640 },
-            isMobile: true,
-            hasTouch: true,
-          }
-        : { viewport: { width: 960, height: 600 } },
-    );
+    console.log(c.browser().version());
     await c.route('**/*', (r) => {
       const u = new URL(r.request().url());
       const file = path.join(__dirname, '../web', u.pathname);
       return u.origin + '/' === url && fs.existsSync(file) ? r.fulfill({ path: file }) : r.abort();
     });
-    const p = await c.newPage();
+    let p = c.pages()[0];
     p.setDefaultTimeout(18000);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
@@ -54,6 +51,10 @@ const url = 'https://lumi.test/';
     await p.goto(night + '&from=atlas');
     await p.waitForURL('**/index.html*');
     assert.equal(await p.evaluate(() => localStorage.getItem('lumi.night.v2')), null);
+    await p.goto(url + 'memories.html?place=night');
+    await p.locator('.place.locked').waitFor();
+    assert.equal(await p.locator('.mem').count(), 0);
+    console.log('locked and guest redirects without night save, guest book locked');
     await p.evaluate(() => sessionStorage.removeItem('lumi.guest.v1'));
     await p.goto(url + 'atlas.html');
     await p.evaluate(async () => {
@@ -248,6 +249,25 @@ const url = 'https://lumi.test/';
       await p.locator('#again').tap();
       await p.locator('#again').tap();
       await p.waitForFunction(() => __lumi.on && __lumi.G.S.stage === 0);
+
+      await touch('touchStart', 460);
+      for (let i = 0; i < 100; i++) {
+        const a = await p.evaluate(() => {
+          const { G, W, P, rig } = __lumi;
+          const q = W.STARS[0];
+          return G.S.stars[0] ? null : Math.atan2(q.x - P.x, q.z - P.z) - rig.yaw;
+        });
+        if (a === null) break;
+        await session.send('Input.dispatchTouchEvent', {
+          type: 'touchMove', touchPoints: [{ x: 65 - 55 * Math.sin(a), y: 460 - 55 * Math.cos(a) }],
+        });
+        await p.waitForTimeout(60);
+      }
+      assert.equal(await p.evaluate(() => __lumi.G.S.stars[0]), 1);
+      await touch('touchEnd');
+      await p.waitForTimeout(550);
+      await shot('phone-star');
+      console.log('touch star', await p.locator('#say').textContent());
       await p.locator('#menu').tap();
       await p.locator('#home').tap();
       await p.waitForURL('**/index.html*');
@@ -263,6 +283,41 @@ const url = 'https://lumi.test/';
     await p.waitForFunction(() => window.__lumi?.on);
     await p.waitForTimeout(800);
     await shot('start');
+    async function walkLoop() {
+      const targets = await p.evaluate(() => {
+        const { STARS, MEMORIES } = __lumi.W;
+        return [...STARS, ...MEMORIES].sort((a,b) => b.x - a.x || Math.sign(a.x) * (b.z - a.z));
+      });
+      const held = new Set();
+      for (const point of targets) {
+        for (let n = 0; n < 200; n++) {
+          const keys = await p.evaluate(({ x, z }) => {
+            const { P, rig } = __lumi;
+            const a = Math.atan2(x - P.x, z - P.z) - rig.yaw;
+            if (Math.hypot(x - P.x, z - P.z) < 1.4) return '';
+            return (Math.cos(a) > .38 ? 'w' : Math.cos(a) < -.38 ? 's' : '') +
+              (Math.sin(a) > .38 ? 'a' : Math.sin(a) < -.38 ? 'd' : '');
+          }, point);
+          if (!keys) break;
+          for (const k of held) if (!keys.includes(k)) { await p.keyboard.up(k); held.delete(k); }
+          for (const k of keys) if (!held.has(k)) { await p.keyboard.down(k); held.add(k); }
+          await p.waitForTimeout(55);
+          assert.ok(n < 199, JSON.stringify(point));
+        }
+        if (point.title) console.log(point.title, await p.locator('#say').textContent());
+      }
+      for (const k of held) await p.keyboard.up(k);
+      assert.deepEqual(await p.evaluate(() => __lumi.G.report().slice(3,5).map(r => r[1])), [24,3]);
+    }
+    if (full) {
+      await walkLoop();
+      await p.keyboard.press('Escape');
+      console.log('before story', await p.evaluate(() => __lumi.G.report()));
+      assert.equal(await p.evaluate(() => __lumi.G.full), false);
+      await p.locator('#world').click();
+      await p.locator('[data-id=night]').click();
+      await p.waitForFunction(() => window.__lumi?.on);
+    }
     await p.evaluate(() => {
       window.framesMs = [];
       let last = performance.now();
@@ -295,7 +350,7 @@ const url = 'https://lumi.test/';
     console.log('rAF', rAF);
     // Budget classes from docs/PERFORMANCE_BUDGET.md; only this headless runner was measured, devices were not.
     const budget = (target, limit) => ({ target, p95LimitMs: limit, measured: null, status: 'not measured' });
-    const report = {
+    const p95Report = {
       commit: require('child_process').execSync('git rev-parse HEAD').toString().trim(),
       runner: { mobile, viewport: p.viewportSize(), browser: 'headless Chromium, not a target device', ...rAF },
       classes: {
@@ -304,25 +359,54 @@ const url = 'https://lumi.test/';
         'M1 / M3 Pro / RTX 4060': budget('60 fps', 16.7),
       },
     };
-    fs.writeFileSync(path.join(out, 'p95-report.json'), JSON.stringify(report, null, 2));
+    fs.writeFileSync(path.join(out, 'p95-report.json'), JSON.stringify(p95Report, null, 2));
     await p.waitForFunction(() => !__lumi.on);
     assert.equal(await p.locator('#pT').textContent(), 'Свято тихої ночі');
+    const report = await p.evaluate(() => __lumi.G.report());
+    console.log('festival', report);
+    assert.deepEqual(report.slice(3,5).map(r => r[1]), full ? [24,3] : [0,0]);
+    assert.equal(report.length, full ? 6 : 5);
+    await shot('report');
     await p.locator('#world').click();
     await p.waitForSelector('li.done [data-id=night]');
-    await c.unrouteAll();
-    await c.setOffline(true);
+    await c.close();
+    c = await launch(true);
+    p = c.pages()[0];
+    p.setDefaultTimeout(30000);
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(url + 'atlas.html');
+    assert.ok(await p.evaluate(() => !navigator.onLine && !!navigator.serviceWorker.controller));
+    console.log('cold offline Chromium restart, SW controls atlas');
     await p.locator('[data-id=night]').click();
     await p.waitForFunction(() => window.__lumi?.on && __lumi.G.done);
     const restored = await p.evaluate(() => __lumi.G.S);
     console.log('reentry', restored);
-    assert.equal(restored.visits, 2);
+    assert.equal(restored.visits, full ? 3 : 2);
+    assert.equal(await p.evaluate(() => __lumi.G.full), full);
+    const book = await c.newPage();
+    await book.goto(url + 'memories.html?place=night');
+    assert.equal(await book.locator('.mem b').count(), full ? 3 : 0);
+    console.log('offline book', await book.locator('#places').innerText());
+    await book.screenshot({ path: path.join(out, 'book.jpg') });
+    await book.close();
     assert.equal(restored.stage, 7);
+    if (!await p.evaluate(() => __lumi.on)) await p.locator('#back').click();
+    if (!full) {
+      await walkLoop();
+      assert.equal(await p.evaluate(() => __lumi.G.full), true);
+      console.log('offline after story', await p.locator('#say').textContent());
+      await shot('last-star');
+    }
     await p.keyboard.press('Escape');
-    await p.waitForFunction(() => JSON.parse(JSON.parse(localStorage['lumi.night.v2']).raw).visits === 2);
+    await p.waitForFunction(() => {
+      const s = JSON.parse(JSON.parse(localStorage['lumi.night.v2']).raw);
+      return s.visits === __lumi.G.S.visits && s.stars.every(Boolean) && s.memories.every(Boolean);
+    });
     const second = await c.newPage();
     second.setDefaultTimeout(18000);
     await second.goto(night + '&from=atlas');
     await second.waitForFunction(() => window.__lumi?.on);
+    assert.equal(await second.evaluate(() => __lumi.G.full), true);
     await second.keyboard.press('Escape');
     await p.locator('#save-conflict').waitFor({ state: 'visible' });
     await second.locator('#again').click();
@@ -330,10 +414,11 @@ const url = 'https://lumi.test/';
     await second.waitForFunction(() => window.__lumi.on && __lumi.G.S.stage === 0);
     await p.close();
     await second.waitForFunction(() => JSON.parse(JSON.parse(localStorage['lumi.night.v2']).raw).stage === 0);
+    assert.equal(await second.evaluate(() => __lumi.G.S.stars.some(Boolean) || __lumi.G.S.memories.some(Boolean)), false);
     console.log('second tab reset survived stale pagehide');
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
+    await c.close();
   }
 })().catch((e) => {
   console.error(e);

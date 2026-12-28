@@ -19,7 +19,7 @@ test('ніч відкривається після старої й нової а
         atlas(valley, stops)
           .slice(-2)
           .map((s) => s.state),
-        [arch ? 'open' : 'shut', 'soon'],
+        [arch ? 'open' : 'shut', 'shut'],
       );
     }
   }
@@ -52,4 +52,55 @@ test('від брами пішки, з відновленням після ко�
   ]) {
     assert.deepEqual(nightState(bad), nightState(null));
   }
+});
+
+test('усі знахідки доступні пішки без жодного сузір’я', () => {
+  const p = createPlayer(W), g = createNight();
+  const route = [...W.STARS, ...W.MEMORIES].sort((a, b) => b.x - a.x || Math.sign(a.x) * (b.z - a.z));
+  assert.equal(route.length, 27);
+  for (const q of route) {
+    assert.equal(g.collect({ ...q, grounded: false }), undefined);
+    let hit;
+    for (let n = 0; n < 500 && !hit; n++) {
+      const a = Math.atan2(q.x - p.x, q.z - p.z);
+      stepPlayer(p, { x: Math.sin(a), z: Math.cos(a) }, 1 / 60, 0, W);
+      assert.equal(g.advance(p, false), false);
+      hit = g.collect(p);
+    }
+    assert.equal(hit?.item, q);
+    assert.equal(g.collect(p), undefined);
+  }
+  assert.equal(g.full, false);
+  assert.equal(g.S.stage, 0);
+});
+
+test('останніми можуть бути зоря, спогад або колискова', () => {
+  for (const last of [W.STARS[0], W.MEMORIES[2], null]) {
+    let g = createNight();
+    const take = q => g.collect({ ...q, grounded: true });
+    const finish = () => W.stops.forEach((q, i) => assert.ok(g.advance({ ...q, grounded: true }, i >= 3)));
+    if (last) finish();
+    for (const q of [...W.STARS, ...W.MEMORIES]) if (q !== last) assert.ok(take(q));
+    assert.deepEqual(g.report().slice(3).map(r => r[1]), [last === W.STARS[0] ? 23 : 24, last?.title ? 2 : 3]);
+    assert.equal(g.full, false);
+    g = createNight(g.state());
+    if (last) assert.ok(take(last));
+    else finish();
+    assert.ok(g.full);
+    g = createNight(g.state());
+    assert.ok(g.full);
+    assert.equal(g.report().at(-1)[0], 'Усе знайдено ✓');
+    assert.equal(g.advance({ ...W.stops[6], grounded: true }, true), false);
+    assert.equal(take(W.STARS[0]), undefined);
+    assert.equal(after(road((id, read) => read(id === 'night' ? g.state() : null)), 'night')?.id, 'heart');
+  }
+});
+
+test('пошкоджені прапорці й підроблена нагорода не створюють знахідок', () => {
+  const g = createNight({ v: 1, stage: 7, stars: [true, '1', -1, 2, null, 1], memories: { 0: 1 }, full: true });
+  assert.deepEqual(g.report().slice(3), [['Зорі', 1, 24], ['Спогади', 0, 3]]);
+  const saved = g.state();
+  saved.stars.fill(1);
+  assert.equal(g.S.stars[0], 0);
+  assert.equal(g.full, false);
 });

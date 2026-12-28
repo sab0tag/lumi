@@ -240,3 +240,58 @@ test('ніч: дві вкладки, відмова запису, скиданн
   assert.equal(Save.storeMap('night',g.state(),fresh),false);
   assert.deepEqual(load(),nightState(null));
 });
+
+test('старе свято v2 зберігається при додаванні знахідок, відмові запису й конфлікті', () => {
+  const load = () => Save.loadMap('night', nightState);
+  assert.ok(Save.storeMap('night', { v: 1, stage: 7, visits: 2 }, load()));
+  const a = load(), b = load(), g = createNight(a);
+  assert.ok(g.done);
+  assert.equal(g.full, false);
+  const set = localStorage.setItem;
+  localStorage.setItem = () => { throw Error('quota'); };
+  g.S.stars[0] = 1;
+  assert.equal(Save.storeMap('night', g.state(), a), false);
+  assert.deepEqual(load(), a);
+  localStorage.setItem = set;
+  g.S.memories[1] = 1;
+  assert.ok(Save.storeMap('night', g.state(), a));
+  Save.saveExit(b, b);
+  assert.equal(Save.storeMap('night', b), false);
+  assert.deepEqual(load(), g.state());
+});
+
+test('ніч: не перезаписуємо пошкоджений знімок знахідкою', () => {
+  const key = 'lumi.night.v2', broken = JSON.stringify({ raw: '{', legacy: null, generation: null });
+  localStorage.setItem(key, broken);
+  const saved = Save.loadMap('night', nightState);
+  const g = createNight(saved);
+  g.S.memories[0] = 1;
+  assert.equal(Save.storeMap('night', g.state(), saved), false);
+  Save.saveExit(saved, g.state());
+  assert.equal(localStorage.getItem(key), broken);
+});
+
+import { heartState } from '../web/js/heart.js';
+test('серце: відмова й повтор, стара вкладка та скидання не пошкоджують ніч', () => {
+  const night = Save.loadMap('night', nightState);
+  assert.ok(Save.storeMap('night', { v: 1, stage: 7, stars: Array(24).fill(1), memories: [1,1,1] }, night));
+  const before = localStorage.getItem('lumi.night.v2');
+  const load = () => Save.loadMap('heart', heartState);
+  const a = load(), b = load();
+  a.stage = 6;
+  assert.ok(Save.storeMap('heart', a));
+  assert.equal(Save.wipeMap('heart', b, heartState), false);
+  const set = localStorage.setItem;
+  localStorage.setItem = (k,v) => { if (k === 'lumi.heart.v2') throw Error('quota'); set(k,v); };
+  a.stage = 7;
+  assert.equal(Save.storeMap('heart', a), false);
+  assert.equal(load().stage, 6);
+  localStorage.setItem = set;
+  assert.ok(Save.storeMap('heart', a));
+  assert.equal(load().stage, 7);
+  assert.equal(Save.storeMap('heart', b), false);
+  assert.ok(Save.wipeMap('heart', a, heartState));
+  Save.saveExit(a, a);
+  assert.equal(load().stage, 0);
+  assert.equal(localStorage.getItem('lumi.night.v2'), before);
+});

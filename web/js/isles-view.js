@@ -46,8 +46,32 @@ export function buildIsles(scene, { calm, Q, G: models }) {
   // ---------- острови ----------
   const lush = Lush.grow(scene, wild(), models, Q, { land: false, clouds: false, sky: 'own', fall: false, cascades }), land = mesh(merge(W.ISLES.map(isleGeo)), mat({ std: true, vc: false, detail: 'ground', rough: 0.95 })); land.castShadow = true;
   const mills = W.MILLS.map((m, i) => { const t = millTower(models, { wide: 0.72, alive: true, seed: i + 5, lo: ROOFS[i][0], hi: ROOFS[i][1], odd: ROOFS[i][2], door: [0, 0.8], panes: [[0, 4.6, 0.8], [2.2, 3.6, 0.7], [-2.2, 5.6, 0.7]], hub: m.hub - m.y + 0.15 }); t.position.set(m.x, m.y - 0.15, m.z); t.rotation.y = m.yaw; scene.add(t); const s = mesh(sails({ L: 5.7, w: 1.5, a: TINT[i], b: '#fffaf0', trade: true }), mat({ std: true, detail: 'soft', rough: 0.85, alive: true, side: THREE.DoubleSide, sss: 0.35 })); s.position.set(m.x + Math.sin(m.yaw) * 1.75, m.hub, m.z + Math.cos(m.yaw) * 1.75); s.rotation.order = 'YXZ'; s.rotation.y = m.yaw; return { s, m, a: 0.5 + i * 0.3, v: 0 }; });
-  // пташки чекають біля вітряків: сплять, доки крила стоять, і радіють, коли ті закрутяться
-  const birds = W.MILLS.flatMap((m, i) => [[2.9, 0.75, 0.8], [3.5, 1.05, 0.55]].map(([d, a, size], n) => { const c = createBeast('bird', models, { fur: Q.fur, seed: i * 2 + n + 1, tint: ['#ffffff', '#ffe3ee', '#fff3cf'][i] }), q = m.yaw + a, x = m.x + Math.sin(q) * d, z = m.z + Math.cos(q) * d; c.root.position.set(x, W.groundAt(x, z, m.y + 2).h, z); c.root.rotation.y = m.yaw + a * 0.5; c.root.scale.setScalar(size); scene.add(c.root); return { c, i, y: c.root.position.y, s: size, n }; }));
+  // Макет дракончика з ріжками й хвостом, зграя та совеня з китицями.
+  const friends = W.MILLS.flatMap((m, i) => (i === 1 ? [-1, 0, 1] : [0]).map(n => {
+    const c = createBeast('bird', models, { fur: Q.fur, seed: 5 * i + n + 2, tint: ['#83ffbf', '#fff3cf', '#ebcaff'][i] });
+    const q = m.yaw + 0.9 + n * 0.42, x = m.x + Math.sin(q) * 4, z = m.z + Math.cos(q) * 4;
+    const y = W.groundAt(x, z, m.y + 2).h;
+    c.root.position.set(x, y, z);
+    c.root.rotation.y = m.yaw;
+    c.root.scale.setScalar(i === 1 ? 0.85 : 1.25);
+    if (i !== 1) {
+      const tip = new THREE.MeshStandardMaterial({ color: i ? '#9451ad' : '#ffbd42' });
+      for (const side of [-1, 1]) {
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.46, 8), tip);
+        horn.position.set(side * 0.23, 1.51, 0);
+        horn.rotation.z = -side * 0.45;
+        c.root.add(horn);
+      }
+      if (!i) {
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.35, 10), tip);
+        tail.position.set(0, 0.55, -0.82);
+        tail.rotation.x = -1.32;
+        c.root.add(tail);
+      }
+    }
+    scene.add(c.root);
+    return { c, i, n, x, y, z };
+  }));
   const mark = halo('#fff2b8', 13, 0); scene.add(mark);
   // ---------- арка ----------
   const A = W.ARCH, yaw = Math.atan2(A.n.x, A.n.z), stones = []; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; stones.push(paintSmooth(xf(Lush.boulder(1.42, i).scale(1, 0.9, 1.05), Math.cos(a) * A.R, Math.sin(a) * A.R, 0, 0, 0, a), (x, y, z, c) => c.set(['#f4e6cf', '#e3cfb6', '#fff3dd'][i % 3]))); }
@@ -108,7 +132,13 @@ export function buildIsles(scene, { calm, Q, G: models }) {
         item.rotation.y = Math.atan2(cam.position.x - q.x, cam.position.z - q.z) + 0.45 * Math.sin(t + i);
       }
       mills.forEach((q, i) => { q.v = damp(q.v, S.mills[i] ? 1.9 : 0, S.mills[i] ? 0.9 : 3, dt); q.a += q.v * dt; q.s.visible = cam.position.distanceTo(q.s.position) > 6.5; q.s.rotation.z = q.a + (S.mills[i] ? 0 : Math.sin(t * 0.7 + i) * 0.03); });
-      for (const b of birds) { const on = S.mills[b.i], far = cam.position.distanceTo(b.c.root.position); b.c.root.visible = far < 60; if (far > 45) continue; b.c.root.position.y = b.y + (on ? Math.max(0, Math.sin(t * 2.6 + b.n * 2 + b.i)) ** 3 * 0.35 : 0); b.c.update(dt, { look: on ? P : null, joy: on ? 1 : 0, sleep: on ? 0 : 1, cam }); }
+      for (const { c, i, n, x, y, z } of friends) {
+        const on = S.mills[i], phase = t * 1.3 + n;
+        const lift = on ? (S.arch ? 4 : 2) + Math.sin(phase * 2) * 0.45 : 0;
+        c.root.position.set(x + (on ? Math.sin(phase) : 0), y + lift, z + (on ? Math.cos(phase) : 0));
+        c.root.visible = cam.position.distanceTo(c.root.position) < 60;
+        if (c.root.visible) c.update(dt, { look: P, joy: on ? 1 : 0, cam });
+      }
       const T = nx < 0 ? null : nx < 3 ? mills[nx].s.position : arch.position; mark.material.opacity = damp(mark.material.opacity, T && nx < 3 ? 0.4 + 0.2 * Math.sin(t * 2.4) : 0, 3, dt); if (T) mark.position.copy(T); mark.visible = mark.material.opacity > 0.01;
       open.value = damp(open.value, W.OPEN.all ? 1 : 0, 0.8, dt); veil.visible = open.value > 0.01; archM.userData.glow.value.setRGB(0.16, 0.1, 0.02).multiplyScalar(open.value * (1 + 0.4 * Math.sin(t * 2)));
       for (const d of drafts) { d.on.value = damp(d.on.value, d.u.after === 0 ? 1 : 0, 1.2, dt); d.h = damp(d.h || d.u.top - d.u.y0, d.u.top - d.u.y0, 1, dt); d.m.scale.y = d.h; d.m.material.uniforms.H.value = d.h; d.m.visible = d.on.value > 0.01; }

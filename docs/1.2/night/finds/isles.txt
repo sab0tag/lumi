@@ -1,0 +1,6 @@
+night full online
+night story offline
+cold offline OK
+night legacy online
+Не вдалося скинути главу. Спробуй ще раз.
+retry {"v":1,"feathers":[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"memories":[0,0,0],"mills":[true,true,true],"arch":true,"rings":[true,false,true],"tries":0,"spent":[0,0,0,0],"falls":[0,0,0,0],"rides":[0,0,0,0],"visits":4,"pos":[4.76,82.72],"full":false}

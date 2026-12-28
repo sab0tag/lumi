@@ -10,7 +10,7 @@ test('автоматичний вхід лише з відомих місць с
     assert.equal(internalEntry(query), false);
   }
 });
-const DONE = { forest: { v: 1, k: [3, 4, 5, 6], visits: 1 }, lake: { v: 1, got: [1, 1, 1], done: true, visits: 1 }, village: { v: 1, lit: [true, true, true, true], visits: 1 }, isles: { v: 1, mills: [true, true, true], arch: true, visits: 1 }, night: { v: 1, stage: 7, visits: 1 } };
+const DONE = { forest: { v: 1, k: [3, 4, 5, 6], visits: 1 }, lake: { v: 1, got: [1, 1, 1], done: true, visits: 1 }, village: { v: 1, lit: [true, true, true, true], visits: 1 }, isles: { v: 1, mills: [true, true, true], arch: true, visits: 1 }, night: { v: 1, stage: 7, visits: 1 }, heart: { v: 1, stage: 7, visits: 1 } };
 const has = (o) => road((id, read) => read(o[id] ?? null)), pick = (...ids) => Object.fromEntries(ids.map((i) => [i, DONE[i]]));
 test('дорога: мапи відкриваються по черзі, брама веде до першої непройденої', () => {
   assert.deepEqual(STOPS.map((s) => s.id), MAPS); const order = STOPS.map((s) => s.id);
