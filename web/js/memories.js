@@ -5,6 +5,8 @@ import { MEMORIES } from './world.js';
 import { MEMORIES as FOREST_MEMORIES } from './forest-world.js';
 import { MEMORIES as LAKE_MEMORIES } from './lake-world.js';
 import { MEMORIES as VILLAGE_MEMORIES } from './village-world.js';
+import { MEMORIES as ISLES_MEMORIES } from './isles-world.js';
+import { islesState } from './isles.js';
 import { villageState } from './village.js';
 import { lakeState } from './lake.js';
 import { PLACES } from './catalog.js';
@@ -13,12 +15,13 @@ import { placeState } from './site-access.js';
 const $ = (id) => document.getElementById(id), esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const LABEL = { valley: 'Відкрито', locked: 'Зачинено', seen: 'Бачили', done: 'Пройдено', 'next-in-order': 'Відкрито', 'guest-locked': 'Зачинено на прогулянці' };
 
-/** Де вже є справжні записані спогади: долина (world.js), ліс (forest-world.js), озеро й селище. Решта мап — ще
+/** Де вже є справжні записані спогади: долина (world.js), ліс (forest-world.js), озеро, селище й архіпелаг. Решта мап — ще
  * макети, без записаних спогадів. Чесно про це кажемо. found() читає прапорець саме з того сховища,
  * де мапа тримає свій прогрес — у долини це спільний профіль, у озера — власний lumi.lake.v1. */
 const RECORDED = {
   valley: { list: MEMORIES, found: () => { const ids = Save.load().memories; return (i) => ids.includes(i); } },
   forest: { list: FOREST_MEMORIES, found: () => { const flags = Save.loadForest().memories; return (i) => flags[i] === 1; } },
+  isles: { list: ISLES_MEMORIES, found: () => { const flags = Save.loadMap('isles', islesState).memories; return (i) => flags[i] === 1; } },
   village: { list: VILLAGE_MEMORIES, found: () => { const flags = Save.loadMap('village', villageState).memories; return (i) => flags[i] === 1; } },
   lake: { list: LAKE_MEMORIES, found: () => { const flags = Save.loadMap('lake', lakeState).memories; return (i) => flags[i] === 1; } },
 };

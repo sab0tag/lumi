@@ -63,9 +63,50 @@ export function buildIsles(scene, { calm, Q, G: models }) {
   const waves = Array.from({ length: 4 }, () => { const m = ghost(new THREE.RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.visible = false; return { m, t: 9, big: 9 }; }); let wi = 0;
   const SN = 26, streak = new THREE.InstancedMesh(new THREE.BoxGeometry(0.03, 0.03, 1), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, fog: false }), SN); streak.frustumCulled = false; scene.add(streak); const sp = Array.from({ length: SN }, () => V3((r() - 0.5) * 22, (r() - 0.5) * 14, (r() - 0.5) * 30)), aimAt = V3(), v = V3();
   const beam = ghost(new THREE.CylinderGeometry(0.9, 1.1, 60, 16, 1, true).translate(0, 30, 0), new THREE.MeshBasicMaterial({ color: '#ffd05e', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false })); beam.visible = false;
+  const feather = new THREE.Shape();
+  feather.moveTo(0, -0.65);
+  feather.quadraticCurveTo(-0.48, 0.15, 0.25, 0.72);
+  feather.lineTo(0.21, 0.1);
+  feather.lineTo(0.08, 0);
+  feather.lineTo(0.2, 0.04);
+  feather.quadraticCurveTo(0.18, -0.31, 0, -0.45);
+  const finds = (list, key, geometry, color, tint) => {
+    const material = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+    return list.map((q, i) => {
+      const item = new THREE.Mesh(geometry, material);
+      item.position.set(q.x, q.y + 1, q.z);
+      item.add(halo(tint, 2.7, 0.85));
+      scene.add(item);
+      return { item, q, key, i };
+    });
+  };
+  const treasures = [
+    ...finds(W.FEATHERS, 'feathers', new THREE.ShapeGeometry(feather), '#fffac0', '#ffa024'),
+    ...finds(W.MEMORIES, 'memories', new THREE.OctahedronGeometry(0.46).scale(1, 1.5, 1), '#f7dbff', '#ad67ff'),
+  ];
+  // Віяло над брамою лишається після повернення. Його не можна підібрати.
+  const fan = new THREE.Group();
+  fan.position.set(W.GATE.x, W.GATE.y + 4.55, W.GATE.z);
+  fan.rotation.y = W.GATE.yaw;
+  for (const side of [-1, 0, 1]) {
+    const plume = treasures[0].item.clone(false);
+    plume.position.set(side * 0.49, side ? 0 : 0.23, 0);
+    plume.rotation.z = -side * 0.72;
+    fan.add(plume);
+  }
+  fan.add(halo('#ffd26a', 4, 0.7));
+  scene.add(fan);
   return { lush, mills, ribbons, drafts, rings, open, beam, arch, warm() { beam.visible = true; soft.forEach((s) => { s.visible = true; }); }, puff(p) { Object.assign(puff, { t: 0, x: p.x, y: p.y, z: p.z }); }, ring(x, y, z, big = 12) { const w = waves[wi++ % waves.length]; w.t = 0; w.big = big; w.m.position.set(x, y, z); }, flash(k) { rings[k].f = 1; },
     draw(G, cam, t, dt, X) {
       const P = X.P, S = G.S, nx = G.next, go = nx < 0 ? null : G.guide(P); sky.position.copy(cam.position);
+      fan.visible = S.full;
+      fan.position.y = W.GATE.y + 4.55 + 0.1 * Math.sin(t * 2);
+      for (const { item, q, key, i } of treasures) {
+        item.visible = !S[key][i];
+        if (!item.visible) continue;
+        item.position.y = q.y + 1.15 + 0.16 * Math.sin(t * 2 + i);
+        item.rotation.y = Math.atan2(cam.position.x - q.x, cam.position.z - q.z) + 0.45 * Math.sin(t + i);
+      }
       mills.forEach((q, i) => { q.v = damp(q.v, S.mills[i] ? 1.9 : 0, S.mills[i] ? 0.9 : 3, dt); q.a += q.v * dt; q.s.visible = cam.position.distanceTo(q.s.position) > 6.5; q.s.rotation.z = q.a + (S.mills[i] ? 0 : Math.sin(t * 0.7 + i) * 0.03); });
       for (const b of birds) { const on = S.mills[b.i], far = cam.position.distanceTo(b.c.root.position); b.c.root.visible = far < 60; if (far > 45) continue; b.c.root.position.y = b.y + (on ? Math.max(0, Math.sin(t * 2.6 + b.n * 2 + b.i)) ** 3 * 0.35 : 0); b.c.update(dt, { look: on ? P : null, joy: on ? 1 : 0, sleep: on ? 0 : 1, cam }); }
       const T = nx < 0 ? null : nx < 3 ? mills[nx].s.position : arch.position; mark.material.opacity = damp(mark.material.opacity, T && nx < 3 ? 0.4 + 0.2 * Math.sin(t * 2.4) : 0, 3, dt); if (T) mark.position.copy(T); mark.visible = mark.material.opacity > 0.01;
