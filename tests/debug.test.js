@@ -60,6 +60,18 @@ test('Reset all clears every override and restores the automatic values', () => 
   assert.equal(bus.get('profile'), 'auto');
 });
 
+test('a manual profile or DPR pick turns Adaptive off until Reset all', () => {
+  const { bus } = mock();
+  assert.equal(bus.manual, false);
+  bus.set('profile', 'low');
+  assert.equal(bus.manual, true);
+  bus.reset();
+  bus.set('dpr', 1);
+  assert.equal(bus.manual, true);
+  bus.reset();
+  assert.equal(bus.manual, false);
+});
+
 test('setting a value back to its default drops the override', () => {
   const { bus } = mock();
   bus.set('squash', 0.4);

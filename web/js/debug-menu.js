@@ -69,6 +69,8 @@ export function createBus(ctx = {}) {
       return ctx.X?.persist?.();
     },
     holdSave: () => bus.debugOnly,
+    /** A manual profile or DPR pick switches the P95 Adaptive downgrade off (map-shell reads this). */
+    get manual() { return (over.profile ?? 'auto') !== 'auto' || 'dpr' in over; },
     // ---- hooks called by map-shell.js ----
     dawn(auto) {
       bus.autoDawn = auto;

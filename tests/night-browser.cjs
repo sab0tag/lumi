@@ -227,6 +227,8 @@ const url = 'https://lumi.test/';
       console.log('offline touch', await p.evaluate(() => [__lumi.P.z, __lumi.G.S.stage, navigator.onLine]));
       await refView('friend', 4, 5);
       await refView('final', 7, 14);
+      await refView('trail-slabs', 0, 4);
+      await refView('ridges', 3, 6, 1.5);
       await p.locator('#menu').tap();
       await p.locator('#again').tap();
       await p.locator('#again').tap();
