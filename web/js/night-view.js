@@ -3,6 +3,8 @@ import * as W from './night-world.js';
 import { rng, smooth } from './world.js';
 import { halo, mat, canvasTex } from './gfx.js';
 import { sky } from './scenery.js';
+import { species } from './biome.js';
+import * as Lush from './lush.js';
 
 const patterns = [
   [
@@ -37,8 +39,44 @@ const patterns = [
   ],
 ];
 
-export function buildNight(scene, { calm }) {
+// Night garden: the same instanced grass, bushes, rocks, flowers, mushrooms and trees as the lake, in a cold palette.
+export function wild() {
+  return Lush.world(W, {
+    seed: 58,
+    trees: species(
+      W.TREES,
+      [
+        ['oak', 0.5, 0.92],
+        ['wisteria', 0.34, 1.05],
+        ['gold', 0.16, 0.9],
+      ],
+      { seed: 8 },
+    ),
+    pathDist: (x, z) => Math.abs(x - W.trail(z)) - 1.15,
+    rimD: (x, z) => 55 - Math.hypot(x, z),
+    keep: [[W.GATE.x, W.GATE.z, 4], ...W.stops.map((g) => [g.x, g.z, 2.2]), [W.TREE.x, W.TREE.z, 8]],
+    count: { bushes: 70, rocks: 110, ferns: 90 },
+    MUSHROOMS: Array.from({ length: 16 }, (_, i) => {
+      const z = 40 - i * 5.1,
+        side = i % 2 ? 1 : -1,
+        x = W.trail(z) + side * (3 + ((i * 7) % 5) * 0.7);
+      return { x, z, y: W.terrainRaw(x, z), r: 0.22 + ((i * 13) % 10) * 0.045, h: 0.35 + ((i * 5) % 4) * 0.12 };
+    }),
+    PETALS: [3, 5, 2, 0],
+    FLOWERS: { all: 620, dense: 700, R: 52 },
+    LEAFY: 0.7,
+    CROWNS: {
+      oak: { lo: '#1d3f5e', hi: '#6c78c8' },
+      wisteria: { lo: '#2b3d78', hi: '#9a86e0' },
+      gold: { lo: '#244f55', hi: '#78c3b4' },
+    },
+    grassTone: Lush.toned('#2a4a76', 0.5, '#4c4590'),
+  });
+}
+
+export function buildNight(scene, { calm, Q, G }) {
   sky(scene);
+  const lush = Lush.grow(scene, wild(), G, Q, { land: false, sky: 'own', clouds: false, fall: false, peaks: 0.02 });
   const rnd = rng(606),
     ball = new T.SphereGeometry(1, 12, 9),
     gem = new T.OctahedronGeometry();
@@ -76,22 +114,12 @@ export function buildNight(scene, { calm }) {
     return m;
   }
   const ground = new T.RingGeometry(0, 56, 160, 90).rotateX(-Math.PI / 2);
-  const pos = ground.attributes.position,
-    colors = [];
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i),
-      z = pos.getZ(i),
-      h = W.terrainRaw(x, z);
-    pos.setY(i, h);
-    colors.push(
-      ...new T.Color(0x18294f)
-        .lerp(new T.Color(0x493872), 0.38 + 0.23 * Math.sin(x * 0.6 + z * 0.28) + h / 30)
-        .toArray(),
-    );
-  }
-  ground.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  const pos = ground.attributes.position;
+  for (let i = 0; i < pos.count; i++) pos.setY(i, W.terrainRaw(pos.getX(i), pos.getZ(i)));
+  ground.computeVertexNormals();
+  // The lake's ground shader: splat map gravel path with a darkened rim at the grass seam, noise-broken tint.
   const land = mesh(ground, 0xffffff, 0, 0, 0, scene, { castShadow: false, receiveShadow: true });
-  land.material = mat({ std: true, rough: 0.95, alive: true });
+  land.material = mat({ std: true, vc: false, detail: 'ground', rough: 0.95 });
   mesh(new T.CircleGeometry(10, 64).rotateX(-Math.PI / 2), 0x101933, -18, W.POND.now, -8, scene, {
     receiveShadow: true,
   });
@@ -103,7 +131,7 @@ export function buildNight(scene, { calm }) {
   ];
   RIDGE.forEach(([radius, tone, n, size], layer) =>
     batch(
-      gem,
+      ball,
       n,
       (i) => {
         const a = ((i + rnd() * 0.7) / n) * Math.PI * 2,
@@ -115,9 +143,9 @@ export function buildNight(scene, { calm }) {
           x,
           W.terrainRaw(x, z) - 2,
           z,
-          (3 + rnd() * 3.5) * size,
-          (4 + crest * 9 + rnd() * 5) * gap * (1 + layer * 0.35),
-          (3 + rnd() * 2) * size,
+          (4 + rnd() * 3.5) * size,
+          (3 + crest * 5 + rnd() * 3) * gap * (1 + layer * 0.35),
+          (4 + rnd() * 2) * size,
           new T.Color(tone).offsetHSL(0, 0, rnd() * 0.03 - 0.015),
           rnd() * 0.3 - 0.15,
           rnd() * 3,
@@ -148,79 +176,49 @@ export function buildNight(scene, { calm }) {
     band.renderOrder = -1;
     scene.add(band);
   });
-  // Trail: irregular slabs sunk into the ground, each with a dark rim that fakes edge occlusion.
-  const slab = new T.CylinderGeometry(1, 1.06, 0.11, 7),
-    rim = new T.CylinderGeometry(1, 1, 0.05, 7);
-  const slabAt = (i) => {
-    const z = 48 - i,
-      k = rnd();
-    return [
-      W.trail(z) + (rnd() - 0.5) * 0.5,
-      0.05,
-      z,
-      1.05 + rnd() * 0.45,
-      1,
-      0.42 + rnd() * 0.1,
-      0x38456f,
-      0,
-      rnd() * 0.5 - 0.25,
-      k,
-    ];
-  };
-  const slabs = Array.from({ length: 88 }, (_, i) => slabAt(i));
+  // Trail edge: low boulders half-buried along the border plus sparse cold glints (moss, fireflies) that wake up near the player.
+  const edgeRock = Lush.boulder(0.34, 3).scale(1, 0.62, 1);
   batch(
-    rim,
-    88,
+    edgeRock,
+    90,
     (i) => {
-      const [x, y, z, w, , d, , , ry] = slabs[i];
-      return [x, 0.025, z, w * 1.1, 1, d * 1.18, 0x0a1226, 0, ry];
+      const z = 46 - i * 0.95,
+        side = i % 2 ? 1 : -1,
+        x = W.trail(z) + side * (1.3 + rnd() * 0.5),
+        s = 0.7 + rnd() * 0.7;
+      return [
+        x,
+        W.terrainRaw(x, z) - 0.04,
+        z,
+        s,
+        s * (0.8 + rnd() * 0.4),
+        s,
+        [0x6a7aa8, 0x7e82b4, 0x5c6c92][i % 3],
+        rnd() * 0.3 - 0.15,
+        rnd() * 6.28,
+      ];
     },
     scene,
-    lit(),
-    { castShadow: false, receiveShadow: true },
+    lit({ std: true, detail: 'rock', rough: 0.9 }),
   );
-  const stones = batch(slab, 88, (i) => slabs[i], scene, lit({ glow: 0x06181c }), {
-    castShadow: false,
-    receiveShadow: true,
-  });
-  const flowers = batch(
+  const glints = batch(
     ball,
-    480,
+    160,
     (i) => {
-      const z = 44 - rnd() * 83,
-        x = W.trail(z) + (i % 2 ? 1 : -1) * (2 + rnd() ** 2 * 10);
-      const r = 0.05 + rnd() * 0.16;
-      return [x, W.terrainRaw(x, z) + r * 0.9, z, r, r * 1.65, r, 0xb28dff, rnd() - 0.5];
+      const z = 46 - rnd() * 94,
+        x = W.trail(z) + (i % 2 ? 1 : -1) * (1.35 + rnd() * 1.4),
+        r = 0.035 + rnd() * 0.05;
+      return [x, W.terrainRaw(x, z) + 0.1 + rnd() * 0.25, z, r, r, r, 0x6ec7d8];
     },
     scene,
-    lit({ glow: 0x241238 }),
+    lit({ glow: 0x1b4f58 }),
     { castShadow: false, receiveShadow: false },
   );
-  batch(new T.CylinderGeometry(0.045, 0.1, 0.55), 80, (i) => {
-    const z = 42 - i,
-      x = W.trail(z) + (i % 2 ? 1 : -1) * 2.3;
-    return [x, W.terrainRaw(x, z) + 0.2, z, 1, 1, 1, 0x97aed5];
-  });
-  const caps = batch(
-    new T.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2),
-    80,
-    (i) => {
-      const z = 42 - i;
-      const x = W.trail(z) + (i % 2 ? 1 : -1) * 2.3;
-      return [x, W.terrainRaw(x, z) + 0.43, z, 0.35, 0.24, 0.35, 0x68cadd];
-    },
-    scene,
-    lit({ glow: 0x0b2a2c }),
-  );
-  const reactive = [
-    [stones, 0x38456f, 0x86ffea],
-    [caps, 0x65b6da, 0xffeeaa],
-    [flowers, 0x8059bd, 0xffadf5],
-  ].map(([m, a, b]) => ({
+  const reactive = [[glints, 0x4f9fb4, 0xffeeaa]].map(([m, a, b]) => ({
     m,
     base: new T.Color(a),
     bright: new T.Color(b),
-    vary: Float32Array.from({ length: m.count }, () => 0.82 + rnd() * 0.36),
+    vary: Float32Array.from({ length: m.count }, () => 0.7 + rnd() * 0.6),
   }));
   const tree = new T.Group();
   scene.add(tree);
@@ -240,16 +238,31 @@ export function buildNight(scene, { calm }) {
     },
     tree,
   );
+  // Crown: overlapping clusters in three tones with a cold rim, so it reads as foliage and not a black blob.
   const leaves = batch(
     ball,
-    140,
+    220,
     (i) => {
-      const a = i * 2.4,
-        r = rnd() * 4.8;
-      return [Math.cos(a) * r, 10 - r * 0.7 + rnd() * 2, Math.sin(a) * r, 1, 1.2, 1, 0xeafaff, rnd() - 0.5];
+      const c = i % 5,
+        cx = [0, 2.6, -2.6, 1.2, -1.2][c],
+        cz = [0, 1, -1.3, -2.4, 2.2][c],
+        a = i * 2.4,
+        r = rnd() * 3.2,
+        s = 0.9 + rnd() * 0.9;
+      return [
+        cx + Math.cos(a) * r,
+        10.2 - r * 0.45 + (c % 3) * 0.7 + rnd() * 1.6,
+        cz + Math.sin(a) * r,
+        s,
+        s * 0.85,
+        s,
+        [0xa6c4ff, 0xc9b4ff, 0x9fe0e6][(i * 7) % 3],
+        rnd() - 0.5,
+        rnd() * 3,
+      ];
     },
     tree,
-    lit(),
+    lit({ rim: 1, glow: 0x14303c }),
   );
   const moon = glow(tree, 0, 8, 0, 17, 0x79ffee);
   // Star marker: dense core, thin cross rays and a short falloff instead of a wide cotton halo.
@@ -289,7 +302,10 @@ export function buildNight(scene, { calm }) {
     group.position.set(g.x, 3.6, g.z);
     scene.add(group);
     const path = points.map(([x, y]) => new T.Vector3(x, y, 0));
-    const line = new T.Line(new T.BufferGeometry().setFromPoints(path), new T.LineBasicMaterial({ color: 0xffefac }));
+    const line = new T.Line(
+      new T.BufferGeometry().setFromPoints(path),
+      new T.LineBasicMaterial({ color: 0xffefac, transparent: true, opacity: 0.4, depthWrite: false }),
+    );
     group.add(line);
     for (const [x, y] of points) {
       const star = new T.Sprite(starMat);
@@ -380,23 +396,11 @@ export function buildNight(scene, { calm }) {
     return m;
   }
   blob(W.TREE.x, W.TREE.z, 9);
-  const post = new T.InstancedMesh(blobGeo, blobMat(), 80),
-    bo = new T.Object3D();
-  for (let i = 0; i < 80; i++) {
-    const z = 42 - i,
-      x = W.trail(z) + (i % 2 ? 1 : -1) * 2.3;
-    bo.position.set(x, W.terrainRaw(x, z) + 0.05, z);
-    bo.scale.setScalar(1.1);
-    bo.updateMatrix();
-    post.setMatrixAt(i, bo.matrix);
-  }
-  post.renderOrder = 1;
-  scene.add(post);
   friends.forEach((f) => {
     f.shadow = blob(f.root.position.x, f.root.position.z, 2.6);
   });
-  const ring = mesh(new T.RingGeometry(2, 2.2, 48).rotateX(-Math.PI / 2), 0xffdc88, 0, 0, 0, scene, {});
-  ring.material = new T.MeshBasicMaterial({ color: 0xffdc88 });
+  const ring = mesh(new T.RingGeometry(2.05, 2.1, 64).rotateX(-Math.PI / 2), 0xffdc88, 0, 0, 0, scene, {});
+  ring.material = new T.MeshBasicMaterial({ color: 0xffdc88, transparent: true, opacity: 0.28, depthWrite: false });
   const beacon = glow(scene, 0, 0, 0, 3, 0xffd766);
   const aurora = new T.Mesh(
     new T.CylinderGeometry(89, 89, 36, 96, 1, true),
@@ -462,8 +466,8 @@ export function buildNight(scene, { calm }) {
       moon.visible = stage >= 4;
       if (stage !== leafStage) {
         leafStage = stage;
-        leaves.material.color.set(stage >= 4 ? 0xffffff : 0x999abe);
-        leaves.material.userData.glow.value.set(stage >= 4 ? 0x1c3a40 : 0);
+        leaves.material.color.set(stage >= 4 ? 0xffffff : 0xbcc0e6);
+        leaves.material.userData.glow.value.set(stage >= 4 ? 0x24505a : 0x14303c);
       }
       friends.forEach(({ root, eyes, wings, light, shadow }, i) => {
         const helped = stage > 4 + i;
@@ -489,7 +493,7 @@ export function buildNight(scene, { calm }) {
           const x = xz[2 * i],
             z = xz[2 * i + 1],
             d2 = (P.x - x) ** 2 + (P.z - z) ** 2;
-          const on = G.done || (stage >= 6 && Math.abs(z + 20) < 4) || (stage >= 5 && z < -10 && m === caps);
+          const on = G.done || (stage >= 6 && Math.abs(z + 20) < 4) || (stage >= 5 && z < -10);
           m.setColorAt(
             i,
             color

@@ -1,7 +1,7 @@
 // Гра без мережі. Поки мережа є, файли завжди свіжі з сервера; коли її немає — із запасу на пристрої.
 // Перелік між позначками складає `npm run offline`; без нього тести не пройдуть.
 /* files:start */
-const VERSION = '2c3e296d6656';
+const VERSION = 'b4fa9735864f';
 const INTEGRITY = {
  "assets/beasts-lo.glb": "sha256-00EtO70O6rUJcr6CLYyRMwnpUdNPaHe0h/vhQpk0oyk=",
  "assets/beasts.glb": "sha256-JkXT9H1HnRmi726FaM4sN/VvagwmqQqBcYqqa6bbt8s=",
@@ -77,7 +77,7 @@ const INTEGRITY = {
  "js/beast-shapes.js": "sha256-iJfwrInfxk87JeFoq69tramtJ9aax3BR04DVzWatf6I=",
  "js/beasts.js": "sha256-d1tvfPKTcpdUJRdmeRdhd3NjtUrKW/ReLAdgJSsiFZg=",
  "js/biome.js": "sha256-hKrQ36C9jXCdYNLbcTsdodqD+E++KtG3MtPwGsHrCYE=",
- "js/bunny.js": "sha256-kPzGSTgGO8T5i+vdkMP/tViyyrsbTHPWq7shq8luk3g=",
+ "js/bunny.js": "sha256-wmgyS2RvJwQnX62oh8DRdm6xFowszFZtOfPm3KT2s4s=",
  "js/camera.js": "sha256-48nejPNe1UJ3qsaTuo3vYCU4rVbKnaj2n2vaaITkR6s=",
  "js/catalog.js": "sha256-+wfuEwQNlOwoSDLb0cYOHXe/rWma6ZpJQT97+owuJNU=",
  "js/chapter-view.js": "sha256-A6d/0hPSdXceBwCvfBvvatFdNU5kTNaB2jF3+sU2AKo=",
@@ -118,11 +118,11 @@ const INTEGRITY = {
  "js/memories.js": "sha256-4mneVEcldg9d6LQQuMoeQOGtupB28pB8SEqE7JanW5w=",
  "js/mission.js": "sha256-PiO1IpVhf4ZywjaY7hJkvDQx+SrlFAX7mcKQc931tHE=",
  "js/nature.js": "sha256-UGxfRGBf+nM+DEX1mtL+upcoAJ6NetB4WNzBCpYaFiE=",
- "js/night-main.js": "sha256-xhqZynIgjR0p0SO88UqaCS4TPeiwmzOJszX1u5RqQDs=",
- "js/night-view.js": "sha256-2/sdJ79rA2WaJ8F+x1Ydpo8h7h+5L6M2zouby7E4hyM=",
- "js/night-world.js": "sha256-k/zeOSsu9E4CSfLdppO/NOKD05cy9Q1nXVQOaRmxUms=",
+ "js/night-main.js": "sha256-S/VH0wSNMsFhhwqsU+B/MnJ/KJGKgS+zIT+Mpgcef5M=",
+ "js/night-view.js": "sha256-zx+paIkymOd3956oHfDkjzV4gU+FwiEQpsF88kSoSAs=",
+ "js/night-world.js": "sha256-JPbm1fpqcQ7qO5giUS5Q4UlZKdqqIFJ6b0Yw2yWsRTA=",
  "js/night.js": "sha256-7ByUGMFffXXYPfQSzr0jauahU73UmnxpCTjqeyoCZn0=",
- "js/offline.js": "sha256-sqVI7Vktk+T9p4aN26d/ceStfHxM2nXQUTgrK3+WTUs=",
+ "js/offline.js": "sha256-NA+MBgp/uEcNpbiSZow2UZ2jIC6ntEWfi257QEqLnT0=",
  "js/places.js": "sha256-74o4q1sWxHQsmNjG66YUmheflEjVU4yvkVTQC3j8oKc=",
  "js/player.js": "sha256-Y6n0OCvWzTp8N9VJiZxpG7abletZRmtZd4b2GDt0L4I=",
  "js/post.js": "sha256-v4xiKoiNh12Iqe9hY4gP8mBU14mArRJXxcfHQj1QVBg=",
