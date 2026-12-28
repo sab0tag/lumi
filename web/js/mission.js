@@ -1,6 +1,7 @@
 // Коли мапу пройдено. «Історія» веде до фіналу, «усе знайдено» — для тих, хто любить шукати. Мапа ніколи не зачиняється. Чиста логіка.
 import * as W from './world.js';
 import * as Forest from './forest-world.js';
+import * as Isles from './isles-world.js';
 import * as Village from './village-world.js';
 import * as Lk from './lake-world.js';
 import { voicesHome, organDone } from './forest.js';
@@ -16,7 +17,6 @@ export const FOREST = { id: 'forest', name: 'Ліс забутих голосі�
   { label: 'Дзвіночки', need: Forest.BELLS.length, have: (S) => S.bells.filter(Boolean).length },
   { label: 'Спогади', need: Forest.MEMORIES.length, have: (S) => S.memories.filter(Boolean).length },
 ] };
-/** Четверта й п'ята мапи — теж макети: лише історія. */
 export const LAKE = {
   id: 'lake', name: 'Озеро спогадів', story: [{ label: 'Друзі, яким повернули речі', need: Lk.FRIENDS.length, have: (S) => S.got.filter(Boolean).length }, { label: 'Арка', need: 1, have: (S) => (S.done ? 1 : 0) }],
   extra: [{ label: 'Мушлі', need: Lk.SHELLS.length, have: (S) => S.shells.filter(Boolean).length }, { label: 'Спогади', need: Lk.MEMORIES.length, have: (S) => S.memories.filter(Boolean).length }],
@@ -25,7 +25,10 @@ export const VILLAGE = { id: 'village', name: 'Селище згаслих лі�
   { label: 'Вогники', need: Village.LIGHTS.length, have: (S) => S.lights.filter(Boolean).length },
   { label: 'Спогади', need: Village.MEMORIES.length, have: (S) => S.memories.filter(Boolean).length },
 ] };
-export const ISLES = { id: 'isles', name: 'Архіпелаг вітрів', story: [{ label: 'Вітряки', need: 3, have: (S) => S.mills.filter(Boolean).length }, { label: 'Арка вітрів', need: 1, have: (S) => (S.arch ? 1 : 0) }], extra: [] };
+export const ISLES = { id: 'isles', name: 'Архіпелаг вітрів', story: [{ label: 'Вітряки', need: 3, have: (S) => S.mills.filter(Boolean).length }, { label: 'Арка вітрів', need: 1, have: (S) => (S.arch ? 1 : 0) }], extra: [
+  { label: 'Пір’їни', need: Isles.FEATHERS.length, have: (S) => S.feathers.filter(Boolean).length },
+  { label: 'Спогади', need: Isles.MEMORIES.length, have: (S) => S.memories.filter(Boolean).length },
+] };
 export const rows = (S, list) => list.map(({ label, need, have }) => { const n = Math.min(need, have(S)); return { label, need, have: n, done: n === need }; });
 export const storyDone = (S, M = VALLEY) => rows(S, M.story).every((r) => r.done);
 export const allFound = (S, M = VALLEY) => M.extra.length > 0 && storyDone(S, M) && rows(S, M.extra).every((r) => r.done);
