@@ -1,7 +1,7 @@
 import * as T from 'three';
 import * as W from './night-world.js';
 import { rng, smooth } from './world.js';
-import { halo, mat } from './gfx.js';
+import { halo, mat, canvasTex } from './gfx.js';
 import { sky } from './scenery.js';
 
 const patterns = [
@@ -64,10 +64,10 @@ export function buildNight(scene, { calm }) {
     Object.assign(m, shade);
     const o = new T.Object3D();
     for (let i = 0; i < count; i++) {
-      const [x, y, z, w, h, d, color, tilt = 0] = place(i);
+      const [x, y, z, w, h, d, color, tilt = 0, ry = 0] = place(i);
       o.position.set(x, y, z);
       o.scale.set(w, h, d);
-      o.rotation.z = tilt;
+      o.rotation.set(0, ry, tilt);
       o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
       m.setColorAt(i, new T.Color(color));
@@ -95,41 +95,94 @@ export function buildNight(scene, { calm }) {
   mesh(new T.CircleGeometry(10, 64).rotateX(-Math.PI / 2), 0x101933, -18, W.POND.now, -8, scene, {
     receiveShadow: true,
   });
+  // Three ridge layers: nearer ones are darker and sharper, farther ones lift toward the mist colour.
+  const RIDGE = [
+    [47, 0x241f52, 80, 1.1],
+    [59, 0x34306c, 96, 1.5],
+    [73, 0x4a4888, 112, 2],
+  ];
+  RIDGE.forEach(([radius, tone, n, size], layer) =>
+    batch(
+      gem,
+      n,
+      (i) => {
+        const a = ((i + rnd() * 0.7) / n) * Math.PI * 2,
+          x = radius * Math.cos(a),
+          z = radius * Math.sin(a),
+          crest = 0.55 + 0.45 * Math.sin(a * 3 + layer * 1.7) * Math.sin(a * 5 - layer),
+          gap = Math.abs(x) < 9 ? 0.45 : 1;
+        return [
+          x,
+          W.terrainRaw(x, z) - 2,
+          z,
+          (3 + rnd() * 3.5) * size,
+          (4 + crest * 9 + rnd() * 5) * gap * (1 + layer * 0.35),
+          (3 + rnd() * 2) * size,
+          new T.Color(tone).offsetHSL(0, 0, rnd() * 0.03 - 0.015),
+          rnd() * 0.3 - 0.15,
+          rnd() * 3,
+        ];
+      },
+      scene,
+      lit(),
+      { castShadow: false, receiveShadow: true },
+    ),
+  );
+  // Soft mist bands between the ridge layers separate the planes.
+  [53, 66].forEach((radius, k) => {
+    const band = new T.Mesh(
+      new T.CylinderGeometry(radius, radius, 12, 64, 1, true),
+      new T.ShaderMaterial({
+        side: T.BackSide,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        uniforms: { c: { value: new T.Color(0x4a4590) }, k: { value: 0.34 - k * 0.06 } },
+        vertexShader:
+          'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        fragmentShader:
+          'varying vec2 v;uniform vec3 c;uniform float k;void main(){gl_FragColor=vec4(c,k*pow(1.-v.y,1.6)*smoothstep(0.,.08,v.y));}',
+      }),
+    );
+    band.position.y = 4;
+    band.renderOrder = -1;
+    scene.add(band);
+  });
+  // Trail: irregular slabs sunk into the ground, each with a dark rim that fakes edge occlusion.
+  const slab = new T.CylinderGeometry(1, 1.06, 0.11, 7),
+    rim = new T.CylinderGeometry(1, 1, 0.05, 7);
+  const slabAt = (i) => {
+    const z = 48 - i,
+      k = rnd();
+    return [
+      W.trail(z) + (rnd() - 0.5) * 0.5,
+      0.05,
+      z,
+      1.05 + rnd() * 0.45,
+      1,
+      0.42 + rnd() * 0.1,
+      0x38456f,
+      0,
+      rnd() * 0.5 - 0.25,
+      k,
+    ];
+  };
+  const slabs = Array.from({ length: 88 }, (_, i) => slabAt(i));
   batch(
-    gem,
-    240,
+    rim,
+    88,
     (i) => {
-      const a = i * 2.4,
-        r = 32 + rnd() * 18,
-        x = r * Math.cos(a),
-        z = r * Math.sin(a);
-      if (Math.abs(x) < 10) return [x, -30, z, 1, 1, 1, 0x35336b];
-      return [
-        x,
-        W.terrainRaw(x, z) - 2,
-        z,
-        2 + rnd() * 4,
-        4 + rnd() * 14,
-        3,
-        [0x35336b, 0x504486, 0x245482][i % 3],
-        rnd() * 0.5 - 0.25,
-      ];
+      const [x, y, z, w, , d, , , ry] = slabs[i];
+      return [x, 0.025, z, w * 1.1, 1, d * 1.18, 0x0a1226, 0, ry];
     },
     scene,
     lit(),
     { castShadow: false, receiveShadow: true },
   );
-  const stones = batch(
-    new T.CircleGeometry(1, 18).rotateX(-Math.PI / 2),
-    88,
-    (i) => {
-      const z = 48 - i;
-      return [W.trail(z), 0.04, z, 1.65 + rnd() * 0.3, 1, 0.49, 0x506da6];
-    },
-    scene,
-    lit({ glow: 0x0b2a2c }),
-    { castShadow: false, receiveShadow: true },
-  );
+  const stones = batch(slab, 88, (i) => slabs[i], scene, lit({ glow: 0x06181c }), {
+    castShadow: false,
+    receiveShadow: true,
+  });
   const flowers = batch(
     ball,
     480,
@@ -137,31 +190,38 @@ export function buildNight(scene, { calm }) {
       const z = 44 - rnd() * 83,
         x = W.trail(z) + (i % 2 ? 1 : -1) * (2 + rnd() ** 2 * 10);
       const r = 0.05 + rnd() * 0.16;
-      return [x, W.terrainRaw(x, z) + 0.16, z, r, r * 1.65, r, 0xb28dff, rnd() - 0.5];
+      return [x, W.terrainRaw(x, z) + r * 0.9, z, r, r * 1.65, r, 0xb28dff, rnd() - 0.5];
     },
     scene,
     lit({ glow: 0x241238 }),
     { castShadow: false, receiveShadow: false },
   );
   batch(new T.CylinderGeometry(0.045, 0.1, 0.55), 80, (i) => {
-    const z = 42 - i;
-    return [W.trail(z) + (i % 2 ? 1 : -1) * 2.3, 0.27, z, 1, 1, 1, 0x97aed5];
+    const z = 42 - i,
+      x = W.trail(z) + (i % 2 ? 1 : -1) * 2.3;
+    return [x, W.terrainRaw(x, z) + 0.2, z, 1, 1, 1, 0x97aed5];
   });
   const caps = batch(
     new T.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2),
     80,
     (i) => {
       const z = 42 - i;
-      return [W.trail(z) + (i % 2 ? 1 : -1) * 2.3, 0.48, z, 0.35, 0.24, 0.35, 0x68cadd];
+      const x = W.trail(z) + (i % 2 ? 1 : -1) * 2.3;
+      return [x, W.terrainRaw(x, z) + 0.43, z, 0.35, 0.24, 0.35, 0x68cadd];
     },
     scene,
     lit({ glow: 0x0b2a2c }),
   );
   const reactive = [
-    [stones, 0x506da6, 0x86ffea],
+    [stones, 0x38456f, 0x86ffea],
     [caps, 0x65b6da, 0xffeeaa],
     [flowers, 0x8059bd, 0xffadf5],
-  ].map(([m, a, b]) => ({ m, base: new T.Color(a), bright: new T.Color(b) }));
+  ].map(([m, a, b]) => ({
+    m,
+    base: new T.Color(a),
+    bright: new T.Color(b),
+    vary: Float32Array.from({ length: m.count }, () => 0.82 + rnd() * 0.36),
+  }));
   const tree = new T.Group();
   scene.add(tree);
   tree.position.set(W.TREE.x, 0, W.TREE.z);
@@ -192,6 +252,37 @@ export function buildNight(scene, { calm }) {
     lit(),
   );
   const moon = glow(tree, 0, 8, 0, 17, 0x79ffee);
+  // Star marker: dense core, thin cross rays and a short falloff instead of a wide cotton halo.
+  const starMat = new T.SpriteMaterial({
+      map: canvasTex(64, (g, s) => {
+        const c = s / 2,
+          r = g.createRadialGradient(c, c, 0, c, c, c * 0.5);
+        r.addColorStop(0, 'rgba(255,255,255,1)');
+        r.addColorStop(0.25, 'rgba(255,240,190,.75)');
+        r.addColorStop(1, 'rgba(255,220,150,0)');
+        g.fillStyle = r;
+        g.fillRect(0, 0, s, s);
+        for (const [x0, y0, x1, y1] of [
+          [0, c, s, c],
+          [c, 0, c, s],
+        ]) {
+          const l = g.createLinearGradient(x0, y0, x1, y1);
+          l.addColorStop(0, 'rgba(255,240,190,0)');
+          l.addColorStop(0.5, 'rgba(255,248,215,.85)');
+          l.addColorStop(1, 'rgba(255,240,190,0)');
+          g.strokeStyle = l;
+          g.lineWidth = 1.4;
+          g.beginPath();
+          g.moveTo(x0, y0);
+          g.lineTo(x1, y1);
+          g.stroke();
+        }
+      }),
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+    }),
+    coreMat = new T.MeshBasicMaterial({ color: 0xfffbe6 });
   const signs = patterns.map((points, k) => {
     const group = new T.Group(),
       g = W.stops[k];
@@ -200,14 +291,16 @@ export function buildNight(scene, { calm }) {
     const path = points.map(([x, y]) => new T.Vector3(x, y, 0));
     const line = new T.Line(new T.BufferGeometry().setFromPoints(path), new T.LineBasicMaterial({ color: 0xffefac }));
     group.add(line);
-    batch(
-      gem,
-      points.length,
-      (i) => [points[i][0], points[i][1], 0, 0.17, 0.27, 0.17, 0xfff6cd],
-      group,
-      new T.MeshBasicMaterial(),
-      {},
-    );
+    for (const [x, y] of points) {
+      const star = new T.Sprite(starMat);
+      star.position.set(x, y, 0);
+      star.scale.setScalar(0.9);
+      group.add(star);
+      const core = new T.Mesh(ball, coreMat);
+      core.position.set(x, y, 0);
+      core.scale.setScalar(0.07);
+      group.add(core);
+    }
     glow(group, 0, 0, 0, 6, 0x9073ff);
     return { group, line };
   });
@@ -391,7 +484,7 @@ export function buildNight(scene, { calm }) {
       lastKey = key;
       lastX = P.x;
       lastZ = P.z;
-      for (const { m, base, bright, xz } of reactive) {
+      for (const { m, base, bright, xz, vary } of reactive) {
         for (let i = 0; i < m.count; i++) {
           const x = xz[2 * i],
             z = xz[2 * i + 1],
@@ -399,7 +492,10 @@ export function buildNight(scene, { calm }) {
           const on = G.done || (stage >= 6 && Math.abs(z + 20) < 4) || (stage >= 5 && z < -10 && m === caps);
           m.setColorAt(
             i,
-            color.copy(base).lerp(bright, Math.max(on ? 0.65 : 0, d2 < 36 ? smooth(6, 1, Math.sqrt(d2)) : 0)),
+            color
+              .copy(base)
+              .multiplyScalar(vary[i])
+              .lerp(bright, Math.max(on ? 0.65 : 0, d2 < 36 ? smooth(6, 1, Math.sqrt(d2)) : 0)),
           );
         }
         m.instanceColor.needsUpdate = true;
