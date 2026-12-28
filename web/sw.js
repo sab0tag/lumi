@@ -1,7 +1,7 @@
 // Гра без мережі. Поки мережа є, файли завжди свіжі з сервера; коли її немає — із запасу на пристрої.
 // Перелік між позначками складає `npm run offline`; без нього тести не пройдуть.
 /* files:start */
-const VERSION = 'a6c25e9a9c56';
+const VERSION = 'e95f537cf1be';
 const INTEGRITY = {
  "assets/beasts-lo.glb": "sha256-00EtO70O6rUJcr6CLYyRMwnpUdNPaHe0h/vhQpk0oyk=",
  "assets/beasts.glb": "sha256-JkXT9H1HnRmi726FaM4sN/VvagwmqQqBcYqqa6bbt8s=",
@@ -115,10 +115,10 @@ const INTEGRITY = {
  "js/lush.js": "sha256-jHBsAhmufiBNo/tRp65WMafxp0hKZXsFAXqZKgHxlSI=",
  "js/main.js": "sha256-SsPhZ2K90wEKlxxEjvFdcCsKP1n4KA/TeI7ZZawJpcQ=",
  "js/map-shell.js": "sha256-qc/H+oTgko74m0wnijndSRg3hoGVxe4jK1eCQXcNJUA=",
- "js/memories.js": "sha256-/btXQbzLiOlkB8w8I4KqFyj1sOm0yduJc34Ki1pd3KI=",
- "js/mission.js": "sha256-yi1W7MlgV6Pdpe2vxgZOQx/Jl+nSTlBCgXwygO9xZek=",
+ "js/memories.js": "sha256-9PqN+LhDePzAqWVQSdBmw5zs/rdsBQHLIWapYX4Jyq8=",
+ "js/mission.js": "sha256-lDoMIRrlN4KXFAVRXffN80n1jYksTm2OzsMwWPY7kdU=",
  "js/nature.js": "sha256-UGxfRGBf+nM+DEX1mtL+upcoAJ6NetB4WNzBCpYaFiE=",
- "js/offline.js": "sha256-vbIyxT9yOWmNhGvQirr8zbpKC/MqKw57C8AeBl3VRh0=",
+ "js/offline.js": "sha256-XH04+mL19dsxjAWAhdx7IKOXXKxnz4DXnzm8xWneSdA=",
  "js/places.js": "sha256-74o4q1sWxHQsmNjG66YUmheflEjVU4yvkVTQC3j8oKc=",
  "js/player.js": "sha256-Y6n0OCvWzTp8N9VJiZxpG7abletZRmtZd4b2GDt0L4I=",
  "js/post.js": "sha256-cNPLsNiVm8LUPCMcqWKlhGJ2TZaBrk08cXrzrnaulFc=",
@@ -141,10 +141,10 @@ const INTEGRITY = {
  "js/toys.js": "sha256-SIDQirIs7ni+FThzvLmLzniuKvnEu10rbPSvbU4EbZY=",
  "js/tree.js": "sha256-hgV9XIoNqK8CFX2LKOQpAdimqAWUyrmTKTcGngnuy2A=",
  "js/valley-view.js": "sha256-QnPDdW5u70IiVbbNUroAnUgscq45cIDptaMg18LBpss=",
- "js/village-main.js": "sha256-LxkBcY6p6Rhh8+t0PxrFebiRqJqAs43wikwtqxEjtlk=",
- "js/village-view.js": "sha256-OeTzwKTAvcwCHj6jRzmfwtPgMjryvmFV6WtjGAWHnxU=",
- "js/village-world.js": "sha256-nZLM/sqs+DaFFlGwnNXY1ZiZCN7wLqUpX9Y6GtTJxo4=",
- "js/village.js": "sha256-lmpPci81wMzs6XtypduhnadfNPr4UK/IWGEqQkJztIA=",
+ "js/village-main.js": "sha256-07CEhUdpO5t1BiovEu7L3QcdzFqqjchnRPFj4Td1KIE=",
+ "js/village-view.js": "sha256-6XLBgzb8vMzA2qoFwgCUj4PO0nljwHt18c2yNadFnLo=",
+ "js/village-world.js": "sha256-H1oak6ohemeFKl+FkXnxwbBPWQp9rhkArxBnDbzLPPk=",
+ "js/village.js": "sha256-AXhlJoK2YdT/zQVpcsDyEEgB7wvmkaQpVTmUFzhihHY=",
  "js/voice.js": "sha256-jOcgj98PW3GNT6wdp53jsciUpwddch5uIsBhE7SlgHI=",
  "js/water.js": "sha256-TPZrrHdDSvd1fg0caGqNQH7zk2Y9mb21thbc0d8DhaU=",
  "js/world.js": "sha256-542YDddigyVUirVI2p1OV3dxi2TtdfcQ/mcPk4cDbQY=",

@@ -1,6 +1,7 @@
 // Коли мапу пройдено. «Історія» веде до фіналу, «усе знайдено» — для тих, хто любить шукати. Мапа ніколи не зачиняється. Чиста логіка.
 import * as W from './world.js';
 import * as Forest from './forest-world.js';
+import * as Village from './village-world.js';
 import * as Lk from './lake-world.js';
 import { voicesHome, organDone } from './forest.js';
 import { homesLit, lanternLit } from './village.js';
@@ -20,7 +21,10 @@ export const LAKE = {
   id: 'lake', name: 'Озеро спогадів', story: [{ label: 'Друзі, яким повернули речі', need: Lk.FRIENDS.length, have: (S) => S.got.filter(Boolean).length }, { label: 'Арка', need: 1, have: (S) => (S.done ? 1 : 0) }],
   extra: [{ label: 'Мушлі', need: Lk.SHELLS.length, have: (S) => S.shells.filter(Boolean).length }, { label: 'Спогади', need: Lk.MEMORIES.length, have: (S) => S.memories.filter(Boolean).length }],
 };
-export const VILLAGE = { id: 'village', name: 'Селище згаслих ліхтарів', story: [{ label: 'Хатинки', need: 3, have: homesLit }, { label: 'Великий ліхтар', need: 1, have: (S) => (lanternLit(S) ? 1 : 0) }], extra: [] };
+export const VILLAGE = { id: 'village', name: 'Селище згаслих ліхтарів', story: [{ label: 'Хатинки', need: 3, have: homesLit }, { label: 'Великий ліхтар', need: 1, have: (S) => (lanternLit(S) ? 1 : 0) }], extra: [
+  { label: 'Вогники', need: Village.LIGHTS.length, have: (S) => S.lights.filter(Boolean).length },
+  { label: 'Спогади', need: Village.MEMORIES.length, have: (S) => S.memories.filter(Boolean).length },
+] };
 export const ISLES = { id: 'isles', name: 'Архіпелаг вітрів', story: [{ label: 'Вітряки', need: 3, have: (S) => S.mills.filter(Boolean).length }, { label: 'Арка вітрів', need: 1, have: (S) => (S.arch ? 1 : 0) }], extra: [] };
 export const rows = (S, list) => list.map(({ label, need, have }) => { const n = Math.min(need, have(S)); return { label, need, have: n, done: n === need }; });
 export const storyDone = (S, M = VALLEY) => rows(S, M.story).every((r) => r.done);
