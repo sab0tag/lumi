@@ -2,6 +2,7 @@ import * as W from './night-world.js';
 import { createNight, nightState } from './night.js';
 import { buildNight } from './night-view.js';
 import { runMap } from './map-shell.js';
+import { MODELS } from './lush.js';
 import { bell } from './audio.js';
 
 const hints = [
@@ -38,6 +39,7 @@ await runMap({
   read: nightState,
   create: createNight,
   build: buildNight,
+  models: MODELS,
   text: {
     first: 'Іди стежкою до сузір’я. Ти сам світишся!',
     back: 'Попереду світиться коло. Іди до нього.',

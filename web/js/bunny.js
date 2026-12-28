@@ -202,5 +202,5 @@ export function createPuff(i, layers = 0) {
   m.userData.fur = (n) => { fur.visible = n > 0; f.instanceCount = uLayers.value = Math.max(1, n); }; m.userData.fur(layers); return withRig(m, uRig);
 }
 export function createSpark() {
-  const uRig = rigUniform(), g = new THREE.Group(), m = withRig(new THREE.Mesh(puffGeo('#fff3c9', '#ffffff'), mat({ alive: true, glow: '#6e5326', rim: 0.6, vertex: RIG, uniforms: { uRig } })), uRig); m.scale.setScalar(0.42); m.position.y = -0.2; const h1 = halo('#ffdf9a', 2.6, 0.42), h2 = halo('#ffc56b', 1.2, 0.35); g.add(m, h1, h2); g.userData = { m, h1 }; return g;
+  const uRig = rigUniform(), g = new THREE.Group(), m = withRig(new THREE.Mesh(puffGeo('#fff3c9', '#ffffff'), mat({ alive: true, glow: '#6e5326', rim: 0.6, vertex: RIG, uniforms: { uRig } })), uRig); m.scale.setScalar(0.42); m.position.y = -0.2; const h1 = halo('#ffdf9a', 1.7, 0.26), h2 = halo('#ffd27a', 0.62, 0.6); g.add(m, h1, h2); g.userData = { m, h1 }; return g;
 }
