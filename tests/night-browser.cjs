@@ -6,25 +6,25 @@ const out = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'night-'));
 const url = 'https://lumi.test/';
 (async () => {
   console.log(out);
-  const browser = await chromium.launch({
+  const full = process.argv.includes('--full');
+  const mobile = process.argv.includes('--touch');
+  const launch = (offline) => chromium.launchPersistentContext(path.join(out, 'profile'), {
     executablePath: process.env.CHROME,
     args: [process.platform === 'darwin' ? '--use-angle=metal' : '--use-angle=swiftshader'],
+    offline,
+    viewport: mobile ? { width: 360, height: 640 } : { width: 960, height: 600 },
+    isMobile: mobile,
+    hasTouch: mobile,
   });
+  let c = await launch(false);
   try {
-    console.log(browser.version());
-    const full = process.argv.includes('--full');
-    const mobile = process.argv.includes('--touch');
-    const c = await browser.newContext(
-      mobile
-        ? { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true }
-        : { viewport: { width: 960, height: 600 } },
-    );
+    console.log(c.browser().version());
     await c.route('**/*', (r) => {
       const u = new URL(r.request().url());
       const file = path.join(__dirname, '../web', u.pathname);
       return u.origin + '/' === url && fs.existsSync(file) ? r.fulfill({ path: file }) : r.abort();
     });
-    const p = await c.newPage();
+    let p = c.pages()[0];
     p.setDefaultTimeout(18000);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
@@ -195,8 +195,14 @@ const url = 'https://lumi.test/';
     await shot('report');
     await p.locator('#world').click();
     await p.waitForSelector('li.done [data-id=night]');
-    await c.unrouteAll();
-    await c.setOffline(true);
+    await c.close();
+    c = await launch(true);
+    p = c.pages()[0];
+    p.setDefaultTimeout(30000);
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(url + 'atlas.html');
+    assert.ok(await p.evaluate(() => !navigator.onLine && !!navigator.serviceWorker.controller));
+    console.log('cold offline Chromium restart, SW controls atlas');
     await p.locator('[data-id=night]').click();
     await p.waitForFunction(() => window.__lumi?.on && __lumi.G.done);
     const restored = await p.evaluate(() => __lumi.G.S);
@@ -238,7 +244,7 @@ const url = 'https://lumi.test/';
     console.log('second tab reset survived stale pagehide');
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
+    await c.close();
   }
 })().catch((e) => {
   console.error(e);
