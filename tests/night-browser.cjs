@@ -269,17 +269,27 @@ const url = 'https://lumi.test/';
     }
     await p.waitForTimeout(1500);
     await shot('festival');
-    console.log(
-      'rAF',
-      await p.evaluate(() => {
-        const sorted = framesMs.slice().sort((a, b) => a - b);
-        return {
-          n: sorted.length,
-          p95: sorted[Math.floor(sorted.length * 0.95)],
-          quality: __lumi.level,
-        };
-      }),
-    );
+    const rAF = await p.evaluate(() => {
+      const sorted = framesMs.slice().sort((a, b) => a - b);
+      return {
+        n: sorted.length,
+        p95: sorted[Math.floor(sorted.length * 0.95)],
+        quality: __lumi.level,
+      };
+    });
+    console.log('rAF', rAF);
+    // Budget classes from docs/PERFORMANCE_BUDGET.md; only this headless runner was measured, devices were not.
+    const budget = (target, limit) => ({ target, p95LimitMs: limit, measured: null, status: 'not measured' });
+    const report = {
+      commit: require('child_process').execSync('git rev-parse HEAD').toString().trim(),
+      runner: { mobile, viewport: p.viewportSize(), browser: 'headless Chromium, not a target device', ...rAF },
+      classes: {
+        'Legacy GT 750M': budget('30 fps', 33.4),
+        'iPhone 13 / 13 Pro, Pixel 7': budget('60 fps, fallback 30', 16.7),
+        'M1 / M3 Pro / RTX 4060': budget('60 fps', 16.7),
+      },
+    };
+    fs.writeFileSync(path.join(out, 'p95-report.json'), JSON.stringify(report, null, 2));
     await p.waitForFunction(() => !__lumi.on);
     assert.equal(await p.locator('#pT').textContent(), 'Свято тихої ночі');
     await p.locator('#world').click();
