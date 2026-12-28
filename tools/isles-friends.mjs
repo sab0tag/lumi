@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 let chrome;
 const server = await serve(), url = server.url + 'map.html?m=isles';
 const dir = 'docs/1.2/isles-friends/';
-const init = `localStorage['lumi.lake.nest.v1']='[30,30]';
+const saved = `JSON.parse(JSON.parse(localStorage['lumi.isles.v2']).raw)`;
+const init = `localStorage['lumi.quality']='low';localStorage['lumi.lake.nest.v1']='[30,30]';
 localStorage['lumi.village.v1']=JSON.stringify({v:1,lit:[true,true,true,true],visits:1});`;
 async function start(extra='') {
   chrome = await launch();
   const p = await chrome.page(url,{w:960,h:600,init:init+extra});
   await p.until('window.__lumi && !go.disabled',30000).catch(async e=>{console.log(await p.eval('return [location.pathname,document.body.innerText]'));throw e});
-  await p.eval('go.click();__lumi.hold(true);__lumi.run(1/60)');
+  await p.eval('__lumi.hold(true);go.click();__lumi.run(1/60);if(!await (await import("./js/offline.js")).ready || !await __lumi.X.persist()) throw Error("offline/save")');
   return p;
 }
 async function shot(p,name) {
@@ -64,7 +65,7 @@ try {
     await shot(p,mode+i);
     const reply = await p.eval('return say.textContent');
     assert.ok(reply.startsWith(['Дракончик','Зграя','Сплюша','Сплюша'][i-1]));
-    assert.equal(await p.eval('return JSON.parse(localStorage["lumi.isles.v1"]).mills.filter(Boolean).length'), Math.min(i,3));
+    assert.equal(await p.eval(`if(!await __lumi.X.persist()) throw Error('save');return ${saved}.mills.filter(Boolean).length`), Math.min(i,3));
     assert.equal(result[4],Math.min(i,3));
     if(i===4) assert.deepEqual(result.slice(5,9),mode==='full'?[true,24,3,true]:[true,0,0,false]);
   }
@@ -87,21 +88,25 @@ try {
  await shot(old,'legacy');
  assert.deepEqual(await old.eval('return [__lumi.G.done,__lumi.G.request,__lumi.G.S.full]'),[true,null,false]);
  await old.eval(`menu.click();window.original=Storage.prototype.setItem;Storage.prototype.setItem=()=>{throw new DOMException('quota','QuotaExceededError')};again.click();again.click()`);
- assert.equal(await old.eval('return pP.textContent.includes("Не вдалося") && __lumi.G.done && JSON.parse(localStorage["lumi.isles.v1"]).arch'),true);
+ await old.until('!again.disabled');
+ assert.equal(await old.eval(`return pP.textContent.includes("Не вдалося") && __lumi.G.done && ${saved}.arch`),true);
  await old.shot(dir+'quota.jpg');
- await old.eval('Storage.prototype.setItem=original;again.click();__lumi.run(.1)');
+ await old.eval('Storage.prototype.setItem=original;again.click()');
+ await old.until('!again.disabled && __lumi.on');
+ await old.eval('__lumi.run(.1)');
  await shot(old,'replay');
  assert.deepEqual(await old.eval('return [__lumi.G.mills,localStorage["lumi.lake.nest.v1"],JSON.parse(localStorage["lumi.village.v1"]).lit]'),[0,'[30,30]',[true,true,true,true]]);
  await old.eval(`Storage.prototype.setItem=()=>{throw new DOMException('quota','QuotaExceededError')};window.fly=(${flight})(false);fly()`);
+ await old.until('say.textContent.includes("Не вдалося")');
  await shot(old,'retry');
- assert.deepEqual(await old.eval('return [__lumi.G.mills, JSON.parse(localStorage["lumi.isles.v1"]).mills[0]]'),[1,false]);
+ assert.deepEqual(await old.eval(`return [__lumi.G.mills, ${saved}.mills[0]]`),[1,false]);
  await old.eval('Storage.prototype.setItem=original;__lumi.run(9)');
- assert.equal(await old.eval('return JSON.parse(localStorage["lumi.isles.v1"]).mills[0]'),true);
+ await old.until(`${saved}.mills[0]`);
  console.log('retry saved, nest and village preserved');
  await old.close();
  const guest=await chrome.page(url,{init:init+"sessionStorage['lumi.guest.v1']='1'"});
  await guest.until('location.pathname==="/index.html"');
- assert.equal(await guest.eval('return localStorage.getItem("lumi.isles.v1")'),null);
+ assert.equal(await guest.eval('return localStorage.getItem("lumi.isles.v2")'),null);
  console.log('guest redirected',await guest.eval('return location.pathname'));
  await guest.close();
 } finally {await chrome?.close();server.close();}

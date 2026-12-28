@@ -64,7 +64,10 @@ const { chromium } = require('playwright'),
       if (mode === 'full') await shot('start');
       if (mode === 'legacy') {
         await pause();
-        log('legacy', JSON.stringify(await state()));
+        const prior = await state();
+        assert.deepEqual(prior.rings, [true, false, true]);
+        assert(prior.arch && prior.mills.every(Boolean) && !prior.full && !prior.feathers.some(Boolean));
+        log('legacy', JSON.stringify(prior));
         await shot('legacy');
         await p.evaluate(() => {
           window.orig = Storage.prototype.setItem;
@@ -166,6 +169,8 @@ const { chromium } = require('playwright'),
         await p.waitForFunction(() => !again.disabled);
         log(await p.innerText('#pP'));
         assert((await state()).arch);
+        assert(!(await state()).feathers.includes(1));
+        assert.match(await p.innerText('#pP'), /Не вдалося/);
         await p.evaluate(() => {
           Storage.prototype.setItem = window.orig;
           document.querySelector('#back').click();
@@ -178,6 +183,7 @@ const { chromium } = require('playwright'),
         continue;
       }
       assert(result.ended && !result.on);
+      assert((await state()).arch && (await state()).mills.every(Boolean));
       const s = await state();
       assert.equal(s.feathers.filter(Boolean).length, mode === 'full' ? 24 : 0);
       assert.equal(s.memories.filter(Boolean).length, mode === 'full' ? 3 : 0);
