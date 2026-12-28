@@ -61,6 +61,53 @@ const url = 'https://lumi.test/';
       await navigator.serviceWorker.ready;
     });
     await p.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    const noDebug = () =>
+      p.evaluate(() => ({
+        nodes: document.querySelectorAll('#lumi-debug, #lumi-debug-btn, #lumi-debug-css').length,
+        bus: typeof window.__lumiDebug,
+      }));
+    // Manual check of the Debug menu: node tests/night-browser.cjs --debug-menu [--touch]
+    if (process.argv.includes('--debug-menu')) {
+      await p.goto(night + '&from=atlas&debug');
+      await p.waitForFunction(() => window.__lumi?.on && window.__lumiDebug);
+      const rects = () =>
+        p.evaluate(() =>
+          Object.fromEntries(
+            ['top', 'sound', 'hear', 'menuB'].map((id) => {
+              const e = document.getElementById(id);
+              const r = e && !e.hidden ? e.getBoundingClientRect() : null;
+              return [id, r && [r.left, r.top, r.width, r.height].map(Math.round)];
+            }),
+          ),
+        );
+      await p.evaluate(() => window.__lumiDebug.open(false));
+      const closed = await rects();
+      await p.evaluate(() => window.__lumiDebug.open(true));
+      assert.deepEqual(await rects(), closed, 'opening the panel moves HUD boxes');
+      assert.equal(await p.locator('#lumi-debug').count(), 1);
+      await p.evaluate(() => {
+        const b = window.__lumiDebug;
+        b.set('body', 2);
+        b.set('fog', 0.01);
+        b.set('profile', 'low');
+        b.set('grid', true);
+      });
+      assert.deepEqual(
+        await p.evaluate(() => Object.keys(window.__lumiDebug.over).sort()),
+        ['body', 'fog', 'grid', 'profile'],
+      );
+      await p.getByRole('button', { name: 'Reset all' }).click();
+      assert.deepEqual(await p.evaluate(() => window.__lumiDebug.over), {}, 'Reset all keeps overrides');
+      assert.equal(await p.evaluate(() => localStorage.getItem('lumi.debug.preset')), null);
+      assert.equal(await p.evaluate(() => __lumi.level !== undefined && !!document.querySelector('#lumi-debug')), true);
+      await p.evaluate(() => window.__lumiDebug.set('grid', true));
+      await p.waitForTimeout(500);
+      await shot('debug-menu-grid');
+      await p.evaluate(() => window.__lumiDebug.reset());
+      assert.deepEqual(errors, []);
+      console.log('debug menu ok');
+      return;
+    }
     if (mobile) {
       // Reference frames: HUD boxes must not overlap and the picture must not be washed out.
       const refView = async (name, stage, dz, dx = 0) => {
@@ -147,6 +194,7 @@ const url = 'https://lumi.test/';
       );
       await p.goto(url + 'map.html?m=isles&from=atlas');
       await p.waitForFunction(() => window.__lumi?.on);
+      assert.deepEqual(await noDebug(), { nodes: 0, bus: 'undefined' }, 'debug menu leaked into the default run');
       await p.locator('#menu').tap();
       await p.getByText(/Далі: Країна/).tap();
       await p.waitForURL('**/map.html?m=night');
@@ -191,6 +239,7 @@ const url = 'https://lumi.test/';
     }
     await p.goto(url + 'map.html?m=isles&from=atlas');
     await p.waitForFunction(() => window.__lumi?.on);
+    assert.deepEqual(await noDebug(), { nodes: 0, bus: 'undefined' }, 'debug menu leaked into the default run');
     await p.keyboard.press('Escape');
     await p.getByText(/Далі: Країна/).click();
     await p.waitForURL('**/map.html?m=night');

@@ -25,15 +25,18 @@ export const U = {
   uRest: { value: Array.from({ length: 4 }, V4) }, // x, z, яскравість хвилі, радіус
   uSun: { value: new THREE.Vector3(0, 1, 0) }, uDay: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color() }, uNoise: { value: NOISE }, uGrad: { value: GRAD }, uSplat: { value: null }, uHeight: { value: null }, uTint: { value: null }, uTrail: { value: null },
   uShake: { value: Array.from({ length: 6 }, V4) }, // кущі: x, z, відхилення x, z
+  uPress: { value: 1 }, uRimK: { value: 1 }, uSky: { value: new THREE.Vector2(1, 1) }, // множники для debug-menu: прим'ята трава, контурне світло, зорі/серпанок неба
 };
+/** Усі спрайти-ореоли: debug-menu масштабує їх; userData.base — початковий розмір. */
+export const HALOS = new Set();
 export const LIFE = /* glsl */`
 uniform vec4 uRest[4]; uniform float uTime; uniform float uDawn; uniform float uWake;
 float lifeAt(vec3 p){float l=uWake;for(int i=0;i<4;i++){vec4 r=uRest[i];if(r.w>.1){float d=distance(p.xz,r.xy)+sin(p.x*.7+sin(p.z*.5)*2.)*1.1;l=max(l,1.-smoothstep(r.w-6.,r.w,d));}}return l;}
 float growAt(vec3 p){float l=uWake;for(int i=0;i<4;i++){vec4 r=uRest[i];if(r.w>.1)l=max(l,1.-smoothstep(r.w-12.,r.w-4.,distance(p.xz,r.xy)));}return l;}
 float waveAt(vec3 p){float w=0.;for(int i=0;i<4;i++){vec4 r=uRest[i];if(r.z>.01){float d=distance(p.xz,r.xy)+sin(p.x*.7+sin(p.z*.5)*2.)*1.1;w+=r.z*smoothstep(3.2,0.,abs(d-r.w+1.5));}}return w;}`;
-const VERT = /* glsl */`uniform vec3 uPlayer,uCam;uniform sampler2D uNoise,uSplat,uHeight,uTint,uTrail;uniform vec4 uShake[6],uSway;uniform float uSize;varying vec3 vLW,vWN;varying vec3 vGC;
+const VERT = /* glsl */`uniform vec3 uPlayer,uCam;uniform sampler2D uNoise,uSplat,uHeight,uTint,uTrail;uniform vec4 uShake[6],uSway;uniform float uSize,uPress;varying vec3 vLW,vWN;varying vec3 vGC;
 float gust(vec2 p){return texture2D(uNoise,p*.011-vec2(uTime*.021,uTime*.013)).r;}
-void press(inout vec3 lw,vec2 o,float h){float d=distance(o,uPlayer.xz);if(d<13.){vec4 t=texture2D(uTrail,o/${TRAIL}.);float b=t.b*smoothstep(13.,9.,d);lw.xz+=(t.rg*2.-1.)*b*h*.95;lw.y-=b*h*.62;}}`;
+void press(inout vec3 lw,vec2 o,float h){float d=distance(o,uPlayer.xz);if(d<13.){vec4 t=texture2D(uTrail,o/${TRAIL}.);float b=t.b*smoothstep(13.,9.,d)*uPress;lw.xz+=(t.rg*2.-1.)*b*h*.95;lw.y-=b*h*.62;}}`;
 /** Деталі поверхні: дрібний рельєф і колір із шуму, без UV. */
 const DETAIL = {
   cliff: `vec4 a=tri(vLW,wn,.13),b=tri(vLW*vec3(1.,.55,1.),wn,.5);dg=triG(vLW,wn,.13,1.,.05)+triG(vLW*vec3(1.,.55,1.),wn,.5,.4,.05);vec3 rs=strata(vLW,wn)*mix(.62,1.12,smoothstep(.0,.3,b.g))*(.72+.5*a.r);float ms=smoothstep(.45,.8,wn.y+(b.r-.5)*.7+(a.a-.5)*.5);rs=mix(rs,mix(vec3(.17,.25,.07),vec3(.42,.5,.16),b.r),ms*.85);diffuseColor.rgb=rs*mix(vec3(1.),diffuseColor.rgb,.5)*1.12;dk=.34;`,
@@ -96,7 +99,7 @@ export function mat(opt = {}) {
   const glow = { value: new THREE.Color(opt.glow ?? 0) }; m.userData.glow = glow; const own = opt.uniforms ?? {};
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, { uGlow: glow }, own); patchVertex(s, opt); if (opt.vertex) s.vertexShader = opt.vertex(s.vertexShader);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LIFE}\nvarying vec3 vLW,vWN,vGC;uniform vec3 uGlow,uSun,uSunC;uniform sampler2D uNoise,uGrad,uSplat,uTint;uniform float uSize;vec3 dg,wn;float dk;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LIFE}\nvarying vec3 vLW,vWN,vGC;uniform vec3 uGlow,uSun,uSunC;uniform sampler2D uNoise,uGrad,uSplat,uTint;uniform float uSize,uRimK;vec3 dg,wn;float dk;
         vec3 strata(vec3 p,vec3 n){float w=texture2D(uNoise,p.xz*.021).r*5.+texture2D(uNoise,p.xz*.11+p.y*.02).r*.9;float y=p.y+w;float a=texture2D(uNoise,vec2(y*.055,.31)).r,b=texture2D(uNoise,vec2(y*.23,.67)).r;vec3 c=mix(vec3(.27,.245,.285),vec3(.66,.565,.47),smoothstep(.28,.72,a*.65+b*.4));c=mix(c,vec3(.44,.47,.5),smoothstep(.55,.8,texture2D(uNoise,p.xz*.05+p.y*.03).a)*.55);return c*(.8+.35*b);}
         vec3 triG(vec3 p,vec3 n,float s,float kr,float kg){vec3 w=abs(n);w*=w;w*=w;w/=w.x+w.y+w.z+1e-4;vec4 a=texture2D(uGrad,p.zy*s)*2.-1.,b=texture2D(uGrad,p.xz*s)*2.-1.,c=texture2D(uGrad,p.xy*s)*2.-1.;vec2 k=vec2(16.*kr,64.*kg)*s,u=a.rg*k.x+a.ba*k.y,v=b.rg*k.x+b.ba*k.y,q=c.rg*k.x+c.ba*k.y;return vec3(0.,u.y,u.x)*w.x+vec3(v.x,0.,v.y)*w.y+vec3(q.x,q.y,0.)*w.z;}
         vec4 tri(vec3 p,vec3 n,float s){vec3 w=abs(n);w*=w;w*=w;w/=w.x+w.y+w.z+1e-4;return texture2D(uNoise,p.zy*s)*w.x+texture2D(uNoise,p.xz*s)*w.y+texture2D(uNoise,p.xy*s)*w.z;}`)
@@ -106,7 +109,7 @@ export function mat(opt = {}) {
       .replace('#include <opaque_fragment>', `
         ${opt.sss ? `vec3 sv=normalize((viewMatrix*vec4(uSun,0.)).xyz);float th=pow(max(0.,dot(-normalize(vViewPosition),sv)*.6+.4),3.);outgoingLight+=diffuseColor.rgb*uSunC*th*${opt.sss.toFixed(2)}${opt.field ? '*smoothstep(0.,.5,dot(vGC,vec3(.8)))' : ''};` : ''}
         #include <opaque_fragment>
-        ${opt.rim ? `float rm=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),2.6); gl_FragColor.rgb+=(uSunC*.22+vec3(.1,.1,.16))*rm*${opt.rim.toFixed(2)};` : ''}
+        ${opt.rim ? `float rm=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),2.6); gl_FragColor.rgb+=(uSunC*.22+vec3(.1,.1,.16))*rm*uRimK*${opt.rim.toFixed(2)};` : ''}
         ${opt.fragment ?? ''}
         ${opt.alive ? 'gl_FragColor.rgb+=uGlow;' : `float L=lifeAt(vLW); float g=dot(gl_FragColor.rgb,vec3(.3,.59,.11));
         vec3 dead=mix(vec3(g),gl_FragColor.rgb,.16)*vec3(.7,.76,1.12)+vec3(.008,.01,.03);
@@ -134,5 +137,5 @@ export function limb(pts, r0, r1, seg = 10, sides = 8) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 export const haloTex = canvasTex(128, (g, s) => { const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.16, 'rgba(255,255,255,.5)'); r.addColorStop(0.45, 'rgba(255,255,255,.08)'); r.addColorStop(0.75, 'rgba(255,255,255,.01)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s); });
-export function halo(color, size, opacity = 1) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color, opacity, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); s.scale.setScalar(size); return s; }
+export function halo(color, size, opacity = 1) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color, opacity, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); s.scale.setScalar(size); s.userData.base = size; HALOS.add(s); return s; }
 export const shader = (o) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, ...o, uniforms: { ...U, ...o.uniforms } });

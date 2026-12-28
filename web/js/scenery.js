@@ -69,15 +69,15 @@ function updrafts(root) {
 }
 /** hole — GLSL-умова «не малювати» для мапи, де крізь воду видно небо, а не хмари під островом. */
 export function sky(root, { dome = true, hole = '' } = {}) {
-  const s = new THREE.Mesh(new THREE.SphereGeometry(420, 32, 20), shader({ side: THREE.BackSide, depthTest: true, transparent: false, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}', fragmentShader: `uniform float uTime,uDawn,uLow;uniform vec3 uDay;varying vec3 d;
+  const s = new THREE.Mesh(new THREE.SphereGeometry(420, 32, 20), shader({ side: THREE.BackSide, depthTest: true, transparent: false, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}', fragmentShader: `uniform float uTime,uDawn,uLow;uniform vec2 uSky;uniform vec3 uDay;varying vec3 d;
     float h(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5);}float n(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
     float fb(vec3 p){return n(p)*.5+n(p*2.1)*.27+n(p*4.3)*.15+n(p*8.7)*.08;}
     void main(){vec3 v=normalize(d);float y=v.y;
       vec3 night=mix(mix(vec3(.3,.2,.38),vec3(.13,.12,.34),smoothstep(-.02,.32,y)),vec3(.03,.035,.14),smoothstep(.25,.85,y));
       float lo=uLow,gl=pow(max(dot(normalize(v.xz+1e-4),normalize(uDay.xz)),0.),2.);vec3 day=mix(mix(mix(vec3(.66,.83,.95),mix(vec3(.93,.6,.6),vec3(1.,.62,.3),gl),lo),mix(vec3(.3,.58,.9),vec3(.62,.5,.72),lo),smoothstep(-.02,.3,y)),mix(vec3(.07,.27,.66),vec3(.2,.24,.56),lo),smoothstep(.16,.9,y));
-      vec3 c=mix(night,day,uDawn);
+      vec3 c=mix(night,day,uDawn);c+=mix(vec3(.2,.16,.3),vec3(.5,.38,.3),uDawn)*(uSky.y-1.)*exp(-abs(y)*7.)*.5;c=max(c,0.);
       vec3 sd=uDay;float s=max(dot(v,sd),0.);c+=mix(vec3(.25,.12,.2),vec3(1.,.66,.3),uDawn)*(pow(s,7.)*.2+pow(s,70.)*.4)+vec3(5.,3.9,2.4)*smoothstep(.9978,.9988,s)*uDawn;
-      vec3 q=floor(v*170.);float st=step(.9965,h(q))*smoothstep(.75,.1,length(fract(v*170.)-.5))*smoothstep(.02,.3,y);c+=st*(.6+.4*sin(uTime*2.+h(q+1.)*40.))*(1.-uDawn)*2.3;
+      vec3 q=floor(v*170.);float st=step(.9965,h(q))*smoothstep(.75,.1,length(fract(v*170.)-.5))*smoothstep(.02,.3,y);c+=st*(.6+.4*sin(uTime*2.+h(q+1.)*40.))*(1.-uDawn)*2.3*uSky.x;
       vec3 md=normalize(vec3(-.5,.42,-.76));float m=dot(v,md),R=.968;if(m>R){vec3 l=(v-md*m)/sqrt(1.-R*R);float cr=fb(l*3.2+4.);float ed=smoothstep(R,R+.0016,m);vec3 mc=mix(vec3(.62,.82,.8),vec3(1.,1.,.96),smoothstep(.3,.7,cr))*(.72+.4*dot(normalize(l+vec3(0,0,.4)),normalize(sd)))*mix(1.5,1.,uDawn);c=mix(c,mc,ed*mix(.92,.4,uDawn));}c+=vec3(.3,.5,.55)*pow(max(m,0.),18.)*.28*(1.-.7*uDawn);
       float cl=smoothstep(.46,.72,fb(vec3(v.x/(abs(y)+.22)*1.3+uTime*.006,v.z/(abs(y)+.22)*1.3,uTime*.008)))*smoothstep(.0,.2,y);c=mix(c,mix(vec3(.3,.25,.46)*mix(.6,1.,smoothstep(.0,.45,y)),mix(vec3(1.,.99,.98),mix(vec3(.95,.62,.62),vec3(1.,.74,.45),gl),lo),uDawn),cl*mix(.55,.8,uDawn));
       gl_FragColor=vec4(c,1.);
