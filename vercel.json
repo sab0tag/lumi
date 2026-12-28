@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "",
+  "outputDirectory": "web",
+  "redirects": [
+    { "source": "/web", "destination": "/", "permanent": false },
+    { "source": "/web/", "destination": "/", "permanent": false },
+    { "source": "/web/index.html", "destination": "/index.html", "permanent": false },
+    { "source": "/web/lab.html", "destination": "/lab.html", "permanent": false },
+    { "source": "/web/models.html", "destination": "/models.html", "permanent": false }
+  ]
+}

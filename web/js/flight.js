@@ -12,7 +12,7 @@ export function stepGlide(p, input, dt, has, want, above) {
   const turn = M.gravity * Math.tan(p.roll) / Math.max(p.air, 9) * F.steer * (p.inDraft ? 1.8 : 1);
   p.yaw = wrap(p.yaw + (Math.abs(off) < Math.abs(turn * dt) && off * turn > 0 ? off : turn * dt));
   // швидкість і зниження
-  const dive = !!input.sprint && !p.inDraft, trim = p.inDraft ? 6.5 : has ? F.trim : F.slow;
+  const dive = !!input.dive && !p.inDraft, trim = p.inDraft ? 6.5 : has ? F.trim : F.slow;
   let sink = F.sink * lerp(F.low, F.high, smooth(1.5, 16, above)) * (1 + 0.3 * p.roll * p.roll) * (has ? 1 : 1.05);
   let vy = -sink; p.diving = dive;
   if (dive) { vy = -F.dive; if (p.vy < -sink) p.air += M.gravity * (-p.vy - sink) / Math.max(p.air, 6) * F.keep * dt; }

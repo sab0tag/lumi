@@ -3,9 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/logic.test.js",
+    "test": "node --test tests/*.test.js",
     "models": "node tools/build-assets.js && npm run pack",
+    "heights": "node tools/build-heights.js",
     "pack": "node tools/pack-assets.js",
+    "offline": "node tools/offline.js",
     "pack:check": "node tools/pack-assets.js --check"
   },
   "devDependencies": { "gltfpack": "1.3.0", "three": "0.170.0" }

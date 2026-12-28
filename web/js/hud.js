@@ -1,18 +1,40 @@
-// Інтерфейс поверх світу. Тексти, перо-індикатори, коло дуету, сенсорне керування.
+// Інтерфейс поверх світу. Тексти, перо-індикатори, коло дуету. Керування — в input.js.
 import { DUET } from './config.js';
+import { drawIcons } from './icons.js';
 const $ = (id) => document.getElementById(id);
 export const touch = matchMedia('(pointer: coarse)').matches;
 export const NOTE = ['#6fd3ff', '#ffd45e', '#ff8fc0'];
-let sayT = 0, queue = [], lastGoal = '', lastWings = '', lastAct = '';
+let sayT = 0, shown = false, queue = [], lastGoal = '', lastWings = '', lastAct = '', lastHint = '', lastWay = '-', voice = { read() {}, stop() {}, busy: false };
+/** Голос читає кожен напис, що з'являється, і тримає його на екрані, доки не договорить. */
+export const useVoice = (v) => { voice = v; };
 export function goal(t) { if (t !== lastGoal) { lastGoal = t; const e = $('goal'); e.classList.remove('in'); void e.offsetWidth; e.textContent = t; e.classList.add('in'); } }
-export function say(title, text, sec = 6, now = false) { if (now) { queue = []; sayT = 0; } queue.push({ title, text, sec }); }
-export function tick(dt) { sayT -= dt; if (sayT <= 0) { const q = queue.shift(); if (q) { $('sayT').textContent = q.title || ''; $('sayB').textContent = q.text || ''; $('say').className = 'on'; sayT = q.sec; } else if (sayT > -9) { $('say').className = ''; sayT = -10; } } }
+/** who — мешканець, якому належать слова; без нього читає оповідач. */
+export function say(title, text, sec = 6, now = false, who = '') { if (now) { queue = []; sayT = 0; voice.stop(); } queue.push({ title, text, sec, who }); }
+export function tick(dt) {
+  sayT -= dt; if (sayT > 0 || (shown && voice.busy)) return; const q = queue.shift(); if (!q) { if (shown) { shown = false; $('say').className = ''; } return; }
+  $('sayT').textContent = q.title || ''; $('sayB').textContent = q.text || ''; shown = !!(q.title || q.text); $('say').className = shown ? 'on' : ''; sayT = q.sec; voice.read(q.title, q.text, q.who);
+}
 export function wings(n, max) { const k = n + '/' + max; if (k === lastWings) return; lastWings = k; $('wings').innerHTML = Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join(''); $('jump').textContent = max ? 'Крила' : 'Стрибок'; $('wings').setAttribute('aria-label', `Помахи: ${n} з ${max}`); }
 export function counts(orbs, orbMax, mem) { $('orbs').textContent = `${orbs} / ${orbMax}`; $('mems').textContent = `${mem} / 3`; }
 export function action(label) { if (label === lastAct) return; lastAct = label; $('act').hidden = !label; $('actL').textContent = label || ''; }
-export function finale(on) { $('finale').className = on ? 'on' : ''; }
+/** Дороговказ біля мети: стрілка за кутом, а поруч із ціллю — сяйво з позначкою «вище» чи «нижче». null — вести нікуди. */
+export function way(a, near = false, lift = 0) {
+  const k = a === null ? '' : near ? 'near' + (lift > 0 ? ' up' : lift < 0 ? ' down' : '') : 'far', e = $('way'); if (k !== lastWay) { lastWay = k; e.hidden = !k; e.setAttribute('class', k); }
+  if (k === 'far') $('wayA').style.transform = `rotate(${a.toFixed(3)}rad)`;
+}
+/** Скільки з трьох речей уже знайдено — картинками під метою. */
+export function hint(kind, got = []) {
+  const k = kind ? kind + got.join('') : ''; if (k === lastHint) return; lastHint = k; const c = $('hint'); c.hidden = !kind; if (!kind) return;
+  c.width = 228; c.height = 76; const g = c.getContext('2d'); g.clearRect(0, 0, 228, 76); drawIcons(g, 228, 76, kind, got, '#d9d0f5'); c.setAttribute('aria-label', `Знайдено ${got.length} з 3`);
+}
+/** Що вже зроблено: [{ name, rows: [[заголовок, [{ label, have, need, done }]]] }]. */
+export function progress(maps) {
+  const row = ([t, l]) => `<dt>${t}</dt><dd>${l.map((r) => `<span class="${r.done ? 'ok' : ''}">${r.label} ${r.need > 1 ? `${r.have}/${r.need}` : r.done ? '✓' : '…'}</span>`).join('')}</dd>`;
+  $('prog').innerHTML = maps.map((m) => `<h3>${m.name}${m.go ? ` <button type="button" class="go" data-go="${m.go}" aria-label="${m.name}: піти">Піти</button>` : ''}</h3><dl>${m.rows.filter(([, l]) => l.length).map(row).join('')}</dl>`).join('');
+}
+export function finale(on, title, text) { if (on && title) voice.read(title, text); if (title) { $('finale').children[0].textContent = title; $('finale').children[1].textContent = text; } $('finale').className = on ? 'on' : ''; }
 
-const cv = $('ring'), g = cv.getContext('2d');
+const cv = $('ring'), g = cv?.getContext('2d');
 export function duetOpen(on) { $('duet').className = on ? 'on' : ''; }
 export function duetDraw(d, t, flash, status) {
   const dpr = Math.min(devicePixelRatio || 1, 2), s = cv.clientWidth; if (!s) return; if (cv.width !== (s * dpr | 0)) cv.width = cv.height = s * dpr | 0;
@@ -29,19 +51,3 @@ export function duetDraw(d, t, flash, status) {
   if ($('duetS').textContent !== status) $('duetS').textContent = status;
 }
 export function noteFlash(i, ok) { const b = $('n' + i); b.classList.remove('hit', 'miss'); void b.offsetWidth; b.classList.add(ok ? 'hit' : 'miss'); }
-
-/** Ввід: клавіатура, миша, сенсор. */
-export function createInput(el, cb) {
-  const k = new Set(), I = { mx: 0, my: 0, hold: false, jump: false, sprint: false, yaw: 0, pitch: 0, zoom: 0, drag: 0 }; let jp = false, th = false, joy = null, cam = null, jx = 0, jy = 0;
-  const typing = () => document.querySelector('#menu.on') || !cb.playing();
-  addEventListener('keydown', (e) => { if (e.code === 'Escape') { cb.escape(); return; } if (typing()) return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return; k.add(e.code); if (e.code === 'Space') jp = true; if (e.code === 'KeyE' || e.code === 'KeyF') cb.act(); const n = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2, KeyJ: 0, KeyK: 1, KeyL: 2 }[e.code]; if (n !== undefined) cb.note(n); if (e.code === 'KeyM') cb.mute(); });
-  addEventListener('keyup', (e) => k.delete(e.code)); addEventListener('blur', () => { k.clear(); th = false; });
-  el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && e.clientX < innerWidth * 0.45 && !joy) { joy = { id: e.pointerId, x: e.clientX, y: e.clientY }; $('joy').style.cssText = `left:${e.clientX}px;top:${e.clientY}px;opacity:1`; } else cam = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { el.setPointerCapture(e.pointerId); } catch { /* вказівник уже відпущено */ } });
-  el.addEventListener('pointermove', (e) => { if (joy?.id === e.pointerId) { let x = (e.clientX - joy.x) / 52, y = (e.clientY - joy.y) / 52; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } jx = x; jy = y; $('joy').firstElementChild.style.transform = `translate(${x * 30}px,${y * 30}px)`; } else if (cam?.id === e.pointerId) { const q = e.pointerType === 'touch' ? 0.007 : 0.0048; I.yaw -= (e.clientX - cam.x) * q; I.pitch += (e.clientY - cam.y) * q; cam.x = e.clientX; cam.y = e.clientY; I.drag = 2.5; } });
-  const up = (e) => { if (joy?.id === e.pointerId) { joy = null; jx = jy = 0; $('joy').style.opacity = 0; $('joy').firstElementChild.style.transform = ''; } if (cam?.id === e.pointerId) cam = null; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-  el.addEventListener('wheel', (e) => { e.preventDefault(); I.zoom += e.deltaY * 0.005; }, { passive: false }); el.addEventListener('contextmenu', (e) => e.preventDefault());
-  const jb = $('jump'); jb.addEventListener('pointerdown', (e) => { e.preventDefault(); jp = th = true; }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) jb.addEventListener(n, () => { th = false; });
-  $('act').addEventListener('click', () => cb.act()); [0, 1, 2].forEach((i) => $('n' + i).addEventListener('pointerdown', (e) => { e.preventDefault(); cb.note(i); }));
-  I.read = () => { const h = (a, b) => (k.has(a) || k.has(b) ? 1 : 0); I.mx = jx + h('KeyD', 'ArrowRight') - h('KeyA', 'ArrowLeft'); I.my = jy + h('KeyS', 'ArrowDown') - h('KeyW', 'ArrowUp'); I.hold = th || k.has('Space'); I.sprint = k.has('ShiftLeft') || k.has('ShiftRight') || Math.hypot(jx, jy) > 0.97; I.jump = jp; jp = false; return I; };
-  I.clear = () => { k.clear(); jp = th = false; }; return I;
-}

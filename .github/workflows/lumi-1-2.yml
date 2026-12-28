@@ -1,0 +1,24 @@
+name: LUMI 1.2
+on:
+  pull_request:
+    branches: ['feat/1.2-phase2-slice']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: npm run offline -- --check
+      - run: npm run pack:check
