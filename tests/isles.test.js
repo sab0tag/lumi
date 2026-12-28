@@ -148,3 +148,37 @@ test('до кожної знахідки можна дійти звичайни�
     assert.equal(W.FEATHERS.includes(q) ? G.S.feathers[W.FEATHERS.indexOf(q)] : G.S.memories[W.MEMORIES.indexOf(q)], 1);
   }
 });
+
+test('прохання належать конкретним вітрякам за будь-якого порядку, повтор не дає другої відповіді', () => {
+  const names = ['Дракончик', 'Зграя', 'Сплюша'];
+  for (const order of [[0,1,2], [0,2,1], [1,0,2], [1,2,0], [2,0,1], [2,1,0]]) {
+    let G = createIsles({ v: 1, rings: W.RINGS.map(() => true) });
+    for (const k of order) {
+      const m = W.MILLS[k], { p } = born(null, m);
+      const wake = () => G.step(p, dt).filter(e => e.kind === 'wake').map(e => e.friend.name);
+      assert.deepEqual(wake(), [names[k]]);
+      G = createIsles(G.state());
+      assert.deepEqual(wake(), []);
+      assert.equal(G.request?.name, names[G.S.mills.indexOf(false)]);
+      assert.equal(G.done, false);
+    }
+    assert.equal(G.next, 3);
+    assert.equal(G.request, null);
+  }
+});
+test('межа прольоту й старі профілі не створюють зайвих друзів', () => {
+  const m = W.MILLS[0], { G, p } = born(null, m);
+  p.y = m.isle.y + W.MILL.tall + 0.01;
+  G.step(p, dt);
+  assert.equal(G.mills, 0);
+  p.y = m.isle.y + W.MILL.tall;
+  G.step(p, dt);
+  assert.equal(G.mills, 1);
+  const old = createIsles({ ...all, arch: true });
+  assert.equal(old.request, null);
+  assert.equal(old.done, true);
+  assert.equal(old.S.full, false);
+  const partial = createIsles({ v: 1, mills: [1,true,true,true], friends: [true,true,true], arch: true });
+  assert.equal(partial.request.name, 'Дракончик');
+  assert.equal(partial.done, false);
+});

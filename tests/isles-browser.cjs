@@ -60,11 +60,26 @@ const { chromium } = require('playwright'),
         await __lumi.X.persist();
       });
       const pause = () => p.evaluate(() => document.querySelector('#menu').click());
+      const onward = async (page) => {
+        const next = page.locator('#onward');
+        assert.match(await next.innerText(), /Далі: Країна/);
+        await next.click();
+        await page.waitForURL('**/map.html?m=night');
+        await page.waitForFunction(() => window.__lumi?.on);
+        log('night', mode, await page.evaluate(() => (navigator.onLine ? 'online' : 'offline')));
+        await page.screenshot({ path: dir + mode + '-night.jpg', quality: 84 });
+      };
       const state = () => p.evaluate(() => JSON.parse(JSON.parse(localStorage['lumi.isles.v2']).raw));
       if (mode === 'full') await shot('start');
       if (mode === 'legacy') {
         await pause();
-        log('legacy', JSON.stringify(await state()));
+        await onward(p);
+        await open();
+        await pause();
+        const prior = await state();
+        assert.deepEqual(prior.rings, [true, false, true]);
+        assert(prior.arch && prior.mills.every(Boolean) && !prior.full && !prior.feathers.some(Boolean));
+        log('legacy', JSON.stringify(prior));
         await shot('legacy');
         await p.evaluate(() => {
           window.orig = Storage.prototype.setItem;
@@ -127,7 +142,7 @@ const { chromium } = require('playwright'),
           if (status() !== last) record();
         }
         const targets = [...W.FEATHERS, ...W.MEMORIES];
-        for (; n < 18000 && L.on && !G.ended; ) {
+        for (; n < 18000 && L.on && !G.ended;) {
           const island = W.isleAt(P.x, P.z);
           const missing = targets.filter(
             (q, i) => !(i < 24 ? G.S.feathers[i] : G.S.memories[i - 24]) && island === W.isleAt(q.x, q.z),
@@ -166,6 +181,8 @@ const { chromium } = require('playwright'),
         await p.waitForFunction(() => !again.disabled);
         log(await p.innerText('#pP'));
         assert((await state()).arch);
+        assert(!(await state()).feathers.includes(1));
+        assert.match(await p.innerText('#pP'), /Не вдалося/);
         await p.evaluate(() => {
           Storage.prototype.setItem = window.orig;
           document.querySelector('#back').click();
@@ -178,11 +195,13 @@ const { chromium } = require('playwright'),
         continue;
       }
       assert(result.ended && !result.on);
+      assert((await state()).arch && (await state()).mills.every(Boolean));
       const s = await state();
       assert.equal(s.feathers.filter(Boolean).length, mode === 'full' ? 24 : 0);
       assert.equal(s.memories.filter(Boolean).length, mode === 'full' ? 3 : 0);
       assert.equal(s.full, mode === 'full');
       if (mode === 'full') {
+        await onward(p);
         await open();
         await pause();
         await shot('reload');
@@ -198,6 +217,8 @@ const { chromium } = require('playwright'),
         await p.goto(map, { waitUntil: 'commit' });
         await p.waitForURL('**/index.html', { waitUntil: 'commit' });
         log('guest', new URL(p.url()).pathname);
+        await p.goto(url + 'map.html?m=night&from=isles', { waitUntil: 'commit' });
+        await p.waitForURL('**/index.html', { waitUntil: 'commit' });
         await p.evaluate(() => sessionStorage.removeItem('lumi.guest.v1'));
         await open();
         await pause();
@@ -221,6 +242,12 @@ const { chromium } = require('playwright'),
         assert((await cold.goto(map)).fromServiceWorker());
         await cold.waitForFunction(() => window.__lumi, null, { timeout: 120000 });
         assert(await cold.evaluate(() => __lumi.G.done && !navigator.onLine));
+        await cold.evaluate(() => {
+          go.click();
+          menu.click();
+        });
+        await onward(cold);
+        assert(await cold.evaluate(() => !navigator.onLine));
         console.log('cold offline OK');
         await c.close();
       }
