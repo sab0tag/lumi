@@ -1,5 +1,5 @@
 // Версію підставляє npm run offline. Старий worker не може підтвердити нову сторінку.
-export const VERSION = 'f0dd59f0a80a';
+export const VERSION = 'ae70e8628b59';
 
 function hasFiles(worker) {
   return new Promise((resolve) => {

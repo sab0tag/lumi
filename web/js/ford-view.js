@@ -25,13 +25,13 @@ function reed(k) {
   const h = 1.1 + 0.22 * k,
     a = 0.09 * k;
   const parts = [
-    paintSmooth(new T.CylinderGeometry(0.018, 0.046, h, 5).translate(0, h / 2, 0), '#659478'),
-    paintSmooth(new T.SphereGeometry(0.072, 7, 5).scale(1, 3, 1).translate(0, h, 0), '#ffe398'),
+    paintSmooth(new T.CylinderGeometry(0.018, 0.046, h, 5, 1, true).translate(0, h / 2, 0), '#659478'),
+    paintSmooth(new T.SphereGeometry(0.072, 6, 4).scale(1, 3, 1).translate(0, h, 0), '#ffe398'),
   ];
   for (let i = 0; i < 3; i++)
     parts.push(
       paintSmooth(
-        new T.SphereGeometry(0.077, 5, 4)
+        new T.OctahedronGeometry(0.077)
           .scale(1, 5 + i, 0.35)
           .translate(0, 0.37, 0)
           .rotateZ(0.28 + i * 0.17)
@@ -97,7 +97,12 @@ function stream(scene, Q) {
   const m = new T.Mesh(bed, water);
   m.receiveShadow = true;
   scene.add(m);
-  let index = 0;
+  // Water ripples still animate every frame. A stationary camera can reuse the
+  // reflected forest between wind updates. Rotation or a resize invalidates it.
+  const eye = new T.Matrix4(),
+    projection = new T.Matrix4();
+  let index = 0,
+    last = -Infinity;
   return {
     step(P, t) {
       if (W.flow(P.x, P.z).d < 1) rings[index++ % 6].set(P.x, P.z, t);
@@ -107,7 +112,20 @@ function stream(scene, Q) {
         u.on.value = 0;
         return;
       }
-      mirror.render(gl, scene, cam, Q, m, hide);
+      const now = performance.now();
+      if (
+        u.on.value &&
+        mirror.size === Q.reflect &&
+        now - last < 33 &&
+        eye.equals(cam.matrixWorld) &&
+        projection.equals(cam.projectionMatrix)
+      )
+        return;
+      if (mirror.render(gl, scene, cam, Q, m, hide)) {
+        last = now;
+        eye.copy(cam.matrixWorld);
+        projection.copy(cam.projectionMatrix);
+      }
     },
   };
 }
@@ -138,7 +156,7 @@ export function buildFord(scene, { G, Q }) {
       bend: true,
       alive: true,
       sss: 0.24,
-      fragment: 'gl_FragColor.rgb+=vec3(.74,.52,.17)*smoothstep(.51,.7,vColor.r);',
+      fragment: 'gl_FragColor.rgb+=vec3(.43,.34,.13)*smoothstep(.51,.7,vColor.r);',
       vertex: (s) =>
         s.replace(
           'lw=instanceMatrix*lw;',

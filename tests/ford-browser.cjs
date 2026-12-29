@@ -14,6 +14,7 @@ console.log(out);
   });
   try {
     const profiles = process.argv.slice(2);
+    if (process.env.MOTION && !profiles.length) profiles.push('high', 'medium', 'mobile');
     for (const profile of profiles.length ? profiles : ['high', 'medium', 'mobile', 'lake']) {
       const touch = profile === 'mobile',
         lake = profile === 'lake';
@@ -22,6 +23,7 @@ console.log(out);
         deviceScaleFactor: touch ? 3 : 1,
         isMobile: touch,
         hasTouch: touch,
+        ...(process.env.VIDEO ? { recordVideo: { dir: out, size: { width: 960, height: 600 } } } : {}),
       });
       const p = await ctx.newPage(),
         errors = [];
@@ -48,6 +50,38 @@ console.log(out);
       await p.evaluate(() => __lumiDebug.open(false));
       await p.click('#go');
       await p.addStyleTag({ content: 'body>*:not(canvas){visibility:hidden!important}' });
+      if (process.env.VIDEO) {
+        await p.evaluate(() =>
+          __lumi.drive((P) => ({ x: Math.max(-0.5, Math.min(0.5, __lumi.W.path(P.z - 1) - P.x)), z: -1 })),
+        );
+        await p.waitForFunction(() => __lumi.G.done);
+        await p.evaluate(() => __lumi.drive(null));
+        await p.waitForTimeout(600);
+        assert.deepEqual(errors, []);
+        await ctx.close();
+        console.log(await p.video().path());
+        continue;
+      }
+      if (process.env.MOTION) {
+        // Stay on the playable route for the full 300-frame window, including turns.
+        await p.evaluate(() => {
+          let direction = -1;
+          __lumi.drive((P) => {
+            if (P.z < -13) direction = 1;
+            if (P.z > 13) direction = -1;
+            const dx = __lumi.W.path(P.z + direction) - P.x;
+            return { x: Math.max(-0.5, Math.min(0.5, dx)), z: direction };
+          });
+        });
+        await p.waitForTimeout(8500);
+        const snapshot = await p.evaluate(() => __lumiDebug.snapshotFull());
+        assert.equal(snapshot.metrics.frames, 300);
+        fs.writeFileSync(out + '/' + profile + '-motion.json', JSON.stringify(snapshot, null, 2) + '\n');
+        console.log(profile, snapshot.metrics);
+        assert.deepEqual(errors, []);
+        await ctx.close();
+        continue;
+      }
       await p.waitForTimeout(1700);
       await p.screenshot({ path: out + '/' + profile + '.png' });
       if (!lake) {

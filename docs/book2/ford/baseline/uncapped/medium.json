@@ -1,0 +1,41 @@
+{
+  "kind": "lumi-debug-snapshot",
+  "v": 1,
+  "time": "2026-12-29T15:21:59.734Z",
+  "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+  "map": "ford",
+  "viewport": {
+    "w": 960,
+    "h": 600,
+    "dpr": 1,
+    "canvas": [
+      960,
+      600
+    ]
+  },
+  "profile": {
+    "choice": "medium",
+    "started": "medium",
+    "active": "medium",
+    "guess": "high",
+    "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+    "touch": false
+  },
+  "overrides": {},
+  "metrics": {
+    "fps": 143.95393439503496,
+    "p95": 10.300000190734863,
+    "over16": 0.006666666666666667,
+    "over33": 0.0033333333333333335,
+    "frames": 300,
+    "lastJump": 0,
+    "drawCalls": 93,
+    "triangles": 819829
+  },
+  "hero": {
+    "x": 1.118398218329549,
+    "y": 0.16637189707302724,
+    "z": 3.8449724802299854
+  },
+  "debugOnly": false
+}

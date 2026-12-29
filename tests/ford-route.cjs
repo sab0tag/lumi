@@ -44,7 +44,8 @@ const { chromium } = require('playwright');
       __lumiDebug.open(false);
       const put = Storage.prototype.setItem;
       Storage.prototype.setItem = function (key, value) {
-        if (key === 'lumi.heart.v2') throw new DOMException('Full', 'QuotaExceededError');
+        if (key === 'lumi.heart.v2' || key.startsWith('lumi.exit.'))
+          throw new DOMException('Full', 'QuotaExceededError');
         return put.call(this, key, value);
       };
     });
