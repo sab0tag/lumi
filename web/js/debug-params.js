@@ -40,6 +40,7 @@ const perf = (p) => ({ group: 'Quality', apply: applyPerf, ...p });
 
 /** Landmarks of the current map: [label, point, stage, dx, dz]. Missing ones are disabled in the UI. */
 export function landmarks(W) {
+  if (W.landmarks) return W.landmarks;
   const pt = (o) => (o && Number.isFinite(o.x) && Number.isFinite(o.z) ? o : null), stops = W.stops;
   return [
     ['Start', pt(W.SPAWN), 0, 0, 0],
@@ -102,6 +103,13 @@ export const PARAMS = [
   range('shadowBias', 'World', 'Light', 'Shadow bias', -0.003, 0.001, 0.0001, -0.0004, { hint: 'Raise it if shadows crawl; lower it if they float off the ground.', apply: (v, c) => { c.light.sun.shadow.bias = v; } }),
   range('fog', 'World', 'Air', 'Fog', 0, 0.02, 0.0005, (c) => c.bus.live.fog, { dyn: true, read: (c) => c.light.fog.density, frame: (v, c) => { c.light.fog.density = v; }, hint: 'Exponential fog density.' }),
   range('mistK', 'World', 'Air', 'Mist (mistK)', 0, 1, 0.01, (c) => c.bus.live.mistK, { dyn: true, read: (c) => c.post.s.mistK.value, frame: (v, c) => { c.post.s.mistK.value = v; }, hint: 'Ground mist strength in the post pass.' }),
+  toggle('work', 'World', 'Light', 'Work light', false, { hint: 'Neutral bright light, no mist: check where objects and grass sit. Only the picture changes; nothing is saved.', frame: (v, c) => {
+    if (!v) return;
+    const l = c.light;
+    l.hemi.color.setRGB(1, 1, 1); l.hemi.groundColor.setRGB(0.78, 0.78, 0.78); l.hemi.intensity = 2.4;
+    l.sun.color.setRGB(1, 1, 1); l.sun.intensity = 3; c.U.uSunC.value.copy(l.sun.color).multiplyScalar(l.sun.intensity);
+    l.fog.density = 0.0012; c.post.s.mistK.value = 0;
+  } }),
   range('bloomT', 'World', 'Post', 'Bloom threshold', 0.5, 3, 0.05, 1.15, { hint: 'Brightness where glow starts. Needs Bloom on in Perf.', apply: (v, c) => { c.post.s.bloomP.value.x = v; c.post.s.bloomP.value.y = v + 1.25; } }),
   range('bloomS', 'World', 'Post', 'Bloom strength', 0, 1.5, 0.05, 0.55, { hint: 'How much glow is added back.', apply: (v, c) => { c.post.s.bloomP.value.z = v; } }),
   range('aoMix', 'World', 'Post', 'AO mix', 0, 1, 0.05, 1, { hint: 'Strength of ambient occlusion. Needs AO on in Perf (off in low/medium/mobile).', apply: (v, c) => { c.post.s.aoK.value = v; } }),

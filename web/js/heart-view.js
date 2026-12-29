@@ -105,6 +105,7 @@ export function buildHeart(scene, { calm }) {
     wing.material.emissive.set(0xff962d);
   }
   return {
+    detach() { scene.add(wings); },
     draw(G, cam, t, dt, { spark }) {
       if (!wings.parent) spark.add(wings);
       wings.visible = G.done;
