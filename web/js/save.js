@@ -5,6 +5,10 @@ import { allFound, storyDone } from './mission.js';
 import { forestState } from './forest.js';
 import { sanitizeNest } from './lake.js';
 const KEY = 'lumi.v1';
+export const MAPS = ['forest', 'lake', 'village', 'isles', 'night', 'heart'];
+const BOOK2 = 'book2'; // Книга II має власний слот, але те саме сховище й захист вкладок.
+const SLOTS = [...MAPS, BOOK2];
+const slot = (id) => `lumi.${id}.v1`;
 const blank = () => ({ v: 1, stones: [], finale: false, memories: [], orbs: [], blossoms: [], bonds: {}, visits: 0, pos: null, mute: false, full: false, forest: false, chapter: blankChapter() });
 const ints = (a) => (Array.isArray(a) ? [...new Set(a.filter(Number.isInteger))] : []);
 /** Приводить будь-що прочитане зі сховища до безпечного стану. */
@@ -114,7 +118,7 @@ function recover() {
     if (!id?.startsWith(pending)) continue;
     let job;
     try { job = JSON.parse(localStorage.getItem(id)); } catch { continue; }
-    if (!job || ![KEY, KEYS.walk, ...MAPS.map(slot)].includes(job.key) || typeof job.next !== 'string') continue;
+    if (!job || ![KEY, KEYS.walk, ...SLOTS.map(slot)].includes(job.key) || typeof job.next !== 'string') continue;
     let previous;
     try { previous = record(job.key); } catch { continue; }
     if (!changed(job, previous)) publish(job.key, job.next, previous);
@@ -168,12 +172,11 @@ function chapterPending(key) {
 export const load = (kind = 'story') => readSlot(KEYS[kind], kind === 'walk' ? walkState : sanitize);
 export const store = (s, kind = 'story') => writeSlot(KEYS[kind], s, s);
 /** Кожна мапа має своє збереження lumi.<мапа>.v2: старі не змінюються, коли додаємо нову. */
-export const MAPS = ['forest', 'lake', 'village', 'isles', 'night', 'heart']; const slot = (id) => `lumi.${id}.v1`;
 export const loadMap = (id, read) => readSlot(slot(id), read);
 // G.state() створює новий об’єкт на кожен запис. Знімок тримаємо на початковому saved.
 export const storeMap = (id, s, saved = s) => writeSlot(slot(id), s, saved);
 export const wipeMap = (id, source, read) => serial(() => {
-  if (!MAPS.includes(id)) return false;
+  if (!SLOTS.includes(id)) return false;
   const key = slot(id), previous = record(key), base = snapshots.get(source);
   if (source && (base?.key !== key || changed(base, previous))) return false;
   const profileId = profile(key);
@@ -201,7 +204,7 @@ function finishCleanup() {
     const marker = localStorage.getItem(RESET);
     if (!marker?.endsWith('!')) return;
     const id = profile(KEY);
-    const keys = [...MAPS.map(slot), NEST_KEY, KEY];
+    const keys = [...SLOTS.map(slot), NEST_KEY, KEY];
     for (const key of keys) {
       localStorage.removeItem(key);
       localStorage.removeItem(key + '.reset');
@@ -233,7 +236,7 @@ if (typeof window !== 'undefined') {
   addEventListener('storage', e => {
     if (e.key?.startsWith(pending) && e.newValue) serial(() => true);
   });
-  await serial(() => { for (const id of MAPS) cleanChapter(slot(id)); });
+  await serial(() => { for (const id of SLOTS) cleanChapter(slot(id)); });
 }
 /** Режим входу: гостьова прогулянка — лише долина, нічого з сюжету не записується.
  * Належить вкладці, не всьому браузеру: sessionStorage, а не localStorage, інакше гість в одній

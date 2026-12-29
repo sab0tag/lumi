@@ -90,7 +90,13 @@ const { chromium } = require('playwright');
       p.evaluate(() =>
         Object.fromEntries(Object.entries(localStorage).filter(([k]) => /^lumi\..+\.v[12]$/.test(k))),
       );
-    const before = await state();
+    const book2 = () =>
+      p.evaluate(() => {
+        const slot = localStorage['lumi.book2.v2'];
+        return slot ? JSON.parse(JSON.parse(slot).raw) : null;
+      });
+    const heartSlot = () => p.evaluate(() => localStorage['lumi.heart.v2']);
+    const heartBefore = await heartSlot();
     for (const [width, height] of [
       [360, 640],
       [390, 844],
@@ -117,20 +123,45 @@ const { chromium } = require('playwright');
       __lumi.drive(null);
     });
     assert(await p.evaluate(() => __lumi.G.done));
+    assert.equal(await p.evaluate(() => __lumi.X.persist()), true);
+    await p.waitForFunction(() => {
+      const slot = localStorage['lumi.book2.v2'];
+      return slot && JSON.parse(JSON.parse(slot).raw).ford.stage === 1;
+    });
+    assert.deepEqual(await book2(), { v: 1, ford: { stage: 1, visits: 1 } });
+    await p.reload();
+    await p.waitForFunction(() => window.__lumiDebug);
+    assert.equal(await p.evaluate(() => __lumiDebug.snapshot().map), 'ford');
+    assert.equal(await p.evaluate(() => __lumi.G.done && __lumi.G.report()[0][1] === 'Пройдено'), true);
+    assert.equal(await p.textContent('#go'), 'Повернутися');
+    await p.click('#go');
+    await p.click('#menu');
+    await p.waitForSelector('#rep');
+    assert.equal(await p.textContent('#rep'), 'Скляний брідПройдено');
     await p.click('#again');
     await p.click('#again');
+    await p.waitForFunction(() => {
+      const slot = localStorage['lumi.book2.v2'];
+      return slot && JSON.parse(JSON.parse(slot).raw).ford.stage === 0;
+    });
+    const afterReset = await state();
+    assert.deepEqual(await book2(), { v: 1, ford: { stage: 0, visits: 1 } });
+    assert.equal(await heartSlot(), heartBefore);
     await p.evaluate(async () => {
       await __lumi.X.persist();
       dispatchEvent(new Event('pagehide'));
     });
-    assert.deepEqual(await state(), before);
+    assert.deepEqual(await state(), afterReset);
     await p.click('#menu');
     await p.click('#home');
     await p.waitForURL('**/index.html?from=heart');
     await p.goto(ford);
     await p.waitForFunction(() => window.__lumiDebug);
     assert.equal(await p.evaluate(() => __lumiDebug.snapshot().map), 'ford');
-    assert.deepEqual(await state(), before);
+    assert.equal(await p.evaluate(() => __lumi.G.done), false);
+    assert.equal(await p.evaluate(() => __lumi.X.persist()), true);
+    assert.deepEqual(await book2(), { v: 1, ford: { stage: 0, visits: 2 } });
+    assert.equal(await heartSlot(), heartBefore);
     const other = await ctx.newPage();
     await other.goto(server.url + 'atlas.html');
     await other.evaluate(async () => {
