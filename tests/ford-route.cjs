@@ -122,19 +122,87 @@ const { chromium } = require('playwright');
       __lumi.run(9);
       __lumi.drive(null);
     });
-    assert(await p.evaluate(() => __lumi.G.done));
-    assert.equal(await p.evaluate(() => __lumi.X.persist()), true);
+    // Дорога до дерева тепер відкриває квест імпульсів, а не фінал.
+    assert.equal(await p.evaluate(() => __lumi.G.S.stage === 1 && !__lumi.G.done), true);
     await p.waitForFunction(() => {
       const slot = localStorage['lumi.book2.v2'];
-      return slot && JSON.parse(JSON.parse(slot).raw).ford.stage === 1;
+      const ford = slot && JSON.parse(JSON.parse(slot).raw).ford;
+      return ford?.stage === 1 && ford.pulses?.every((v) => v === false);
     });
-    assert.deepEqual(await book2(), { v: 1, ford: { stage: 1, visits: 1 } });
+    assert.deepEqual(await book2(), { v: 2, ford: { stage: 1, visits: 1, pulses: [false, false, false] } });
+    // Прогін міг пронести героя повз дерево; ставимо його в зону взаємодії.
+    await p.evaluate(() => {
+      const { P, W } = __lumi;
+      P.x = W.TREE.x + 1.1;
+      P.z = W.TREE.z + 1.1;
+      P.y = W.groundAt(P.x, P.z).h;
+      P.vx = P.vy = P.vz = 0;
+      P.grounded = true;
+      P.safe = { x: P.x, y: P.y, z: P.z };
+      __lumi.run(0.1);
+    });
+    await p.waitForFunction(() => !document.getElementById('book2-pulses').hidden && !document.getElementById('act').hidden);
+    for (const [width, height] of [
+      [360, 640],
+      [390, 844],
+    ]) {
+      await p.setViewportSize({ width, height });
+      await p.waitForFunction(() => !document.getElementById('book2-pulses').hidden && !document.getElementById('act').hidden);
+      const boxes = await p.evaluate(() => {
+        const at = (id) => document.getElementById(id).getBoundingClientRect().toJSON();
+        return Object.fromEntries(
+          ['goal', 'menu', 'say', 'jump', 'act', 'book2-pulses', 'book2-hint', 'pulse0', 'pulse1', 'pulse2'].map((id) => [
+            id,
+            at(id),
+          ]),
+        );
+      });
+      console.log(
+        width,
+        height,
+        Object.entries(boxes).map(([id, r]) => [id, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]),
+      );
+      const controls = ['goal', 'menu', 'say', 'jump', 'act'],
+        hud = ['book2-pulses', 'book2-hint', 'pulse0', 'pulse1', 'pulse2'],
+        overlap = (a, b) => !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+      for (const id of [...controls, ...hud]) {
+        const r = boxes[id];
+        assert(r.width > 0 && r.height > 0 && r.x >= 0 && r.y >= 0 && r.right <= width && r.bottom <= height, id);
+      }
+      for (let i = 0; i < controls.length; i++)
+        for (const s of controls.slice(i + 1))
+          assert(!overlap(boxes[controls[i]], boxes[s]), `${controls[i]} / ${s} @ ${width}x${height}`);
+      for (const a of hud)
+        for (const b of controls) assert(!overlap(boxes[a], boxes[b]), `${a} / ${b} @ ${width}x${height}`);
+    }
+    for (const i of [0, 1, 2]) {
+      await p.keyboard.press(String(i + 1));
+      await p.waitForFunction((i) => document.getElementById('pulse' + i).getAttribute('aria-pressed') === 'true', i);
+      await p.keyboard.press('e');
+      await p.waitForFunction(
+        (i) => {
+          const slot = localStorage['lumi.book2.v2'];
+          const ford = slot && JSON.parse(JSON.parse(slot).raw).ford;
+          return ford?.pulses?.[i] === true;
+        },
+        i,
+      );
+    }
+    assert.deepEqual(await book2(), { v: 2, ford: { stage: 2, visits: 1, pulses: [true, true, true] } });
+    await p.waitForFunction(() => !__lumi.on);
+    assert.equal(await p.textContent('#pT'), 'Скляний брід');
+    assert.equal(await p.isVisible('#book2-pulses'), false);
     await p.reload();
     await p.waitForFunction(() => window.__lumiDebug);
     assert.equal(await p.evaluate(() => __lumiDebug.snapshot().map), 'ford');
-    assert.equal(await p.evaluate(() => __lumi.G.done && __lumi.G.report()[0][1] === 'Пройдено'), true);
+    assert.equal(await p.evaluate(() => __lumi.G.done && __lumi.G.pulseDone && __lumi.G.report()[0][1] === 'Пройдено'), true);
+    assert.deepEqual(await book2(), { v: 2, ford: { stage: 2, visits: 1, pulses: [true, true, true] } });
     assert.equal(await p.textContent('#go'), 'Повернутися');
     await p.click('#go');
+    await p.waitForFunction(() => __lumi.on);
+    await p.waitForTimeout(4500);
+    assert.equal(await p.evaluate(() => __lumi.on), true, 'завантаження завершеного броду не повторює фінал');
+    assert.equal(await p.isVisible('#pause'), false);
     await p.click('#menu');
     await p.waitForSelector('#rep');
     assert.equal(await p.textContent('#rep'), 'Скляний брідПройдено');
@@ -145,7 +213,7 @@ const { chromium } = require('playwright');
       return slot && JSON.parse(JSON.parse(slot).raw).ford.stage === 0;
     });
     const afterReset = await state();
-    assert.deepEqual(await book2(), { v: 1, ford: { stage: 0, visits: 1 } });
+    assert.deepEqual(await book2(), { v: 2, ford: { stage: 0, visits: 1, pulses: [false, false, false] } });
     assert.equal(await heartSlot(), heartBefore);
     await p.evaluate(async () => {
       await __lumi.X.persist();
@@ -160,7 +228,7 @@ const { chromium } = require('playwright');
     assert.equal(await p.evaluate(() => __lumiDebug.snapshot().map), 'ford');
     assert.equal(await p.evaluate(() => __lumi.G.done), false);
     assert.equal(await p.evaluate(() => __lumi.X.persist()), true);
-    assert.deepEqual(await book2(), { v: 1, ford: { stage: 0, visits: 2 } });
+    assert.deepEqual(await book2(), { v: 2, ford: { stage: 0, visits: 2, pulses: [false, false, false] } });
     assert.equal(await heartSlot(), heartBefore);
     const other = await ctx.newPage();
     await other.goto(server.url + 'atlas.html');

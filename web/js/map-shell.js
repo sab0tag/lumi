@@ -22,6 +22,7 @@ import * as Road from './road.js';
 import { debugWanted } from './debug-gate.js';
 import { fordOpen } from './ford-access.js';
 import * as Book2 from './book2-save.js';
+import { createPulseHud } from './book2-hud.js';
 export async function runMap(M) {
   let { W, id, text: T } = M; const $ = (n) => document.getElementById(n), STEP = 1 / 60, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
   // Гостьова прогулянка — лише долина: прямий вхід на будь-яку іншу мапу не пускає й нічого не записує в збереження.
@@ -46,31 +47,71 @@ export async function runMap(M) {
   let view = M.build(heartRoot ?? scene, { level, Q, calm, touch, G: models.geo }); let fov = 50, res = 1; const adapt = new Adaptive({ levels: [level], level }); // auto: роздільність знижується за фактичним часом кадру, а не лише за назвою GPU
   const resize = () => { const w = innerWidth, h = innerHeight; gl.setPixelRatio(Math.max(0.5, Math.min(Q.dpr, (devicePixelRatio || 1) * Math.min(1, Q.dpr)) * res)); gl.setSize(w, h, false); post.configure(Q, gl.domElement.width, gl.domElement.height); cam.aspect = w / h; fov = w < h ? 66 : 50; cam.updateProjectionMatrix(); }; resize(); addEventListener('resize', resize);
 
-  const from = Road.internalEntry(location.search); let source, leaving = false, saveT = 0, rusT = 0, P, G, t = 0, on = false, started = false, sure = false, acc = 0, dawn = 0.76, sayT = 0, muted = Save.load().mute, told = new Set(), prev = { x: 0, y: 0, z: 0 }, aim = null, ended = -1, rest = []; const later = [];
+  const from = Road.internalEntry(location.search); let source, leaving = false, saveT = 0, rusT = 0, P, G, t = 0, on = false, started = false, sure = false, acc = 0, dawn = 0.76, sayT = 0, muted = Save.load().mute, told = new Set(), prev = { x: 0, y: 0, z: 0 }, aim = null, ended = -1, rest = []; const later = []; let pulseHud = null, pendingStores = Promise.resolve();
+  // Одна черга для всіх збережень сцени: підтвердження, пауза, автосейв і вихід не можуть обігнати один одного.
+  const queueStore = (run) => { const p = pendingStores.then(run, run); pendingStores = p.then(() => {}, () => {}); return p; };
   /** Усе, що мапа може використати у своїх функціях. */
-  const X = { W, A, view, rig, cam, scene, spark, gate, calm, touch, STEP, get P() { return P; }, get G() { return G; }, get t() { return t; },
-    after: (s, f) => later.push({ t: t + s, f }), say: (s, sec = 6) => { $('say').textContent = s; $('say').className = 'on'; sayT = sec; }, once: (k, s, sec) => { if (!told.has(k)) { told.add(k); X.say(s, sec); } },
+  const X = { W, A, view, rig, cam, scene, spark, gate, calm, touch, STEP, get P() { return P; }, get G() { return G; }, get t() { return t; }, get leaving() { return leaving; },
+    after: (s, f) => later.push({ t: t + s, f }), say: (s, sec = 6) => { if (id === 'ford') { $('say').setAttribute('aria-live', 'off'); pulseHud?.announce(s); } $('say').textContent = s; $('say').className = 'on'; sayT = sec; }, once: (k, s, sec) => { if (!told.has(k)) { told.add(k); X.say(s, sec); } },
     hear: (s) => hear(P, rig.yaw, s), aim: (p, sec = 0.7) => { aim = { ...p, t: sec }; }, stale: () => Save.stale(source), nest: pos => id === 'lake' && Save.storeLakeNest(pos, source),
-    persist: async (failure = 'Не вдалося зберегти гру. Спробуй ще раз.') => {
-      if (DBG?.holdSave()) return true; // debug-телепорт: не пишемо в збереження, поки не натиснуто Persist state
-      if (guarded && !admitted(false)) {
-        X.say('Доступ змінився. Повернися на мапу світу.', 12);
-        return false;
-      }
-      const saved = source;
-      const next = G.state(P.safe);
-      const ok = id === 'ford' ? await Book2.storeBook2(next, source) : await Save.storeMap(id, next, source);
-      if (!ok && saved === source && !X.stale()) X.say(failure, 12);
-      return ok;
-    }, finish: (sec = 9) => { ended = sec; } };
+    store: (next, failure = 'Не вдалося зберегти гру. Спробуй ще раз.', onSaved) => {
+      if (DBG?.holdSave()) { onSaved?.(); return Promise.resolve(true); } // debug-телепорт: не пишемо в збереження, поки не натиснуто Persist state
+      return queueStore(() => saveNow(next, failure, onSaved));
+    }, persist: (failure = 'Не вдалося зберегти гру. Спробуй ще раз.') => {
+      if (DBG?.holdSave()) return Promise.resolve(true);
+      return queueStore(() => saveNow(() => G.state(P.safe), failure));
+    }, flush: () => pendingStores, finish: (sec = 9) => { if (ended > 0 || leaving) return; ended = sec; refreshHud(); } };
+  async function saveNow(nextOrMake, failure, onSaved) {
+    if (guarded && !admitted(false)) {
+      X.say('Доступ змінився. Повернися на мапу світу.', 12);
+      return false;
+    }
+    const saved = source,
+      next = typeof nextOrMake === 'function' ? nextOrMake() : nextOrMake,
+      ok = id === 'ford' ? await Book2.storeBook2(next, saved) : await Save.storeMap(id, next, saved);
+    if (!ok && saved === source && !X.stale()) X.say(failure, 12);
+    if (ok && guarded && !admitted(false)) {
+      X.say('Доступ змінився. Повернися на мапу світу.', 12);
+      return false;
+    }
+    if (ok) await onSaved?.();
+    return ok;
+  }
+  const live = () => started && on && !leaving && $('pause').hidden,
+    text = (v) => (typeof v === 'function' ? v(G) : v);
+  /** HUD мапи оновлюється лише на подіях/змінах стану, не щокадру. */
+  function refreshHud() {
+    if (!pulseHud) return;
+    pulseHud.render({
+      stage: G?.S?.stage,
+      pulses: G?.S?.pulses,
+      selected: G?.selected ?? -1,
+      visible: live() && $('intro').hidden && G?.near?.(P) === true && ended <= 0 && !$('veil').classList.contains('on'),
+    });
+  }
+  function makeHud() {
+    if (!pulseHud && id === 'ford') pulseHud = createPulseHud({ onSelect: (i) => choosePulse(i) });
+  }
+  function choosePulse(i) {
+    if (!live() || id !== 'ford' || !G || G.confirming || G.S.stage !== 1 || G.pulseDone || !G.near(P)) return;
+    const was = G.selected,
+      picked = G.select(i);
+    refreshHud();
+    if (picked === false) {
+      A.miss(69);
+      pulseHud?.announce('Цей імпульс уже надіслано.');
+    } else if (G.selected !== was) pulseHud?.announce(`Імпульс ${G.selected + 1} обрано.`);
+  }
+  X.hud = refreshHud;
+  X.status = (s) => pulseHud?.announce(s);
   /** saved — збережена мапа; atGate — щойно прийшли, тож стаємо біля брами. */
   function reset(saved = null, atGate = true) {
     source = saved;
     sayT = 0; $('say').className = ''; $('say').textContent = '';
     P = createPlayer(W); const at = !atGate && saved?.pos, h = at ? W.groundAt(at[0], at[1]).h : NaN; if (Number.isFinite(h)) { Object.assign(P, { x: at[0], y: h, z: at[1], safe: { x: at[0], y: h, z: at[1] } }); P.yaw = Math.atan2(-P.x, -P.z); } P.maxBeats = P.beats = M.beats ?? 1;
-    G = M.create(saved); told = new Set(); later.length = 0; aim = null; ended = -1; rest = M.rest(G).slice(0, 4).map((r) => ({ r: r.to, wave: 0 })); U.uRest.value.forEach((v, i) => { const r = M.rest(G)[i]; v.set(r?.x ?? 0, r?.z ?? 0, 0, r?.to ?? 0); }); dawn = M.dawn(G); prev = { x: P.x, y: P.y, z: P.z }; rig.yaw = P.yaw; rig.pitch = 0.2; rig.cut = true; M.reset?.(X);
+    G = M.create(saved); if (id === 'ford') makeHud(); else if (pulseHud) { pulseHud.destroy(); pulseHud = null; } told = new Set(); later.length = 0; aim = null; ended = -1; rest = M.rest(G).slice(0, 4).map((r) => ({ r: r.to, wave: 0 })); U.uRest.value.forEach((v, i) => { const r = M.rest(G)[i]; v.set(r?.x ?? 0, r?.z ?? 0, 0, r?.to ?? 0); }); dawn = M.dawn(G); prev = { x: P.x, y: P.y, z: P.z }; rig.yaw = P.yaw; rig.pitch = 0.2; rig.cut = true; M.reset?.(X); refreshHud();
   }
-  const act = () => { if (on && !leaving && M.action?.(X)) M.act(X); }, I = createInput(canvas, { playing: () => on, escape: () => pause(on), act, note() {}, mute: () => mute() });
+  const act = () => { if (!live() || !M.action?.(X)) return; M.act(X); refreshHud(); }, I = createInput(canvas, { playing: () => on, escape: () => pause(on), act, note(i) { if (live()) choosePulse(i); }, mute: () => mute() });
   function sim() {
     t += STEP; I.read(); if (sim.fake) Object.assign(I, sim.fake); const fw = -I.my, rt = I.mx, sy = Math.sin(rig.yaw), cy = Math.cos(rig.yaw), drive = sim.drive?.(P);
     const events = stepPlayer(P, drive ?? { x: sy * fw - cy * rt, z: cy * fw + sy * rt, jump: I.jump, hold: I.hold, sprint: I.sprint, dive: I.dive }, STEP, M.awake ?? 0, W);
@@ -91,7 +132,7 @@ export async function runMap(M) {
     gl.shadowMap.autoUpdate = Q.shadowEvery === 1 || rig.cut || (draw.n = (draw.n || 0) + 1) % Q.shadowEvery === 0; cam.updateMatrixWorld(); view.reflect?.(gl,cam); post.render(scene, cam);
   }
   /** Додому крізь браму або, якщо мапу пройдено, просто далі. */
-  async function home(stop = null) { if (leaving) return; leaving = true; if (!await X.persist() && !Save.leaveAnyway()) { leaving = false; pause(true); return; } $('veil').className = 'on'; [81, 74, 69, 62].forEach((m, k) => A.bell(m, 0.14, k * 0.16, 3)); setTimeout(() => { home.to = stop ? Road.link(stop, id) : 'index.html?from=' + (id === 'ford' ? 'heart' : id); if (!home.hold) location.href = home.to; }, 1100); }
+  async function home(stop = null) { if (leaving) return; leaving = true; refreshHud(); if (!await X.persist() && !Save.leaveAnyway()) { leaving = false; pause(true); return; } $('veil').className = 'on'; [81, 74, 69, 62].forEach((m, k) => A.bell(m, 0.14, k * 0.16, 3)); setTimeout(() => { home.to = stop ? Road.link(stop, id) : 'index.html?from=' + (id === 'ford' ? 'heart' : id); if (!home.hold) location.href = home.to; }, 1100); }
   addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); }); addEventListener('pagehide', () => { if (started && !DBG?.holdSave() && (!guarded || admitted(false))) Save.saveExit(source, G.state(P.safe)); });
   const onward = document.createElement('button'); onward.id = 'onward'; onward.hidden = true; $('back').after(' ', onward); onward.onclick = () => { const n = onward.stop; pause(false); home(n); };
   const world = document.createElement('button'); world.id = 'world'; world.className = 'b'; world.textContent = 'Мапа світу'; $('home').after(' ', world); world.onclick = async () => { if (leaving || !await X.persist() && !Save.leaveAnyway()) return; location.href = 'atlas.html?at=' + (id === 'ford' ? 'heart' : id); };
@@ -134,7 +175,7 @@ export async function runMap(M) {
         document.body.classList.remove('heart');
         document.title = 'LUMI: Скляний брід';
         history.replaceState(null,'','?m=ford');
-        reset(Book2.enterBook2()); pause(false); X.say(G.done ? T.full : T.first);
+        reset(Book2.enterBook2()); pause(false); X.say(text(G.done ? T.full : G.begun ? T.back : T.first));
       } catch (error) {
         $('pP').textContent = 'Не вдалося відкрити брід. Спробуй ще раз.';
         console.error(error);
@@ -158,15 +199,16 @@ export async function runMap(M) {
         if (id === 'heart' && G.done && fordOpen()) cross.hidden = false;
       }
     });
-    sure = false; $('again').textContent = 'Почати знову'; on = !v; I.clear(); A.pause(v); $('pause').hidden = !v; $('goal').hidden = $('menu').hidden = $('jump').hidden = v; if (v && $('act')) $('act').hidden = true; if (!v) { canvas.focus(); return; } $('pT').textContent = end ? T.end : 'Перепочинок'; $('pP').textContent = end ? T.endNote : ''; $('head').innerHTML = cells('th', T.head); $('rep').innerHTML = G.report().map((r) => cells('td', r)).join(''); const n = refreshOnward(); (end && n ? onward : $('back')).focus(); }
+    sure = false; $('again').textContent = 'Почати знову'; on = !v; I.clear(); A.pause(v); $('pause').hidden = !v; $('goal').hidden = $('menu').hidden = $('jump').hidden = v; if (v && $('act')) $('act').hidden = true; refreshHud(); if (!v) { canvas.focus(); return; } $('pT').textContent = end ? text(T.end) : 'Перепочинок'; $('pP').textContent = end ? text(T.endNote) : ''; $('head').innerHTML = cells('th', text(T.head)); $('rep').innerHTML = G.report().map((r) => cells('td', r)).join(''); const n = refreshOnward(); (end && n ? onward : $('back')).focus(); }
   const label = () => { $('mute').textContent = muted ? 'Увімкнути звук' : 'Вимкнути звук'; }; label();
   function mute() { muted = !muted; A.mute(muted); label(); if (id === 'ford' || X.stale() || (guarded && !admitted(false))) return; const s = Save.load(); s.mute = muted; Save.store(s); }
-  $('go').onclick = () => { if (guarded && !admitted()) return; $('intro').hidden = true; started = true; A.start(muted); pause(false); $('veil').className = ''; if (G.done) X.say(T.full, 5); else if (G.begun) X.say(T.back, 6); else X.once('go', T.first, 7); }; $('menu').onclick = () => pause(true); $('back').onclick = () => pause(false); $('home').onclick = () => { pause(false); home(); }; $('mute').onclick = mute;
+  $('go').onclick = () => { if (guarded && !admitted()) return; $('intro').hidden = true; started = true; A.start(muted); pause(false); $('veil').className = ''; if (G.done) X.say(text(T.full), 5); else if (G.begun) X.say(text(T.back), 6); else X.once('go', text(T.first), 7); }; $('menu').onclick = () => pause(true); $('back').onclick = () => pause(false); $('home').onclick = () => { pause(false); home(); }; $('mute').onclick = mute;
   $('again').onclick = async () => {
-    if (!sure) { sure = true; $('again').textContent = T.forget; return; }
+    if (!sure) { sure = true; $('again').textContent = text(T.forget); return; }
     $('again').disabled = true;
     try {
       if (guarded && !admitted()) return;
+      await X.flush();
       const fresh = await (id === 'ford' ? Book2.wipeBook2(source, Book2.book2State) : Save.wipeMap(id, source, M.read));
       if (!fresh || Save.stale(fresh)) {
         checkSave();
@@ -195,5 +237,5 @@ export async function runMap(M) {
   const checkSave = Save.watchSave(() => source);
   if (wantDebug) try { DBG = (await import('./debug-menu.js')).mount({ THREE, id, W, gl, scene, cam, post, light, rig, bunny, contact, spark, X, view, Q, level, choice, gpu, touch, resize, adapt, setRes: (v) => { res = v; }, U, LOOK, HALOS, baseFov: () => fov, refreshMaterials: () => scene.traverse((o) => { for (const m of [].concat(o.material ?? [])) m.needsUpdate = true; }), get P() { return P; }, get G() { return G; } }); } catch (e) { console.warn('debug-menu', e); }
   let last = performance.now(); function frame(now) { requestAnimationFrame(frame); const dt = Math.min((now - last) / 1000, 0.1); last = now; frame.ms = lerp(frame.ms ?? 16, dt * 1000, 0.05); if (on) { if (choice === 'auto' && !DBG?.manual) { const a = adapt.push(dt * 1000); if (a && a.res !== res) { res = a.res; resize(); } } else if (res !== 1) { res = 1; resize(); } } if (frame.hold || (!on && $('intro').hidden)) return; if (on) { acc += dt; while (acc >= STEP) { prev = { x: P.x, y: P.y, z: P.z }; sim(); acc -= STEP; } } draw(Math.max(dt, 0.001), acc / STEP); } requestAnimationFrame(frame);
-  window.__lumi = { get controls() { const { mx, my, hold, dive, sprint } = I; return { mx, my, hold, dive, sprint }; }, W, X, view, home, gate, rig, act, get P() { return P; }, get G() { return G; }, get F() { return G; }, get on() { return on; }, get ms() { return frame.ms; }, level, adapt, hold: (v) => { frame.hold = v; }, drive: (f) => { sim.drive = f; }, fake: (f) => { sim.fake = f; }, run: (s, live = false) => { for (let i = 0; i < s * 60 && on; i++) { prev = { x: P.x, y: P.y, z: P.z }; sim(); if (live && i % 6 === 0) draw(0.1); } }, draw: (n = 30) => { for (let i = 0; i < n; i++) draw(0.05); }, gl };
+  window.__lumi = { get controls() { const { mx, my, hold, dive, sprint } = I; return { mx, my, hold, dive, sprint }; }, W, X, view, home, gate, rig, act, get P() { return P; }, get G() { return G; }, get F() { return G; }, get on() { return on; }, get ms() { return frame.ms; }, get hud() { return pulseHud; }, level, adapt, hold: (v) => { frame.hold = v; }, drive: (f) => { sim.drive = f; }, fake: (f) => { sim.fake = f; }, run: (s, live = false) => { for (let i = 0; i < s * 60 && on; i++) { prev = { x: P.x, y: P.y, z: P.z }; sim(); if (live && i % 6 === 0) draw(0.1); } }, draw: (n = 30) => { for (let i = 0; i < n; i++) draw(0.05); }, gl };
 }

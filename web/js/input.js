@@ -29,8 +29,15 @@ export function createInput(el, cb, win = window, get = (id) => win.document.get
 
   // ---------- клавіатура ----------
   const down = new Set(), steer = () => { const h = (x, y) => (Object.entries(MOVE).some(([c, v]) => v[0] === x && v[1] === y && down.has(c)) ? 1 : 0); acts.axis('key:move', h(1, 0) - h(-1, 0), h(0, 1) - h(0, -1)); };
+  // Фокус у полі вводу належить полю, а не грі; нативні кнопки/посилання лишають собі Space, Enter і стрілки.
+  const editable = (t) => !!t?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]'),
+    control = (t) => !!t?.closest?.('button, a[href], summary, [role="button"]');
   win.addEventListener('keydown', (e) => {
-    if (e.code === 'Escape') { cb.escape(); return; } if (idle()) return; if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); if (e.repeat) return;
+    if (e.code === 'Escape') { cb.escape(); return; } if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; if (editable(e.target) || idle()) return;
+    const native = control(e.target);
+    // Нативна активація Space/Enter і стрілки в кнопці, посиланні чи summary не мають бути поглинуті грою.
+    if (native && (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter' || e.code.startsWith('Arrow'))) return;
+    if (!native && (e.code === 'Space' || e.code.startsWith('Arrow'))) e.preventDefault();
     if (MOVE[e.code]) { down.add(e.code); steer(); } for (const a of KEYS[e.code] ?? []) acts.press(a, 'key:' + e.code);
     if (e.code === 'KeyE' || e.code === 'KeyF') cb.act(); if (NOTES[e.code] !== undefined) cb.note(NOTES[e.code]); if (e.code === 'KeyM') cb.mute();
   });
