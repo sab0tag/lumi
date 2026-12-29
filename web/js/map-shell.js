@@ -21,6 +21,7 @@ import { hear } from './hear.js';
 import * as Road from './road.js';
 import { debugWanted } from './debug-gate.js';
 import { fordOpen } from './ford-access.js';
+import * as Book2 from './book2-save.js';
 export async function runMap(M) {
   let { W, id, text: T } = M; const $ = (n) => document.getElementById(n), STEP = 1 / 60, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
   // Гостьова прогулянка — лише долина: прямий вхід на будь-яку іншу мапу не пускає й нічого не записує в збереження.
@@ -51,14 +52,14 @@ export async function runMap(M) {
     after: (s, f) => later.push({ t: t + s, f }), say: (s, sec = 6) => { $('say').textContent = s; $('say').className = 'on'; sayT = sec; }, once: (k, s, sec) => { if (!told.has(k)) { told.add(k); X.say(s, sec); } },
     hear: (s) => hear(P, rig.yaw, s), aim: (p, sec = 0.7) => { aim = { ...p, t: sec }; }, stale: () => Save.stale(source), nest: pos => id === 'lake' && Save.storeLakeNest(pos, source),
     persist: async (failure = 'Не вдалося зберегти гру. Спробуй ще раз.') => {
-      if (id === 'ford') return admitted(false);
       if (DBG?.holdSave()) return true; // debug-телепорт: не пишемо в збереження, поки не натиснуто Persist state
       if (guarded && !admitted(false)) {
         X.say('Доступ змінився. Повернися на мапу світу.', 12);
         return false;
       }
       const saved = source;
-      const ok = await Save.storeMap(id, G.state(P.safe), source);
+      const next = G.state(P.safe);
+      const ok = id === 'ford' ? await Book2.storeBook2(next, source) : await Save.storeMap(id, next, source);
       if (!ok && saved === source && !X.stale()) X.say(failure, 12);
       return ok;
     }, finish: (sec = 9) => { ended = sec; } };
@@ -91,7 +92,7 @@ export async function runMap(M) {
   }
   /** Додому крізь браму або, якщо мапу пройдено, просто далі. */
   async function home(stop = null) { if (leaving) return; leaving = true; if (!await X.persist() && !Save.leaveAnyway()) { leaving = false; pause(true); return; } $('veil').className = 'on'; [81, 74, 69, 62].forEach((m, k) => A.bell(m, 0.14, k * 0.16, 3)); setTimeout(() => { home.to = stop ? Road.link(stop, id) : 'index.html?from=' + (id === 'ford' ? 'heart' : id); if (!home.hold) location.href = home.to; }, 1100); }
-  addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); }); addEventListener('pagehide', () => { if (id !== 'ford' && started && !DBG?.holdSave() && (!guarded || admitted(false))) Save.saveExit(source, G.state(P.safe)); });
+  addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); }); addEventListener('pagehide', () => { if (started && !DBG?.holdSave() && (!guarded || admitted(false))) Save.saveExit(source, G.state(P.safe)); });
   const onward = document.createElement('button'); onward.id = 'onward'; onward.hidden = true; $('back').after(' ', onward); onward.onclick = () => { const n = onward.stop; pause(false); home(n); };
   const world = document.createElement('button'); world.id = 'world'; world.className = 'b'; world.textContent = 'Мапа світу'; $('home').after(' ', world); world.onclick = async () => { if (leaving || !await X.persist() && !Save.leaveAnyway()) return; location.href = 'atlas.html?at=' + (id === 'ford' ? 'heart' : id); };
   const toSite = document.createElement('button'); toSite.id = 'site'; toSite.className = 'b'; toSite.textContent = 'На сайт'; world.after(' ', toSite); toSite.onclick = async () => { if (leaving || !await X.persist() && !Save.leaveAnyway()) return; location.href = 'site.html'; };
@@ -133,7 +134,7 @@ export async function runMap(M) {
         document.body.classList.remove('heart');
         document.title = 'LUMI: Скляний брід';
         history.replaceState(null,'','?m=ford');
-        reset(); pause(false); X.say(T.first);
+        reset(Book2.enterBook2()); pause(false); X.say(G.done ? T.full : T.first);
       } catch (error) {
         $('pP').textContent = 'Не вдалося відкрити брід. Спробуй ще раз.';
         console.error(error);
@@ -166,11 +167,18 @@ export async function runMap(M) {
     $('again').disabled = true;
     try {
       if (guarded && !admitted()) return;
-      if (id === 'ford') { reset(); pause(false); return; }
-      const fresh = await Save.wipeMap(id, source, M.read);
+      const fresh = await (id === 'ford' ? Book2.wipeBook2(source, Book2.book2State) : Save.wipeMap(id, source, M.read));
       if (!fresh || Save.stale(fresh)) {
         checkSave();
-        $('pP').textContent = X.stale() ? 'Гру змінено в іншій вкладці. Завантаж останню версію.' : 'Не вдалося скинути главу. Спробуй ще раз.';
+        $('pP').textContent = X.stale() ? 'Гру змінено в іншій вкладці. Завантаж останню версію.' : id === 'ford' ? 'Не вдалося скинути Книгу II. Спробуй ще раз.' : 'Не вдалося скинути главу. Спробуй ще раз.';
+        return;
+      }
+      if (id === 'ford') {
+        reset(Book2.enterBook2(fresh));
+        pause(false);
+        checkSave();
+        await X.persist();
+        checkSave();
         return;
       }
       if (guarded) fresh.visits = 1;
@@ -183,7 +191,7 @@ export async function runMap(M) {
   };
   addEventListener('visibilitychange', () => { if (document.hidden && on) pause(true); });
   if (!admitted()) return;
-  if (id === 'ford') reset(); else { const s = Save.loadMap(id, M.read); s.visits++; reset(s, from || !s.visits); } if (from) history.replaceState(null, '', location.pathname + (new URLSearchParams(location.search).has('m') ? '?m=' + id : '')); gate.open.value = 1; view.warm?.(); draw(0.001); await new Promise((r) => setTimeout(r)); $('go').disabled = false; $('go').textContent = G.begun ? 'Повернутися' : 'Почати'; soundUi(); if (from) $('go').click();
+  if (id === 'ford') reset(Book2.enterBook2()); else { const s = Save.loadMap(id, M.read); s.visits++; reset(s, from || !s.visits); } if (from) history.replaceState(null, '', location.pathname + (new URLSearchParams(location.search).has('m') ? '?m=' + id : '')); gate.open.value = 1; view.warm?.(); draw(0.001); await new Promise((r) => setTimeout(r)); $('go').disabled = false; $('go').textContent = G.begun ? 'Повернутися' : 'Почати'; soundUi(); if (from) $('go').click();
   const checkSave = Save.watchSave(() => source);
   if (wantDebug) try { DBG = (await import('./debug-menu.js')).mount({ THREE, id, W, gl, scene, cam, post, light, rig, bunny, contact, spark, X, view, Q, level, choice, gpu, touch, resize, adapt, setRes: (v) => { res = v; }, U, LOOK, HALOS, baseFov: () => fov, refreshMaterials: () => scene.traverse((o) => { for (const m of [].concat(o.material ?? [])) m.needsUpdate = true; }), get P() { return P; }, get G() { return G; } }); } catch (e) { console.warn('debug-menu', e); }
   let last = performance.now(); function frame(now) { requestAnimationFrame(frame); const dt = Math.min((now - last) / 1000, 0.1); last = now; frame.ms = lerp(frame.ms ?? 16, dt * 1000, 0.05); if (on) { if (choice === 'auto' && !DBG?.manual) { const a = adapt.push(dt * 1000); if (a && a.res !== res) { res = a.res; resize(); } } else if (res !== 1) { res = 1; resize(); } } if (frame.hold || (!on && $('intro').hidden)) return; if (on) { acc += dt; while (acc >= STEP) { prev = { x: P.x, y: P.y, z: P.z }; sim(); acc -= STEP; } } draw(Math.max(dt, 0.001), acc / STEP); } requestAnimationFrame(frame);
