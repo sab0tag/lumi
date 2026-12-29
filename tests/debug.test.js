@@ -99,3 +99,25 @@ test('hero balance parameters Lumi does not have are disabled with a reason', ()
     assert.ok(p.needs, p.key);
   }
 });
+
+import { meter } from '../web/js/debug-menu.js';
+test('Frame budget compares original intervals strictly, including sub-Float32 excess', () => {
+  for (const [limit, key] of [[16.7, 'over16'], [33.4, 'over33']]) {
+    for (const delta of [-1e-10, 0, 1e-10]) {
+      let t = 0;
+      const stats = meter({}, () => t);
+      stats.tick();
+      t = limit + delta;
+      stats.tick();
+      assert.equal(stats.read()[key], Number(delta > 0));
+      assert.equal(stats.read().p95, t);
+      assert.deepEqual(stats.intervals(), [t]);
+    }
+  }
+});
+test('Frame snapshot preserves chronological order through ring wrap', () => {
+  let t = 0;
+  const stats = meter({}, () => t);
+  for (let i = 0; i <= 302; i++) { t += i; stats.tick(); }
+  assert.deepEqual(stats.intervals(), Array.from({length:300}, (_, i) => i + 3));
+});

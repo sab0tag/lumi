@@ -45,6 +45,7 @@ function plant(scene, list, variants, shape, material) {
   for (let i = 0; i < variants; i++) {
     const items = list.filter((p) => p.k === i);
     const mesh = new T.InstancedMesh(shape(i), material, items.length);
+    if (material.userData.depth) mesh.customDepthMaterial = material.userData.depth;
     items.forEach(({ x, y, z, a, s }, j) => {
       mesh.setMatrixAt(
         j,
@@ -62,7 +63,38 @@ function plant(scene, list, variants, shape, material) {
   }
 }
 
-function stream(scene, Q) {
+// The water needs the bank silhouette, not a second full forest with individual leaves.
+function reflectedBank(scene, trees) {
+  const bank = new T.Group();
+  const land = terrain(W, 64, 160);
+  land.material.dispose();
+  land.material = mat({ vc: false, color: '#538174', alive: true });
+  bank.add(land);
+  const shape = merge([
+    paintSmooth(new T.CylinderGeometry(0.21, 0.44, 5, 6).translate(0, 2, 0), '#564455'),
+    paintSmooth(new T.IcosahedronGeometry(2.8, 1).scale(1, 0.8, 1).translate(0, 5, 0), '#467460'),
+    paintSmooth(new T.IcosahedronGeometry(1.9, 1).translate(1.6, 4.1, 0), '#68835e'),
+  ]);
+  const forest = new T.InstancedMesh(shape, mat({ alive: true }), trees.length);
+  trees.forEach(({ x, y, z, a, s }, i) =>
+    forest.setMatrixAt(
+      i,
+      new T.Matrix4()
+        .makeRotationY(a)
+        .scale(new T.Vector3(s, s, s))
+        .setPosition(x, y, z),
+    ),
+  );
+  forest.computeBoundingSphere();
+  bank.add(forest);
+  bank.visible = false;
+  scene.add(bank);
+  return bank;
+}
+
+function stream(scene, Q, trees) {
+  let bank;
+  const profile = { reflect: 0, reflectEvery: 1 };
   const rings = Array.from({ length: 6 }, () => new T.Vector3(0, 0, -10));
   const u = { rings: { value: rings }, M: { value: new T.Matrix4() }, on: { value: 0 }, tM: { value: null } };
   const mirror = new Mirror(u, W.POND, 30);
@@ -113,15 +145,25 @@ function stream(scene, Q) {
         return;
       }
       const now = performance.now();
+      profile.reflect = Math.min(Q.reflect, 320);
+      profile.reflectEvery = Q.reflectEvery;
       if (
         u.on.value &&
-        mirror.size === Q.reflect &&
+        mirror.size === profile.reflect &&
         now - last < 33 &&
         eye.equals(cam.matrixWorld) &&
         projection.equals(cam.projectionMatrix)
       )
         return;
-      if (mirror.render(gl, scene, cam, Q, m, hide)) {
+      bank ??= reflectedBank(scene, trees);
+      bank.visible = true;
+      let updated;
+      try {
+        updated = mirror.render(gl, scene, cam, profile, m, hide);
+      } finally {
+        bank.visible = false;
+      }
+      if (updated) {
         last = now;
         eye.copy(cam.matrixWorld);
         projection.copy(cam.projectionMatrix);
@@ -145,25 +187,45 @@ export function buildFord(scene, { G, Q }) {
     grassTone: Lush.toned('#338e77', 0.57, '#8bbd73'),
   });
   const lush = Lush.grow(scene, V, G, Q, { peaks: 0.45, land: false });
-  plant(scene, W.STONES, 8, stone, mat({ std: true, alive: true, rough: 0.46, detail: 'rock' }));
+  // One close-range noise sample on lite materials. No extra render targets.
+  const grain = Q.lite
+    ? 'float grain=(texture2D(uNoise,vLW.xz*.83).g-.5)*(1.-smoothstep(4.,14.,distance(vLW,cameraPosition)));'
+    : '';
   plant(
     scene,
-    W.REEDS,
-    4,
-    reed,
+    W.STONES,
+    8,
+    stone,
     mat({
-      wind: 0.085,
-      bend: true,
+      std: true,
       alive: true,
-      sss: 0.24,
-      fragment: 'gl_FragColor.rgb+=vec3(.43,.34,.13)*smoothstep(.51,.7,vColor.r);',
-      vertex: (s) =>
-        s.replace(
-          'lw=instanceMatrix*lw;',
-          'lw.xyz*=1.-smoothstep(32.,52.,distance(org.xyz,cameraPosition));lw=instanceMatrix*lw;',
-        ),
+      rough: 0.46,
+      detail: 'rock',
+      fragment: grain && grain + 'gl_FragColor.rgb*=1.+.58*grain;',
     }),
   );
+  const reeds = mat({
+    wind: 0.085,
+    bend: true,
+    alive: true,
+    sss: 0.24,
+    fragment: 'gl_FragColor.rgb+=vec3(.43,.34,.13)*smoothstep(.51,.7,vColor.r);',
+    // Collapse after wind and press, using the main eye even in the shadow pass.
+    vertex: (s) =>
+      s.replace(
+        'vLW=lw.xyz;',
+        'lw.xyz=mix(lw.xyz,org.xyz,smoothstep(32.,52.,distance(org.xyz,uCam))); vLW=lw.xyz;',
+      ),
+  });
+  const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
+  depth.onBeforeCompile = (shader) => {
+    const shared = { ...shader, fragmentShader: '' };
+    reeds.onBeforeCompile(shared);
+    shader.vertexShader = shared.vertexShader;
+  };
+  depth.customProgramCacheKey = () => 'reed-depth:' + reeds.customProgramCacheKey();
+  reeds.userData.depth = depth;
+  plant(scene, W.REEDS, 4, reed, reeds);
   // Keep the splat mask and the dark soil along its edge in the same UV space.
   const ground = terrain(V, 110, 260);
   lush.root.add(
@@ -189,8 +251,30 @@ export function buildFord(scene, { G, Q }) {
     vc: false,
     detail: 'ground',
     rough: 0.95,
-    fragment: 'float worn=texture2D(uSplat,vLW.xz/uSize+.5).r; gl_FragColor.rgb*=1.-.72*worn*(1.-worn);',
+    fragment:
+      'float worn=texture2D(uSplat,vLW.xz/uSize+.5).r; gl_FragColor.rgb*=1.-.72*worn*(1.-worn);' +
+      (grain && grain + 'gl_FragColor.rgb*=1.+.48*grain*worn;'),
   });
-  const water = stream(scene, Q);
-  return { lush, draw() {}, footstep: water.step, reflect: (gl, cam) => water.reflect(gl, cam, [lush.grass]) };
+  // Adjust only the ford sky. The reflected sky uses the scene fog colour.
+  const dome = lush.root.children.find(
+    (o) => o.geometry?.type === 'SphereGeometry' && o.material.side === T.BackSide,
+  );
+  if (dome) {
+    // A smaller moon above the ford, within the low camera's opening field.
+    dome.material.fragmentShader = dome.material.fragmentShader.replace(
+      'vec3(-.5,.42,-.76));float m=dot(v,md),R=.968',
+      'vec3(-.115,.217,-.95));float m=dot(v,md),R=.997',
+    );
+  }
+  // Capture after the Heart has detached. Only the instanced shoreline and
+  // simplified forest are reflected. The hero still casts a contact shadow.
+  let hidden;
+  const water = stream(scene, Q, trees);
+  return {
+    lush,
+    draw() {},
+    footstep: water.step,
+    reflect: (gl, cam) =>
+      water.reflect(gl, cam, (hidden ??= scene.children.filter((o) => !o.isLight && !o.isInstancedMesh))),
+  };
 }

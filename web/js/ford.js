@@ -24,8 +24,8 @@ export const ford = {
   }),
   reset({ P, rig }) {
     rig.dist = 5.5;
-    rig.pitch = 0.19;
-    rig.yaw = P.yaw = Math.PI - 0.06;
+    rig.pitch = 0.10;
+    rig.yaw = P.yaw = Math.PI - 0.04;
   },
   goal({ G, P }) {
     if (G.done) return 'Скляний брід · Гай';

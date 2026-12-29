@@ -1,7 +1,7 @@
 // Гра без мережі. Поки мережа є, файли завжди свіжі з сервера; коли її немає — із запасу на пристрої.
 // Перелік між позначками складає `npm run offline`; без нього тести не пройдуть.
 /* files:start */
-const VERSION = 'ae70e8628b59';
+const VERSION = 'bd91e1c87838';
 const INTEGRITY = {
  "assets/beasts-lo.glb": "sha256-00EtO70O6rUJcr6CLYyRMwnpUdNPaHe0h/vhQpk0oyk=",
  "assets/beasts.glb": "sha256-JkXT9H1HnRmi726FaM4sN/VvagwmqQqBcYqqa6bbt8s=",
@@ -84,7 +84,7 @@ const INTEGRITY = {
  "js/chapter.js": "sha256-hBIIjNvUBc3oaStcLs0qNoOeLymSVSq16AU9IYJ6F54=",
  "js/config.js": "sha256-u+irJzegY/ARpTpePb8RgV3ITxchUKjgPGDcKvxEW+E=",
  "js/debug-gate.js": "sha256-FBUtbvOuTbHqUeTUD4BkkNnUFkGzKss74rpBobc5jRY=",
- "js/debug-menu.js": "sha256-iv76RvnUBfrYYa5fm/99ofbDkHUDCtxsdHn1MQQPkno=",
+ "js/debug-menu.js": "sha256-LQH5b18l1xlKFO2M3+ztSuOq3TBLosdZu42uypJl6k8=",
  "js/debug-params.js": "sha256-A/s1CZNr75pK5ATMCJ8bGr3Zzxr2XR8j8TtHc2y6gHc=",
  "js/environment.js": "sha256-BF9nmya3dCuNaGGu84oxFRTN2vvpM/Z85mR6AB4LtoY=",
  "js/factory.js": "sha256-+PeV4Zv+va20xDWz4eDcK5Li9+qQ5uTIDR1H52HM6mI=",
@@ -92,9 +92,9 @@ const INTEGRITY = {
  "js/foliage.js": "sha256-b9iEmV/vlnh0dOinQ453KOZeuyh3N0WbR4ridrs2/EM=",
  "js/ford-access.js": "sha256-uk3aEKTMHct12BLsYuNrYDKAT9JSeZLYa6aeiQsIamY=",
  "js/ford-main.js": "sha256-uPe4VmfQetOpvcPGkUFvkee/dQSy4xmM9OK8+LaDjg0=",
- "js/ford-view.js": "sha256-l3SsENF92s80oPOZM0K+EIngou2Ko8kjCkJHHtBpVTU=",
+ "js/ford-view.js": "sha256-2BjwMVXwJo6xieX2tiD/qooTIzbQI37KPx2IYlFeMF0=",
  "js/ford-world.js": "sha256-RUCqkxQSt+m7bqIWyWleIpCPPJZ28iuA0ze5XLmfbaE=",
- "js/ford.js": "sha256-wb4v/OaZEm34LChmjQLMPhjzAsqndT/6c1xltSRnICQ=",
+ "js/ford.js": "sha256-j/JZRzDSRmL45LYDn25RPf/qtaKySUhtq7UQe7qwtkY=",
  "js/forest-main.js": "sha256-iwz9U3868CsQjXiPlj1GH6JVZNcO9AQcKx8Z/Cy/xb8=",
  "js/forest-view.js": "sha256-9Z5C2H8pXexx1MNsxEhUYn3vIorFg49WtpFifqGXW18=",
  "js/forest-world.js": "sha256-gq3ahdk/5SMqeXvpMW6Zl2ETcY49qjsFljA5x27pDyw=",
@@ -134,7 +134,7 @@ const INTEGRITY = {
  "js/night-view.js": "sha256-uzU8FDDvk947ka+DD0toSeaxmuGd3FXXy5ecHrxP7qY=",
  "js/night-world.js": "sha256-ANLyEeMXA1TabiBJcZObsrQOxvpJX3lwY2xnIn/2KU0=",
  "js/night.js": "sha256-+aHtuTeNAgxcP07vvZ8pfG5iV8g+y5duX9IbeB1Rftg=",
- "js/offline.js": "sha256-LfNLDY3eNLIrOByFWV2eqUn5Sh3xDFGoRmPQN6V+Fns=",
+ "js/offline.js": "sha256-iVfrfjkeRNHZxR0ieMl54rUkIylGRje6BoBfb4TLHeo=",
  "js/places.js": "sha256-74o4q1sWxHQsmNjG66YUmheflEjVU4yvkVTQC3j8oKc=",
  "js/player.js": "sha256-Y6n0OCvWzTp8N9VJiZxpG7abletZRmtZd4b2GDt0L4I=",
  "js/post.js": "sha256-FjGRo9/vZrn6tLcKs/2JO+gRMHx4h6jItfLjoLoOdEU=",

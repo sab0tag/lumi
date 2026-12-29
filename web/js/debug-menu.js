@@ -158,11 +158,11 @@ const decimals = (step) => (String(step).split('.')[1] ?? '').length;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /** Frame statistics and last-jump tracking, fed by bus.frame(). */
-function meter(ctx) {
-  const N = 300, buf = new Float32Array(N), m = { n: 0, last: 0, y0: 0, max: 0, jump: 0, air: false };
+export function meter(ctx, clock = () => performance.now()) {
+  const N = 300, buf = new Float64Array(N), m = { n: 0, last: NaN, y0: 0, max: 0, jump: 0, air: false };
   return {
     tick() {
-      const now = performance.now(), d = now - m.last;
+      const now = clock(), d = now - m.last;
       m.last = now;
       if (d > 0 && d < 1000) buf[m.n++ % N] = d;
       const P = ctx.P;
@@ -176,6 +176,10 @@ function meter(ctx) {
         m.air = true;
         m.max = Math.max(m.max, P.y - m.y0);
       }
+    },
+    intervals() {
+      const k = Math.min(m.n, N);
+      return Array.from({ length: k }, (_, i) => buf[(m.n - k + i) % N]);
     },
     read() {
       const k = Math.min(m.n, N), a = Array.from(buf.subarray(0, k)).sort((x, y) => x - y), mean = k ? a.reduce((s, v) => s + v, 0) / k : 0;
@@ -397,7 +401,7 @@ export function mount(shell) {
     kind: 'lumi-debug-snapshot', v: 1, time: new Date().toISOString(), ua: navigator.userAgent, map: ctx.id,
     viewport: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1, canvas: [ctx.gl.domElement.width, ctx.gl.domElement.height] },
     profile: { choice: ctx.choice, started: ctx.level0, active: profileName(), guess: guess(ctx.gpu, ctx.touch), gpu: ctx.gpu, touch: ctx.touch },
-    overrides: { ...bus.over }, metrics: metrics(), hero: { x: ctx.P.x, y: ctx.P.y, z: ctx.P.z }, debugOnly: bus.debugOnly,
+    overrides: { ...bus.over }, metrics: metrics(), intervalsMs: stats.intervals(), hero: { x: ctx.P.x, y: ctx.P.y, z: ctx.P.z }, debugOnly: bus.debugOnly,
   });
   const f = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : '–');
   const refresh = () => {
