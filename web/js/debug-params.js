@@ -40,6 +40,7 @@ const perf = (p) => ({ group: 'Quality', apply: applyPerf, ...p });
 
 /** Landmarks of the current map: [label, point, stage, dx, dz]. Missing ones are disabled in the UI. */
 export function landmarks(W) {
+  if (W.landmarks) return W.landmarks;
   const pt = (o) => (o && Number.isFinite(o.x) && Number.isFinite(o.z) ? o : null), stops = W.stops;
   return [
     ['Start', pt(W.SPAWN), 0, 0, 0],

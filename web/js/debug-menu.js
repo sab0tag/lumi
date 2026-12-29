@@ -460,6 +460,12 @@ export function mount(shell) {
   show('Hero');
   open((store?.getItem(OPEN_KEY) ?? (matchMedia('(pointer: coarse)').matches ? '0' : '1')) === '1');
   setInterval(() => { if (!root.hidden) refresh(); }, 250);
+  bus.changeMap = (map) => {
+    Object.assign(ctx, map);
+    for (const p of PARAMS.filter(p => p.type === 'jumps')) {
+      root.querySelector('[data-key="' + p.key + '"]')?.replaceWith(jumpsRow(p));
+    }
+  };
   bus.snapshotFull = snapshot;
   return bus;
 }

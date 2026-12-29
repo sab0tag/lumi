@@ -20,31 +20,38 @@ import { soundUi } from './sound-ui.js';
 import { hear } from './hear.js';
 import * as Road from './road.js';
 import { debugWanted } from './debug-gate.js';
+import { fordOpen } from './ford-access.js';
 export async function runMap(M) {
-  const { W, id, text: T } = M, $ = (n) => document.getElementById(n), STEP = 1 / 60, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
+  let { W, id, text: T } = M; const $ = (n) => document.getElementById(n), STEP = 1 / 60, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
   // Гостьова прогулянка — лише долина: прямий вхід на будь-яку іншу мапу не пускає й нічого не записує в збереження.
-  const guarded = id === 'night' || id === 'heart';
+  const guarded = id === 'night' || id === 'heart' || id === 'ford';
   function admitted(redirect = true) {
     const guest = Save.isGuest();
     if (!guest && !guarded) return true;
-    if (Road.canEnter(id, { valley: Save.load(), stops: Road.road() }, guest ? 'guest' : 'story').allowed) return true;
+    if (id === 'ford' ? fordOpen() : Road.canEnter(id, { valley: Save.load(), stops: Road.road() }, guest ? 'guest' : 'story').allowed) return true;
     if (redirect) location.replace(guest ? 'index.html?from=atlas' : 'atlas.html');
     return false;
   }
   if (!admitted()) return;
   const wantDebug = debugWanted(location); let DBG = null; // debug-menu: лише за ?debug / lumi.debug.enabled / localhost; інакше файл навіть не завантажується
-  const models = await loadModels(() => {}, M.models?.(touch) ?? ['bunny'], 'bunny', (f) => (f.endsWith('-lo') ? '_lo' : '')), canvas = $('view'), gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
+  const assets = names => loadModels(() => {}, names, 'bunny', f => f.endsWith('-lo') ? '_lo' : '');
+  const models = await assets(M.models?.(touch) ?? ['bunny']);
+  if (!admitted()) return;
+  const canvas = $('view'), gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 0.12, 900), post = new Post(gl), light = new Lighting(scene, post, M.day), rig = new CameraRig(cam, calm, W); scene.background = scene.fog.color;
   const dbg = gl.getContext().getExtension('WEBGL_debug_renderer_info'), choice = readChoice(), gpu = dbg ? String(gl.getContext().getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '', level = choice === 'auto' ? guess(gpu, touch) : choice, Q = { ...PROFILES[level] }; LOOK.lite = !!Q.lite; light.size(Q.shadow);
-  const bunny = createBunny(models.bunny), spark = createSpark(), contact = contactShadow(W), gate = createGate(W.GATE, '#ffd98a'); bunny.furLayers = Q.fur; scene.add(gate.root, bunny.root, bunny.cape, spark, contact); const view = M.build(scene, { level, Q, calm, touch, G: models.geo }); let fov = 50, res = 1; const adapt = new Adaptive({ levels: [level], level }); // auto: роздільність знижується за фактичним часом кадру, а не лише за назвою GPU
+  const bunny = createBunny(models.bunny), spark = createSpark(); let contact = contactShadow(W), gate = createGate(W.GATE, '#ffd98a'); bunny.furLayers = Q.fur; scene.add(gate.root, bunny.root, bunny.cape, spark, contact); const heartRoot = id === 'heart' ? new THREE.Group() : null;
+  if (heartRoot) scene.add(heartRoot);
+  let view = M.build(heartRoot ?? scene, { level, Q, calm, touch, G: models.geo }); let fov = 50, res = 1; const adapt = new Adaptive({ levels: [level], level }); // auto: роздільність знижується за фактичним часом кадру, а не лише за назвою GPU
   const resize = () => { const w = innerWidth, h = innerHeight; gl.setPixelRatio(Math.max(0.5, Math.min(Q.dpr, (devicePixelRatio || 1) * Math.min(1, Q.dpr)) * res)); gl.setSize(w, h, false); post.configure(Q, gl.domElement.width, gl.domElement.height); cam.aspect = w / h; fov = w < h ? 66 : 50; cam.updateProjectionMatrix(); }; resize(); addEventListener('resize', resize);
 
   const from = Road.internalEntry(location.search); let source, leaving = false, saveT = 0, rusT = 0, P, G, t = 0, on = false, started = false, sure = false, acc = 0, dawn = 0.76, sayT = 0, muted = Save.load().mute, told = new Set(), prev = { x: 0, y: 0, z: 0 }, aim = null, ended = -1, rest = []; const later = [];
   /** Усе, що мапа може використати у своїх функціях. */
   const X = { W, A, view, rig, cam, scene, spark, gate, calm, touch, STEP, get P() { return P; }, get G() { return G; }, get t() { return t; },
     after: (s, f) => later.push({ t: t + s, f }), say: (s, sec = 6) => { $('say').textContent = s; $('say').className = 'on'; sayT = sec; }, once: (k, s, sec) => { if (!told.has(k)) { told.add(k); X.say(s, sec); } },
-    hear: (s) => hear(P, rig.yaw, s), aim: (p, sec = 0.7) => { aim = { ...p, t: sec }; }, stale: () => Save.stale(source), nest: pos => Save.storeLakeNest(pos, source),
+    hear: (s) => hear(P, rig.yaw, s), aim: (p, sec = 0.7) => { aim = { ...p, t: sec }; }, stale: () => Save.stale(source), nest: pos => id === 'lake' && Save.storeLakeNest(pos, source),
     persist: async (failure = 'Не вдалося зберегти гру. Спробуй ще раз.') => {
+      if (id === 'ford') return admitted(false);
       if (DBG?.holdSave()) return true; // debug-телепорт: не пишемо в збереження, поки не натиснуто Persist state
       if (guarded && !admitted(false)) {
         X.say('Доступ змінився. Повернися на мапу світу.', 12);
@@ -78,34 +85,88 @@ export async function runMap(M) {
   const R = {};
   function draw(dt, k = 1) {
     Object.assign(R, P); if (Math.hypot(P.x - prev.x, P.z - prev.z) < 3) for (const c of ['x', 'y', 'z']) R[c] = lerp(prev[c], P[c], k); U.uTime.value = t; const dw = DBG ? DBG.dawn(dawn) : dawn; U.uDawn.value = dw; U.uPlayer.value.set(R.x, R.y, R.z);
-    rig.follow(dt, DBG ? DBG.camTarget(R) : R, { input: I, duet: null, wake: 0, focus: null }); rig.apply(dt, DBG ? DBG.fov(fov) : fov, false); U.uCam.value.copy(cam.position); const n = bunny.update(R, dt, { play: false, sleep: 0, look: spark.position }); contact.userData.update(R, bunny.st.wing); gate.draw(t, dt, true); if (n && P.grounded && on) A.step(P.surf, clamp(Math.hypot(P.vx, P.vz) / 8, 0.3, 1.2));
+    rig.follow(dt, DBG ? DBG.camTarget(R) : R, { input: I, duet: null, wake: 0, focus: null }); rig.apply(dt, DBG ? DBG.fov(fov) : fov, false); U.uCam.value.copy(cam.position); const n = bunny.update(R, dt, { play: false, sleep: 0, look: spark.position }); contact.userData.update(R, bunny.st.wing); gate.draw(t, dt, true); if (n && P.grounded && on) view.footstep?.(P,t); if (n && P.grounded && on) A.step(P.surf, clamp(Math.hypot(P.vx, P.vz) / 8, 0.3, 1.2));
     view.lush?.draw(cam, rig); view.draw(G, cam, t, dt, X); light.update(dw, t, R, false, 0); DBG?.frame(dt); const sp = Math.hypot(P.vx, P.vz); if (on) A.tick(M.vitality(G), clamp(sp / 30), M.quiet?.(G) ?? false, P.gliding ? 0.4 : 0, 0);
-    gl.shadowMap.autoUpdate = Q.shadowEvery === 1 || rig.cut || (draw.n = (draw.n || 0) + 1) % Q.shadowEvery === 0; cam.updateMatrixWorld(); post.render(scene, cam);
+    gl.shadowMap.autoUpdate = Q.shadowEvery === 1 || rig.cut || (draw.n = (draw.n || 0) + 1) % Q.shadowEvery === 0; cam.updateMatrixWorld(); view.reflect?.(gl,cam); post.render(scene, cam);
   }
   /** Додому крізь браму або, якщо мапу пройдено, просто далі. */
-  async function home(stop = null) { if (leaving) return; leaving = true; if (!await X.persist() && !Save.leaveAnyway()) { leaving = false; pause(true); return; } $('veil').className = 'on'; [81, 74, 69, 62].forEach((m, k) => A.bell(m, 0.14, k * 0.16, 3)); setTimeout(() => { home.to = stop ? Road.link(stop, id) : 'index.html?from=' + id; if (!home.hold) location.href = home.to; }, 1100); }
-  addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); }); addEventListener('pagehide', () => { if (started && !DBG?.holdSave() && (!guarded || admitted(false))) Save.saveExit(source, G.state(P.safe)); });
+  async function home(stop = null) { if (leaving) return; leaving = true; if (!await X.persist() && !Save.leaveAnyway()) { leaving = false; pause(true); return; } $('veil').className = 'on'; [81, 74, 69, 62].forEach((m, k) => A.bell(m, 0.14, k * 0.16, 3)); setTimeout(() => { home.to = stop ? Road.link(stop, id) : 'index.html?from=' + (id === 'ford' ? 'heart' : id); if (!home.hold) location.href = home.to; }, 1100); }
+  addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); }); addEventListener('pagehide', () => { if (id !== 'ford' && started && !DBG?.holdSave() && (!guarded || admitted(false))) Save.saveExit(source, G.state(P.safe)); });
   const onward = document.createElement('button'); onward.id = 'onward'; onward.hidden = true; $('back').after(' ', onward); onward.onclick = () => { const n = onward.stop; pause(false); home(n); };
-  const world = document.createElement('button'); world.id = 'world'; world.className = 'b'; world.textContent = 'Мапа світу'; $('home').after(' ', world); world.onclick = async () => { if (leaving || !await X.persist() && !Save.leaveAnyway()) return; location.href = 'atlas.html?at=' + id; };
+  const world = document.createElement('button'); world.id = 'world'; world.className = 'b'; world.textContent = 'Мапа світу'; $('home').after(' ', world); world.onclick = async () => { if (leaving || !await X.persist() && !Save.leaveAnyway()) return; location.href = 'atlas.html?at=' + (id === 'ford' ? 'heart' : id); };
   const toSite = document.createElement('button'); toSite.id = 'site'; toSite.className = 'b'; toSite.textContent = 'На сайт'; world.after(' ', toSite); toSite.onclick = async () => { if (leaving || !await X.persist() && !Save.leaveAnyway()) return; location.href = 'site.html'; };
   const cells = (tag, row) => `<tr>${row.map((c) => `<${tag}>${c}</${tag}>`).join('')}</tr>`;
   function refreshOnward() { const n = Road.after(Road.road(), id); onward.hidden = !n; onward.stop = n; onward.textContent = n ? 'Далі: ' + n.name : ''; return n; }
   let pauseVersion = 0;
+  const cross = document.createElement('button');
+  if (id === 'heart') {
+    cross.id = 'ford'; cross.hidden = true; cross.textContent = 'Книга II · Скляний брід';
+    onward.after(' ', cross);
+    cross.onclick = async () => {
+      if (cross.hidden || cross.disabled || leaving || !G.done || X.stale() || !fordOpen()) return;
+      const version = pauseVersion;
+      cross.disabled = true;
+      try {
+        const { ford } = await import('./ford.js');
+        const { geo } = await assets(ford.models(touch).filter(n => n !== 'bunny'));
+        if (version !== pauseVersion || leaving || X.stale() || !fordOpen()) return;
+        const next = ford.build(scene, {level, Q, calm, touch, G: geo});
+        view.detach();
+        heartRoot.add(contact, gate.root);
+        heartRoot.removeFromParent();
+        heartRoot.traverse(o => {
+          HALOS.delete(o);
+          if (!o.isSprite) o.geometry?.dispose();
+          for (const m of [].concat(o.material ?? [])) m.dispose();
+        });
+        heartRoot.clear();
+        M = ford; ({ W, id, text: T } = M);
+        view = next;
+        rig.W = W;
+        contact = contactShadow(W);
+        gate = createGate(W.GATE, '#ffd98a'); gate.open.value = 1;
+        scene.add(contact, gate.root);
+        Object.assign(X, { W, view, gate });
+        Object.assign(window.__lumi, { W, view, gate });
+        DBG?.changeMap({ W, view, contact, id });
+        cross.remove(); cross.onclick = null;
+        document.body.classList.remove('heart');
+        document.title = 'LUMI: Скляний брід';
+        history.replaceState(null,'','?m=ford');
+        reset(); pause(false); X.say(T.first);
+      } catch (error) {
+        $('pP').textContent = 'Не вдалося відкрити брід. Спробуй ще раз.';
+        console.error(error);
+      } finally { cross.disabled = false; }
+    };
+  }
+  const recheck = () => {
+    if (id === 'ford') admitted();
+    else if (id === 'heart' && (X.stale() || !fordOpen())) cross.hidden = true;
+  };
+  if (id === 'heart' || id === 'ford') {
+    addEventListener('storage', recheck);
+    addEventListener('focus', recheck);
+  }
   function pause(v, end = false) {
-    const version = ++pauseVersion;
+    const version = ++pauseVersion; cross.hidden = true;
     if (v && started) X.persist().then((ok) => {
       // Арка могла ще чекати на запис, коли відкрили меню.
-      if (ok && version === pauseVersion && !X.stale()) refreshOnward();
+      if (ok && version === pauseVersion && !X.stale()) {
+        refreshOnward();
+        if (id === 'heart' && G.done && fordOpen()) cross.hidden = false;
+      }
     });
     sure = false; $('again').textContent = 'Почати знову'; on = !v; I.clear(); A.pause(v); $('pause').hidden = !v; $('goal').hidden = $('menu').hidden = $('jump').hidden = v; if (v && $('act')) $('act').hidden = true; if (!v) { canvas.focus(); return; } $('pT').textContent = end ? T.end : 'Перепочинок'; $('pP').textContent = end ? T.endNote : ''; $('head').innerHTML = cells('th', T.head); $('rep').innerHTML = G.report().map((r) => cells('td', r)).join(''); const n = refreshOnward(); (end && n ? onward : $('back')).focus(); }
   const label = () => { $('mute').textContent = muted ? 'Увімкнути звук' : 'Вимкнути звук'; }; label();
-  function mute() { muted = !muted; A.mute(muted); label(); if (X.stale() || (guarded && !admitted(false))) return; const s = Save.load(); s.mute = muted; Save.store(s); }
-  $('go').onclick = () => { $('intro').hidden = true; started = true; A.start(muted); pause(false); $('veil').className = ''; if (G.done) X.say(T.full, 5); else if (G.begun) X.say(T.back, 6); else X.once('go', T.first, 7); }; $('menu').onclick = () => pause(true); $('back').onclick = () => pause(false); $('home').onclick = () => { pause(false); home(); }; $('mute').onclick = mute;
+  function mute() { muted = !muted; A.mute(muted); label(); if (id === 'ford' || X.stale() || (guarded && !admitted(false))) return; const s = Save.load(); s.mute = muted; Save.store(s); }
+  $('go').onclick = () => { if (guarded && !admitted()) return; $('intro').hidden = true; started = true; A.start(muted); pause(false); $('veil').className = ''; if (G.done) X.say(T.full, 5); else if (G.begun) X.say(T.back, 6); else X.once('go', T.first, 7); }; $('menu').onclick = () => pause(true); $('back').onclick = () => pause(false); $('home').onclick = () => { pause(false); home(); }; $('mute').onclick = mute;
   $('again').onclick = async () => {
     if (!sure) { sure = true; $('again').textContent = T.forget; return; }
     $('again').disabled = true;
     try {
       if (guarded && !admitted()) return;
+      if (id === 'ford') { reset(); pause(false); return; }
       const fresh = await Save.wipeMap(id, source, M.read);
       if (!fresh || Save.stale(fresh)) {
         checkSave();
@@ -122,7 +183,7 @@ export async function runMap(M) {
   };
   addEventListener('visibilitychange', () => { if (document.hidden && on) pause(true); });
   if (!admitted()) return;
-  { const s = Save.loadMap(id, M.read); s.visits++; reset(s, from || !s.visits); } if (from) history.replaceState(null, '', location.pathname + (new URLSearchParams(location.search).has('m') ? '?m=' + id : '')); gate.open.value = 1; view.warm?.(); draw(0.001); await new Promise((r) => setTimeout(r)); $('go').disabled = false; $('go').textContent = G.begun ? 'Повернутися' : 'Почати'; soundUi(); if (from) $('go').click();
+  if (id === 'ford') reset(); else { const s = Save.loadMap(id, M.read); s.visits++; reset(s, from || !s.visits); } if (from) history.replaceState(null, '', location.pathname + (new URLSearchParams(location.search).has('m') ? '?m=' + id : '')); gate.open.value = 1; view.warm?.(); draw(0.001); await new Promise((r) => setTimeout(r)); $('go').disabled = false; $('go').textContent = G.begun ? 'Повернутися' : 'Почати'; soundUi(); if (from) $('go').click();
   const checkSave = Save.watchSave(() => source);
   if (wantDebug) try { DBG = (await import('./debug-menu.js')).mount({ THREE, id, W, gl, scene, cam, post, light, rig, bunny, contact, spark, X, view, Q, level, choice, gpu, touch, resize, adapt, setRes: (v) => { res = v; }, U, LOOK, HALOS, baseFov: () => fov, refreshMaterials: () => scene.traverse((o) => { for (const m of [].concat(o.material ?? [])) m.needsUpdate = true; }), get P() { return P; }, get G() { return G; } }); } catch (e) { console.warn('debug-menu', e); }
   let last = performance.now(); function frame(now) { requestAnimationFrame(frame); const dt = Math.min((now - last) / 1000, 0.1); last = now; frame.ms = lerp(frame.ms ?? 16, dt * 1000, 0.05); if (on) { if (choice === 'auto' && !DBG?.manual) { const a = adapt.push(dt * 1000); if (a && a.res !== res) { res = a.res; resize(); } } else if (res !== 1) { res = 1; resize(); } } if (frame.hold || (!on && $('intro').hidden)) return; if (on) { acc += dt; while (acc >= STEP) { prev = { x: P.x, y: P.y, z: P.z }; sim(); acc -= STEP; } } draw(Math.max(dt, 0.001), acc / STEP); } requestAnimationFrame(frame);
