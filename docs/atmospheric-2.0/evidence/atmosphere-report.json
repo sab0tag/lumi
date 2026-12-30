@@ -1,0 +1,272 @@
+{
+  "date": "2026-12-30T14:23:57.829Z",
+  "baseCommit": "906f22e",
+  "testedCommit": "396d73cac12210149ec55f2fac661ae3085a9d95",
+  "browser": "161.0.8219.4",
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+  "checkpoints": {
+    "valley": {
+      "size": "1280x720",
+      "baseOff": 0,
+      "offOn": 0,
+      "meanAbs": 0,
+      "meanOff": [
+        114.5,
+        123.8,
+        87
+      ],
+      "meanOn": [
+        114.5,
+        123.8,
+        87
+      ],
+      "maxOff": 255,
+      "maxOn": 255,
+      "clippedOff": 0,
+      "clippedOn": 0
+    },
+    "dawn": {
+      "size": "1280x720",
+      "baseOff": 0,
+      "offOn": 0,
+      "meanAbs": 0,
+      "meanOff": [
+        87.7,
+        75.8,
+        60.5
+      ],
+      "meanOn": [
+        87.7,
+        75.8,
+        60.5
+      ],
+      "maxOff": 255,
+      "maxOn": 255,
+      "clippedOff": 0,
+      "clippedOn": 0
+    },
+    "treebeam": {
+      "size": "1280x720",
+      "baseOff": 0,
+      "offOn": 0,
+      "meanAbs": 0,
+      "meanOff": [
+        126.7,
+        108.6,
+        100
+      ],
+      "meanOn": [
+        126.7,
+        108.6,
+        100
+      ],
+      "maxOff": 255,
+      "maxOn": 255,
+      "clippedOff": 0,
+      "clippedOn": 0
+    },
+    "finale": {
+      "size": "1280x720",
+      "baseOff": 0,
+      "offOn": 0.8638498263888889,
+      "meanAbs": 7.49,
+      "meanOff": [
+        119.4,
+        130.4,
+        94.9
+      ],
+      "meanOn": [
+        130.2,
+        131.3,
+        84.8
+      ],
+      "maxOff": 255,
+      "maxOn": 255,
+      "clippedOff": 0,
+      "clippedOn": 0
+    }
+  },
+  "hud": {
+    "360x640": {
+      "off": {
+        "buffer": "360x640",
+        "goalPanel": [
+          36,
+          28,
+          82,
+          0.6
+        ],
+        "goalContrastAvg": 9.18,
+        "goalContrastWorst": 4.93,
+        "menuContrast": 17.34,
+        "actContrast": 13.09
+      },
+      "on": {
+        "buffer": "360x640",
+        "goalPanel": [
+          36,
+          28,
+          82,
+          0.6
+        ],
+        "goalContrastAvg": 8.58,
+        "goalContrastWorst": 4.86,
+        "menuContrast": 17.34,
+        "actContrast": 13.09
+      }
+    },
+    "390x844": {
+      "off": {
+        "buffer": "390x844",
+        "goalPanel": [
+          36,
+          28,
+          82,
+          0.6
+        ],
+        "goalContrastAvg": 9.71,
+        "goalContrastWorst": 4.68,
+        "menuContrast": 17.34,
+        "actContrast": 13.09
+      },
+      "on": {
+        "buffer": "390x844",
+        "goalPanel": [
+          36,
+          28,
+          82,
+          0.6
+        ],
+        "goalContrastAvg": 8.99,
+        "goalContrastWorst": 4.68,
+        "menuContrast": 17.34,
+        "actContrast": 13.09
+      }
+    }
+  },
+  "perfStatus": "BLOCKED for target devices; headless P95 is load-sensitive and not a pass gate",
+  "mobile": {
+    "offOn": 0.8496680097610805,
+    "size": "1139x526"
+  },
+  "reducedMotion": {
+    "offOn": 0.8363194444444444,
+    "errors": []
+  },
+  "checks": {
+    "domSame": true,
+    "focusableSame": true,
+    "storageSame": true,
+    "hudScreens": true,
+    "reloadPixelsOffOn": 0.8377897135416666,
+    "reloadOk": true,
+    "ok": true
+  },
+  "baseWeb": true,
+  "perf": {
+    "off": {
+      "p50": 7.9,
+      "p95": 15.2,
+      "p95Range": [
+        7.1,
+        15.8
+      ],
+      "drawCalls": 228,
+      "triangles": 1705139
+    },
+    "on": {
+      "p50": 10.9,
+      "p95": 15.6,
+      "p95Range": [
+        8.1,
+        16.5
+      ],
+      "drawCalls": 228,
+      "triangles": 1705139
+    },
+    "framesPerRound": 80,
+    "rounds": 3,
+    "order": "interleaved off/on per round",
+    "raw": {
+      "off": [
+        {
+          "p50": 10.1,
+          "p95": 15.2,
+          "drawCalls": 227,
+          "triangles": 1699435
+        },
+        {
+          "p50": 7.9,
+          "p95": 15.8,
+          "drawCalls": 228,
+          "triangles": 1709047
+        },
+        {
+          "p50": 6.4,
+          "p95": 7.1,
+          "drawCalls": 228,
+          "triangles": 1705139
+        }
+      ],
+      "on": [
+        {
+          "p50": 10.9,
+          "p95": 15.6,
+          "drawCalls": 227,
+          "triangles": 1699435
+        },
+        {
+          "p50": 11.7,
+          "p95": 16.5,
+          "drawCalls": 228,
+          "triangles": 1709047
+        },
+        {
+          "p50": 6.7,
+          "p95": 8.1,
+          "drawCalls": 228,
+          "triangles": 1705139
+        }
+      ]
+    },
+    "pairs": [
+      {
+        "drawCallsDelta": 0,
+        "trianglesDelta": 0,
+        "off": [
+          227,
+          1699435
+        ],
+        "on": [
+          227,
+          1699435
+        ]
+      },
+      {
+        "drawCallsDelta": 0,
+        "trianglesDelta": 0,
+        "off": [
+          228,
+          1709047
+        ],
+        "on": [
+          228,
+          1709047
+        ]
+      },
+      {
+        "drawCallsDelta": 0,
+        "trianglesDelta": 0,
+        "off": [
+          228,
+          1705139
+        ],
+        "on": [
+          228,
+          1705139
+        ]
+      }
+    ],
+    "pairsRule": "geometry jitter per pair: |drawCalls| <= 1, |triangles| <= 1%"
+  }
+}
