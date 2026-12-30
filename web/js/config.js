@@ -27,6 +27,19 @@ export const MEMORY = { maxBlossoms: 500, spacing: 1.5 };
 export const GUIDE = { orbsLeft: 5, switchBy: 25, close: 10, level: 5, beamAt: 22, textEvery: 1.5, perBeat: 2.2, perMeter: 0.2, leave: 4, slack: 3, same: 15, gazeDelay: 2, gaze: 4 };
 // Прогулянка: крил, стеля польоту (м), відстань і пауза відгуку світу; вечір: коли що настає (с від початку).
 export const WALK = { wings: 6, ceiling: 45, touch: 4.5, rest: 6, evening: { home: 1.2, lie: 3, dark: 12, end: 13.6 }, lullaby: [81, 78, 74, 76, 74, 69, 71, 69, 62] };
+// Atmospheric 2.0 (A2.0-01): профіль поляни Великого Дерева за opt-in ?atmo=tree. Числа для прототипу, не бюджет.
+export const ATMO = {
+  tree: {
+    radius: 30, dawnMin: 0.97,
+    sun: '#ffd08a', sunI: 1.04,
+    sky: '#ffe2b8', ground: '#a98b57', hemiI: 1.05,
+    fog: '#ffdfb4', fogDensity: 0.0033,
+    mist: '#ffd3a0', mistK: 0.36,
+    ray: '#ffd08a', rayK: 1.15,
+    bloom: [1.25, 2.5, 0.62],
+    aoK: 1.04,
+  },
+};
 // Іграшки прогулянки. rows: [стежка, відступ від її початку, зсув убік] у метрах; bell — відстань дотику; ring, grow, regrow — секунди.
 export const TOYS = { rows: [[0, 9, -1.6], [3, 14, 1.7], [4, 9, -1.7]], scale: [62, 64, 66, 69, 71, 74, 76, 78], step: 1.25, bell: 0.85, ring: 2.6, puddles: 8, patches: 14, perPatch: 7, grow: 3, regrow: 14,
   lotuses: 7, lotusNear: 2.8, lotusFar: 4.2, lotusTime: 1, owls: 4, owlNear: 2.6, owlRest: 8, owlSize: 1.9 };

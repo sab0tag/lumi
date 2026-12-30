@@ -23,6 +23,7 @@ import { loadModels, flowerGeo, flowerMat, cullSectors, lodScale, refreshSets, f
 import { Trail, Butterflies, Bushes, contactShadow } from './environment.js';
 import { Post } from './post.js';
 import { Lighting, VALE } from './lighting.js';
+import { atmoFlag, resolveAtmosphere } from './atmosphere.js';
 import { stepPlaces } from './places.js';
 import { CameraRig } from './camera.js';
 import { PROFILES, readChoice, saveChoice, guess } from './quality.js';
@@ -51,6 +52,7 @@ for (const b of document.querySelectorAll('#gfx button')) b.onclick = () => { ch
 // Прапорець гостя — властивість сеансу, що переживає перезавантаження. Відновлює його лише повернення з атласа
 // (нижче, за ?from); будь-яке інше свіже завантаження показує титул зі walking=false, тож і прапорець тут
 // приводимо до того самого — інакше він лишається «1» без жодної активної прогулянки.
+const atmoTree = atmoFlag(location.search);
 const fromWorld = Road.internalEntry(location.search);
 if (!fromWorld && Save.isGuest()) Save.setGuest(false);
 /** Гостьова прогулянка з сайту: index.html уже поставив клас walkentry синхронно, до першого малювання
@@ -344,7 +346,8 @@ function view(dt, k = 1) {
   const steps = bunny.update(R, dt, { play: !!duet || mode === 'finale', sleep: smooth(0.35, 0.8, wake), look: mode === 'play' ? spark.position : null }); if (mode !== 'title') contact.userData.update(R, bunny.st.wing);
   if (steps && P.grounded && mode === 'play') { A.step(P.surf, clamp(Math.hypot(P.vx, P.vz) / 8, 0.3, 1.2)); const [c, n] = DUST[P.surf]; if (Math.hypot(P.vx, P.vz) > 4 && P.surf !== 'grass') burst(P.x, P.y + 0.06, P.z, n >> 2, c, 0.8, -1.5, 0.5, 0.6); }
   for (let i = 0; i < PN; i++) { const v = pv[i]; if (v.l <= 0) { pc[i * 4 + 3] = 0; continue; } v.l -= dt; v.y += v.g * dt; const f = Math.exp(-1.5 * dt); v.x *= f; v.z *= f; pp[i * 3] += v.x * dt; pp[i * 3 + 1] += v.y * dt; pp[i * 3 + 2] += v.z * dt; pc[i * 4 + 3] = clamp(v.l / v.m * 1.5) * v.k; } pg.attributes.position.needsUpdate = pg.attributes.c.needsUpdate = true;
-  light.update(dawn, t, far ? { x: 0, y: 2, z: 5 } : R, far, mode === 'play' && S.finale && !calm ? 1 : 0, places.gold); world.land.draw(t, dt);
+  const atmo = resolveAtmosphere({ flag: atmoTree, finale: S.finale, dawn, distance: Math.hypot(W.TREE.x - R.x, W.TREE.z - R.z), quality: level, calm, play: mode === 'play' || mode === 'finale', walking });
+  light.update(dawn, t, far ? { x: 0, y: 2, z: 5 } : R, far, mode === 'play' && S.finale && !calm ? 1 : 0, places.gold, atmo); world.land.draw(t, dt);
   if (walking) toys.draw(R, t); factory.draw(t, dt, { lotus: walking || S.chapter.q[0] === 2, owl: walking || S.chapter.q[1] === 2 }, R); faces(dt); story.think(S, cam, friendAt, thinks, dt); crown.visible = walking || S.full; crown.rotation.y = t * 0.05; gate.draw(t, dt, gateOpen() || mode === 'leave');
   const sp = Math.hypot(P.vx, P.vz); A.tick(count() / 4, P.gliding ? clamp(P.air / 18) : clamp(sp / 30), !!duet, P.gliding ? clamp((P.air - 5) / 14) : 0, W.POND.now > -1.5 ? smooth(24, 9, Math.hypot(P.x - W.POND.x, P.z - W.POND.z)) : 0);
   cullSectors(cam.position.x, cam.position.z, far ? 2 : q0.view, q0.detail, Math.atan2(rig.look.x - rig.pos.x, rig.look.z - rig.pos.z), far); if (view.skip) return; gl.info.reset(); view.n = (view.n || 0) + 1; gl.shadowMap.autoUpdate = q0.shadowEvery === 1 || far || rig.cut || view.n % q0.shadowEvery === 0; if (dt < 0.001) gl.shadowMap.autoUpdate = true; cam.updateMatrixWorld(); const q = PROFILES[level];

@@ -1,0 +1,162 @@
+{
+  "date": "2026-12-30T13:41:48.473Z",
+  "browser": "161.0.8219.4",
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+  "checkpoints": {
+    "valley": {
+      "size": "1280x720",
+      "baseOff": 0,
+      "offOn": 0,
+      "meanAbs": 0,
+      "meanOff": [
+        114.5,
+        123.8,
+        86.9
+      ],
+      "meanOn": [
+        114.5,
+        123.8,
+        86.9
+      ],
+      "maxOff": 255,
+      "maxOn": 255,
+      "clippedOff": 0,
+      "clippedOn": 0
+    },
+    "dawn": {
+      "size": "1280x720",
+      "baseOff": 0,
+      "offOn": 0,
+      "meanAbs": 0,
+      "meanOff": [
+        87.5,
+        75.7,
+        60.3
+      ],
+      "meanOn": [
+        87.5,
+        75.7,
+        60.3
+      ],
+      "maxOff": 255,
+      "maxOn": 255,
+      "clippedOff": 0,
+      "clippedOn": 0
+    },
+    "treebeam": {
+      "size": "1280x720",
+      "baseOff": 0,
+      "offOn": 0,
+      "meanAbs": 0,
+      "meanOff": [
+        125.1,
+        108.5,
+        98.2
+      ],
+      "meanOn": [
+        125.1,
+        108.5,
+        98.2
+      ],
+      "maxOff": 255,
+      "maxOn": 255,
+      "clippedOff": 0,
+      "clippedOn": 0
+    },
+    "finale": {
+      "size": "1280x720",
+      "baseOff": 0,
+      "offOn": 0.8764474826388889,
+      "meanAbs": 7.13,
+      "meanOff": [
+        107.7,
+        114.4,
+        89.9
+      ],
+      "meanOn": [
+        118.3,
+        115.5,
+        80.7
+      ],
+      "maxOff": 255,
+      "maxOn": 255,
+      "clippedOff": 0,
+      "clippedOn": 0
+    }
+  },
+  "mobile": {
+    "offOn": 0.8500953074039331,
+    "size": "1139x526"
+  },
+  "reducedMotion": {
+    "offOn": 0.8363953993055555,
+    "errors": []
+  },
+  "checks": {
+    "domSame": true,
+    "focusableSame": true,
+    "storageSame": true,
+    "hudScreens": true,
+    "reloadOk": true,
+    "ok": true
+  },
+  "baseWeb": true,
+  "perf": {
+    "off": {
+      "p50": 28.8,
+      "p95": 38.4,
+      "drawCalls": 228,
+      "triangles": 1705139
+    },
+    "on": {
+      "p50": 24.8,
+      "p95": 36.5,
+      "drawCalls": 228,
+      "triangles": 1705139
+    },
+    "raw": {
+      "off": [
+        {
+          "p50": 30.2,
+          "p95": 38.4,
+          "drawCalls": 228,
+          "triangles": 1709047
+        },
+        {
+          "p50": 28.8,
+          "p95": 36.6,
+          "drawCalls": 227,
+          "triangles": 1699435
+        },
+        {
+          "p50": 25.6,
+          "p95": 35.7,
+          "drawCalls": 228,
+          "triangles": 1705139
+        }
+      ],
+      "on": [
+        {
+          "p50": 24.8,
+          "p95": 32.6,
+          "drawCalls": 228,
+          "triangles": 1709047
+        },
+        {
+          "p50": 23.7,
+          "p95": 31.8,
+          "drawCalls": 227,
+          "triangles": 1699435
+        },
+        {
+          "p50": 25.2,
+          "p95": 36.5,
+          "drawCalls": 228,
+          "triangles": 1705139
+        }
+      ]
+    }
+  },
+  "baseCommit": "906f22e",
+  "note": "Captured on the slice branch before commit; final head SHA is in PR #57. Screenshots and raw report are local artifacts in /tmp/lumi-atmo-evidence."
+}
