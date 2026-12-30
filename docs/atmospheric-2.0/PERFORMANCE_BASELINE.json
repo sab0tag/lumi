@@ -1,0 +1,245 @@
+{
+  "commit": "906f22e",
+  "branch": "main (origin/main)",
+  "measured_at": "2026-12-30T13:24:54Z",
+  "method": "Headless Chromium via Playwright (1280x720 DPR1, 844x390 DPR2 mobile), plus tools/perf.js (1920x1080 DPR1, uncapped) and tests/ford-browser.cjs high (960x600, 300 frames).",
+  "environment": {
+    "device": "Apple M5 (macOS arm64, MacBook Air)",
+    "node": "v24.24.0",
+    "browser": "Chromium/Chrome 159.0.8154.113 (Playwright 1.66.1; tools/chrome.js uses system Chrome)",
+    "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+    "quality_profiles": [
+      "low",
+      "medium",
+      "high",
+      "mobile"
+    ],
+    "note": "Uncapped/headless numbers are not vsync FPS and are not evidence for target devices. CPU time is JS+draw submit; frame time includes readPixels sync."
+  },
+  "checks": {
+    "npm test": "256/256 pass (0 fail)",
+    "npm run offline -- --check": "pass",
+    "npm run pack:check": "pass (9284 -> 3435 KB models; 4934 -> 2605 KB brotli)",
+    "git diff --check": "pass"
+  },
+  "valley_1280x720": {
+    "high": {
+      "start": {
+        "frame_ms_p50": 7.1,
+        "frame_ms_p95": 10.3,
+        "cpu_js_ms_p50": 1.4,
+        "cpu_js_ms_p95": 1.6,
+        "draw_calls": 265,
+        "triangles": 1802948
+      },
+      "pond": {
+        "frame_ms_p50": 10.0,
+        "frame_ms_p95": 12.7,
+        "cpu_js_ms_p50": 1.7,
+        "cpu_js_ms_p95": 2.0,
+        "draw_calls": 315,
+        "triangles": 2566447
+      },
+      "tree": {
+        "frame_ms_p50": 10.0,
+        "frame_ms_p95": 15.7,
+        "cpu_js_ms_p50": 1.8,
+        "cpu_js_ms_p95": 2.1,
+        "draw_calls": 331,
+        "triangles": 2616577
+      },
+      "cliff": {
+        "frame_ms_p50": 8.9,
+        "frame_ms_p95": 11.2,
+        "cpu_js_ms_p50": 1.5,
+        "cpu_js_ms_p95": 1.7,
+        "draw_calls": 300,
+        "triangles": 2501669
+      },
+      "houses": {
+        "frame_ms_p50": 5.5,
+        "frame_ms_p95": 8.4,
+        "cpu_js_ms_p50": 1.1,
+        "cpu_js_ms_p95": 1.3,
+        "draw_calls": 186,
+        "triangles": 1569819
+      },
+      "fly": {
+        "frame_ms_p50": 6.0,
+        "frame_ms_p95": 8.8,
+        "cpu_js_ms_p50": 1.2,
+        "cpu_js_ms_p95": 1.4,
+        "draw_calls": 254,
+        "triangles": 1689128
+      }
+    },
+    "low": {
+      "start": {
+        "frame_ms_p50": 3.7,
+        "frame_ms_p95": 4.4,
+        "cpu_js_ms_p50": 1.3,
+        "cpu_js_ms_p95": 1.6,
+        "draw_calls": 215,
+        "triangles": 1097176
+      },
+      "pond": {
+        "frame_ms_p50": 4.4,
+        "frame_ms_p95": 5.7,
+        "cpu_js_ms_p50": 1.5,
+        "cpu_js_ms_p95": 1.6,
+        "draw_calls": 179,
+        "triangles": 986728
+      },
+      "tree": {
+        "frame_ms_p50": 3.4,
+        "frame_ms_p95": 4.3,
+        "cpu_js_ms_p50": 1.2,
+        "cpu_js_ms_p95": 1.5,
+        "draw_calls": 198,
+        "triangles": 1086608
+      },
+      "cliff": {
+        "frame_ms_p50": 3.1,
+        "frame_ms_p95": 4.1,
+        "cpu_js_ms_p50": 1.2,
+        "cpu_js_ms_p95": 1.4,
+        "draw_calls": 168,
+        "triangles": 958988
+      },
+      "houses": {
+        "frame_ms_p50": 2.8,
+        "frame_ms_p95": 3.7,
+        "cpu_js_ms_p50": 1.0,
+        "cpu_js_ms_p95": 1.2,
+        "draw_calls": 141,
+        "triangles": 924001
+      },
+      "fly": {
+        "frame_ms_p50": 3.3,
+        "frame_ms_p95": 4.5,
+        "cpu_js_ms_p50": 1.2,
+        "cpu_js_ms_p95": 1.4,
+        "draw_calls": 204,
+        "triangles": 1032998
+      }
+    },
+    "load": {
+      "dom_content_loaded_ms": 25,
+      "load_ms": 28,
+      "resources": 82,
+      "transfer_bytes": 3440404,
+      "decoded_bytes": 3417827
+    },
+    "console_errors": 0
+  },
+  "valley_mobile_844x390_dpr2": {
+    "start": {
+      "frame_ms_p50": 5.4,
+      "frame_ms_p95": 7.3,
+      "cpu_js_ms_p50": 1.7,
+      "cpu_js_ms_p95": 2.0,
+      "draw_calls": 229,
+      "triangles": 1261558
+    },
+    "pond": {
+      "frame_ms_p50": 3.7,
+      "frame_ms_p95": 5.3,
+      "cpu_js_ms_p50": 1.2,
+      "cpu_js_ms_p95": 1.4,
+      "draw_calls": 190,
+      "triangles": 1153393
+    },
+    "console_errors": 0
+  },
+  "valley_1920x1080_tools_perf_high": {
+    "start": {
+      "frame_ms_p50": 12.1,
+      "frame_ms_p95": 17.9,
+      "cpu_js_ms_p50": 1.8,
+      "draw_calls": 267,
+      "triangles_m": 1.8
+    },
+    "pond": {
+      "frame_ms_p50": 16.7,
+      "frame_ms_p95": 23.5,
+      "cpu_js_ms_p50": 2.1,
+      "draw_calls": 314,
+      "triangles_m": 2.56
+    },
+    "tree": {
+      "frame_ms_p50": 15.1,
+      "frame_ms_p95": 20.9,
+      "cpu_js_ms_p50": 2.2,
+      "draw_calls": 333,
+      "triangles_m": 2.63
+    },
+    "cliff": {
+      "frame_ms_p50": 13.5,
+      "frame_ms_p95": 18.4,
+      "cpu_js_ms_p50": 2.3,
+      "draw_calls": 300,
+      "triangles_m": 2.5
+    },
+    "houses": {
+      "frame_ms_p50": 9.2,
+      "frame_ms_p95": 13.9,
+      "cpu_js_ms_p50": 1.7,
+      "draw_calls": 188,
+      "triangles_m": 1.57
+    },
+    "fly": {
+      "frame_ms_p50": 9.1,
+      "frame_ms_p95": 12.8,
+      "cpu_js_ms_p50": 1.9,
+      "draw_calls": 255,
+      "triangles_m": 1.69
+    }
+  },
+  "ford_960x600_high_300_frames": {
+    "fps": 60.0,
+    "frame_ms_p95": 17.4,
+    "frames_over_16_7_ms_fraction": 0.53,
+    "frames_over_33_4_ms_fraction": 0.0,
+    "frames": 300,
+    "draw_calls": 98,
+    "triangles": 1017803,
+    "console_errors": 0
+  },
+  "handoff_proposed_budgets_not_verified": {
+    "low": {
+      "fps": 30,
+      "frame_ms": 33.3,
+      "visible_triangles": 150000,
+      "draw_calls": 100,
+      "texture_memory_mb": 128,
+      "shadow": "512-1024",
+      "render_scale": "0.65-1"
+    },
+    "medium": {
+      "fps": 60,
+      "frame_ms": 16.7,
+      "visible_triangles": 500000,
+      "draw_calls": 180,
+      "texture_memory_mb": 256,
+      "shadow": 2048,
+      "render_scale": "0.8-1"
+    },
+    "ultra": {
+      "fps": 60,
+      "frame_ms": 16.7,
+      "visible_triangles": 1500000,
+      "draw_calls": 300,
+      "texture_memory_mb": 512,
+      "shadow": "2048-4096",
+      "render_scale": 1
+    }
+  },
+  "gaps_blocked_or_not_measured": [
+    "Physical target devices (iPhone 13 Pro Safari, Android/Pixel, Windows integrated GPU, modern discrete GPU, MacBook Pro 2013 GT750M, Apple Silicon reference matrix) were not measured; all target-device claims are BLOCKED.",
+    "GPU timer queries / GPU frame time were not collected; only JS+submit and sync frame time.",
+    "Texture memory, JS heap, resource counts over repeated scene transitions (20x) and thermal behavior were not measured.",
+    "Motion video review by a human was not done; only still screenshots were captured.",
+    "Measured high-profile draw calls (254-333) and triangles (1.56M-2.63M) exceed the handoff's proposed Medium/Ultra budgets; this is a hypothesis to investigate, not an accepted target."
+  ],
+  "variance_note": "Two tools/perf.js high runs on the same machine differed by ~2x: a quiet run gave P50 12.1-16.7 ms / P95 17.9-23.5 ms; a run while three audit agents were active gave P50 25.4-32.9 ms / P95 41.9-105.2 ms, with identical draw calls/triangles. Treat absolute times as load-sensitive; always A/B old vs new in the same run without concurrent work."
+}
