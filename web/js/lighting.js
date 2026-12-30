@@ -30,7 +30,7 @@ export class Lighting {
     const p = this.post.s; p.mist.value.lerpColors(NIGHT.mist, this.k.lerpColors(DAY.mist, DAY.mistLow, low), e); p.mistK.value = lerp(0.18, 0.3, e) * (1 - 0.25 * low); p.rayC.value.copy(this.sun.color).multiplyScalar(isDay ? lerp(0.55, 0.42, up) * sunOn : 0.14 * moonOn); this.post.rayK = isDay ? 1 : 0.55;
     if (atmo) {
       p.mist.value.lerp(ac.mist, 0.6); p.mistK.value = atmo.mistK; p.rayC.value.lerp(ac.ray, 0.5); this.post.rayK = atmo.rayK;
-      if (atmo.bloom) p.bloomP.value.set(atmo.bloom[0], atmo.bloom[1], atmo.bloom[2]); p.aoK.value = atmo.aoK; this._atmoOn = true;
+      if (atmo.bloom) p.bloomP.value.set(atmo.bloom[0], atmo.bloom[1], atmo.bloom[2]); else if (this._bloom0) p.bloomP.value.copy(this._bloom0); p.aoK.value = atmo.aoK; this._atmoOn = true;
     } else if (this._atmoOn) { if (this._bloom0) p.bloomP.value.copy(this._bloom0); p.aoK.value = this._aoK0; this._atmo = null; this._atmoC = null; this._atmoOn = false; }
     // тінь прив'язана до сітки текселів, тож краї не мерехтять під час руху
     const sc = wide ? 62 : 25, cam = this.sun.shadow.camera; if (this.sc !== sc) { this.sc = sc; Object.assign(cam, { left: -sc, right: sc, top: sc, bottom: -sc }); cam.updateProjectionMatrix(); }

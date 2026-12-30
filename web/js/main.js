@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as W from './world.js';
 import * as Txt from './texts.js';
-import { RESTORE, LIGHT, MEMORY, MOVE, GUIDE, WALK } from './config.js';
+import { RESTORE, LIGHT, MEMORY, MOVE, GUIDE, WALK, ATMO } from './config.js';
 import { createPlayer, stepPlayer } from './player.js';
 import { Duet, SONGS } from './resonance.js';
 import * as Save from './save.js';
@@ -346,7 +346,11 @@ function view(dt, k = 1) {
   const steps = bunny.update(R, dt, { play: !!duet || mode === 'finale', sleep: smooth(0.35, 0.8, wake), look: mode === 'play' ? spark.position : null }); if (mode !== 'title') contact.userData.update(R, bunny.st.wing);
   if (steps && P.grounded && mode === 'play') { A.step(P.surf, clamp(Math.hypot(P.vx, P.vz) / 8, 0.3, 1.2)); const [c, n] = DUST[P.surf]; if (Math.hypot(P.vx, P.vz) > 4 && P.surf !== 'grass') burst(P.x, P.y + 0.06, P.z, n >> 2, c, 0.8, -1.5, 0.5, 0.6); }
   for (let i = 0; i < PN; i++) { const v = pv[i]; if (v.l <= 0) { pc[i * 4 + 3] = 0; continue; } v.l -= dt; v.y += v.g * dt; const f = Math.exp(-1.5 * dt); v.x *= f; v.z *= f; pp[i * 3] += v.x * dt; pp[i * 3 + 1] += v.y * dt; pp[i * 3 + 2] += v.z * dt; pc[i * 4 + 3] = clamp(v.l / v.m * 1.5) * v.k; } pg.attributes.position.needsUpdate = pg.attributes.c.needsUpdate = true;
-  const atmo = resolveAtmosphere({ flag: atmoTree, finale: S.finale, dawn, distance: Math.hypot(W.TREE.x - R.x, W.TREE.z - R.z), quality: level, calm, play: mode === 'play' || mode === 'finale', walking });
+  let atmo = null;
+  if (atmoTree && S.finale && !walking && (mode === 'play' || mode === 'finale')) {
+    const dTree = Math.hypot(W.TREE.x - R.x, W.TREE.z - R.z);
+    if (dawn >= ATMO.tree.dawnMin && dTree <= ATMO.tree.radius) atmo = resolveAtmosphere({ flag: true, finale: true, dawn, distance: dTree, quality: level, calm, play: true, walking: false });
+  }
   light.update(dawn, t, far ? { x: 0, y: 2, z: 5 } : R, far, mode === 'play' && S.finale && !calm ? 1 : 0, places.gold, atmo); world.land.draw(t, dt);
   if (walking) toys.draw(R, t); factory.draw(t, dt, { lotus: walking || S.chapter.q[0] === 2, owl: walking || S.chapter.q[1] === 2 }, R); faces(dt); story.think(S, cam, friendAt, thinks, dt); crown.visible = walking || S.full; crown.rotation.y = t * 0.05; gate.draw(t, dt, gateOpen() || mode === 'leave');
   const sp = Math.hypot(P.vx, P.vz); A.tick(count() / 4, P.gliding ? clamp(P.air / 18) : clamp(sp / 30), !!duet, P.gliding ? clamp((P.air - 5) / 14) : 0, W.POND.now > -1.5 ? smooth(24, 9, Math.hypot(P.x - W.POND.x, P.z - W.POND.z)) : 0);

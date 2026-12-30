@@ -105,7 +105,7 @@ async function screenshot(page, name) {
 }
 
 /** Періодичний замір draw+readPixels (як tools/perf.js), повертає медіану/P95 і лічильники кадру. */
-async function measure(page, n = 24) {
+async function measure(page, n = 80) {
   return page.evaluate((n) => {
     const L = __lumi, gl = document.getElementById('view').getContext('webgl2'), px = new Uint8Array(4), t = [];
     L.draw(2);
@@ -121,6 +121,50 @@ async function measure(page, n = 24) {
   }, n);
 }
 
+const srgb2lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+const lum = ([r, g, b]) => 0.2126 * srgb2lin(r) + 0.7152 * srgb2lin(g) + 0.0722 * srgb2lin(b);
+const contrast = (a, b) => { const la = lum(a), lb = lum(b); return +((Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)).toFixed(2); };
+function panelWorst(bg, scene, text) {
+  const alpha = bg.length > 3 ? bg[3] : 1;
+  const c = [0, 1, 2].map((i) => alpha * bg[i] + (1 - alpha) * scene[i]);
+  return contrast(c, text);
+}
+
+/** HUD поверх сцени: скріншот + контраст тексту #goal над найяскравішим/середнім пікселем сцени під панеллю. */
+async function hudEvidence(page, width, height, tag) {
+  await page.setViewportSize({ width, height });
+  await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height]);
+  await setScene(page, 'finale');
+  const r = await page.evaluate(() => {
+    const L = __lumi, gl = document.getElementById('view').getContext('webgl2'), top = document.getElementById('top'), cv = document.getElementById('view'), tr = top.getBoundingClientRect(), cr = cv.getBoundingClientRect();
+    L.draw(1);
+    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, sx = w / cr.width, sy = h / cr.height;
+    const x0 = Math.max(0, Math.floor(tr.left * sx)), x1 = Math.min(w, Math.ceil(tr.right * sx));
+    const y0 = Math.max(0, Math.floor(h - tr.bottom * sy)), y1 = Math.min(h, Math.ceil(h - tr.top * sy));
+    const bw = Math.max(1, x1 - x0), bh = Math.max(1, y0 < y1 ? y1 - y0 : 1), buf = new Uint8Array(bw * bh * 4);
+    gl.readPixels(x0, y0, bw, bh, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+    let sr = 0, sg = 0, sb = 0, best = [0, 0, 0], bestL = -1; const n = bw * bh;
+    for (let i = 0; i < buf.length; i += 4) {
+      sr += buf[i]; sg += buf[i + 1]; sb += buf[i + 2];
+      const l = 0.2126 * buf[i] + 0.7152 * buf[i + 1] + 0.0722 * buf[i + 2];
+      if (l > bestL) { bestL = l; best = [buf[i], buf[i + 1], buf[i + 2]]; }
+    }
+    const style = (id) => { const el = document.getElementById(id), s = getComputedStyle(el), m = /rgba?\(([^)]+)\)/.exec(s.backgroundColor); return { bg: m ? m[1].split(',').map(Number) : [0, 0, 0, 1], color: s.color }; };
+    return { avg: [sr / n, sg / n, sb / n], bright: best, rect: { w: tr.width, h: tr.height }, goal: { bg: style('top').bg, color: style('goal').color }, menu: style('menu'), act: style('act'), buffer: w + 'x' + h };
+  });
+  await page.screenshot({ path: path.join(OUT, `hud-${width}x${height}-${tag}.jpg`), type: 'jpeg', quality: 82 });
+  const parseColor = (s) => (s.match(/rgba?\(([^)]+)\)/) || [, '255,255,255'])[1].split(',').map(Number).slice(0, 3);
+  const text = parseColor(r.goal.color);
+  return {
+    buffer: r.buffer,
+    goalPanel: r.goal.bg,
+    goalContrastAvg: panelWorst(r.goal.bg, r.avg, text),
+    goalContrastWorst: panelWorst(r.goal.bg, r.bright, text),
+    menuContrast: contrast(r.menu.bg.slice(0, 3), parseColor(r.menu.color)),
+    actContrast: contrast(r.act.bg.slice(0, 3), parseColor(r.act.color)),
+  };
+}
+
 (async () => {
   const server = await (await import('../tools/chrome.js')).serve(path.resolve(__dirname, '../web'));
   const baseServer = BASE_WEB ? await (await import('../tools/chrome.js')).serve(BASE_WEB) : null;
@@ -128,7 +172,7 @@ async function measure(page, n = 24) {
     executablePath: process.env.CHROME || undefined,
     args: [...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), '--mute-audio'],
   });
-  const report = { date: new Date().toISOString(), baseCommit: process.env.BASE_COMMIT || '906f22e', browser: await browser.version(), gpu: null, checkpoints: {}, mobile: {}, reducedMotion: {}, checks: {}, baseWeb: !!baseServer };
+  const report = { date: new Date().toISOString(), baseCommit: process.env.BASE_COMMIT || '906f22e', testedCommit: process.env.HEAD_COMMIT || null, browser: await browser.version(), gpu: null, checkpoints: {}, hud: {}, perfStatus: 'BLOCKED for target devices; headless P95 is load-sensitive and not a pass gate', mobile: {}, reducedMotion: {}, checks: {}, baseWeb: !!baseServer };
   try {
     // ---------- desktop high: base 906f22e vs off vs on ----------
     const base = baseServer ? await openPage(browser, baseServer.url, {}) : null;
@@ -136,6 +180,7 @@ async function measure(page, n = 24) {
     const on = await openPage(browser, server.url, { query: '?atmo=tree' });
     report.gpu = await on.page.evaluate(() => __lumi.gpu);
     const checkpointNames = ['valley', 'dawn', 'treebeam', 'finale'];
+    let finaleOffBuf = null, finaleOnBuf = null;
     for (const name of checkpointNames) {
       const px = {};
       for (const [tag, p] of base ? [['base', base], ['off', off], ['on', on]] : [['off', off], ['on', on]]) {
@@ -152,6 +197,7 @@ async function measure(page, n = 24) {
       r.offOn = diffFraction(decode(px.off), decode(px.on));
       r.meanAbs = meanAbsDiff(decode(px.off), decode(px.on));
       r.meanOff = px.off.mean; r.meanOn = px.on.mean; r.maxOff = px.off.max; r.maxOn = px.on.max; r.clippedOff = px.off.clipped; r.clippedOn = px.on.clipped;
+      if (name === 'finale') { finaleOffBuf = decode(px.off); finaleOnBuf = decode(px.on); }
       report.checkpoints[name] = r;
       console.log(name, JSON.stringify(r));
     }
@@ -188,26 +234,38 @@ async function measure(page, n = 24) {
     assert.equal(report.checks.storageSame, true, 'saves must not change');
     assert.equal(offDom.keys.some((k) => /atmo/i.test(k)), false, 'no atmo storage key');
 
-    // HUD видимий на портретному екрані (для перевірки контрасту власником): окремі кадри off/on.
-    await on.page.setViewportSize({ width: 390, height: 844 });
-    await off.page.setViewportSize({ width: 390, height: 844 });
-    await setScene(on.page, 'finale'); await setScene(off.page, 'finale');
-    for (const [tag, p] of [['off', off], ['on', on]]) {
-      await p.page.evaluate(() => { __lumi.draw(2); });
-      await p.page.screenshot({ path: path.join(OUT, `hud-390x844-${tag}.jpg`), type: 'jpeg', quality: 82 });
+    // HUD на 360×640 і 390×844: скріншот + контраст #goal над сценою під панеллю; статичні кнопки меню/дії.
+    for (const [width, height] of [[360, 640], [390, 844]]) {
+      const key = width + 'x' + height;
+      report.hud[key] = {};
+      for (const [tag, p] of [['off', off], ['on', on]]) {
+        const h = await hudEvidence(p.page, width, height, tag);
+        report.hud[key][tag] = h;
+        assert.ok(h.goalContrastWorst >= 4.5, `goal contrast ${key} ${tag}: ${h.goalContrastWorst}`);
+        assert.ok(h.goalContrastAvg >= 4.5, `goal avg contrast ${key} ${tag}: ${h.goalContrastAvg}`);
+        assert.ok(h.menuContrast >= 4.5, `menu contrast ${key} ${tag}: ${h.menuContrast}`);
+        assert.ok(h.actContrast >= 4.5, `act contrast ${key} ${tag}: ${h.actContrast}`);
+      }
+      console.log('hud', key, JSON.stringify(report.hud[key]));
     }
     report.checks.hudScreens = true;
 
-    // Reload із прапорцем: стан і ключі ті самі, профіль знову активний, помилок немає.
+    // Reload із прапорцем: стан і ключі ті самі, профіль знову активний (попиксельно проти свіжої off-сторінки).
     await on.page.setViewportSize({ width: 1280, height: 720 });
+    await on.page.waitForFunction(() => innerWidth === 1280 && innerHeight === 720);
+    const reloadOff = await openPage(browser, server.url, {});
     await on.page.reload();
     await on.page.waitForFunction(() => !!window.__lumi?.s, null, { timeout: 120000 });
     await on.page.evaluate(() => { const L = __lumi; L.begin(); L.hold(true); L.run(6); });
-    await setScene(on.page, 'finale');
+    await setScene(on.page, 'finale'); await setScene(reloadOff.page, 'finale');
     const onReload = await snap(on.page);
     assert.deepEqual(onReload.keys, onDom.keys, 'reload must keep the same storage keys');
     assert.equal(await on.page.evaluate(() => __lumi.s.S.finale === true && __lumi.s.S.memories.length === 3), true, 'finale state survives reload');
+    const reloadDiff = diffFraction(decode(await capturePixels(reloadOff.page)), decode(await capturePixels(on.page)));
+    report.checks.reloadPixelsOffOn = reloadDiff;
+    assert.ok(reloadDiff > 0.01, 'profile must be active again after reload (pixel diff vs fresh off)');
     report.checks.reloadOk = true;
+    await reloadOff.ctx.close();
 
     // ---------- Perf A/B (high, свіжі сторінки, та сама сцена, той самий прогін) ----------
     const perfOff = await openPage(browser, server.url, {});
@@ -220,8 +278,9 @@ async function measure(page, n = 24) {
     }
     const med = (arr, k) => { const a = arr.map((x) => x[k]).sort((x, y) => x - y); return a[Math.floor(a.length / 2)]; };
     report.perf = {
-      off: { p50: med(perf.off, 'p50'), p95: Math.max(...perf.off.map((x) => x.p95)), drawCalls: med(perf.off, 'drawCalls'), triangles: med(perf.off, 'triangles') },
-      on: { p50: med(perf.on, 'p50'), p95: Math.max(...perf.on.map((x) => x.p95)), drawCalls: med(perf.on, 'drawCalls'), triangles: med(perf.on, 'triangles') },
+      off: { p50: med(perf.off, 'p50'), p95: med(perf.off, 'p95'), p95Range: [Math.min(...perf.off.map((x) => x.p95)), Math.max(...perf.off.map((x) => x.p95))], drawCalls: med(perf.off, 'drawCalls'), triangles: med(perf.off, 'triangles') },
+      on: { p50: med(perf.on, 'p50'), p95: med(perf.on, 'p95'), p95Range: [Math.min(...perf.on.map((x) => x.p95)), Math.max(...perf.on.map((x) => x.p95))], drawCalls: med(perf.on, 'drawCalls'), triangles: med(perf.on, 'triangles') },
+      framesPerRound: 80, rounds: 3, order: 'interleaved off/on per round',
       raw: perf,
     };
     assert.equal(report.perf.off.drawCalls, report.perf.on.drawCalls, 'no extra draw calls');
