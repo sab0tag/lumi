@@ -74,12 +74,18 @@ export function stepPlayer(p, input, dt, awakened, W = VALLEY) {
     if (rise > 0.03 && rise > run * M.maxSlope && rise > (p.grounded ? 0.03 : -1)) return false;
     p.x = nx; p.z = nz; return true;
   };
-  const dx = p.vx * dt, dz = p.vz * dt;
-  if (!tryMove(dx, dz)) { const a = tryMove(dx, 0), b = tryMove(0, dz); if (!a) p.vx *= 0.5; if (!b) p.vz *= 0.5; }
-  for (const s of SOLIDS) {
-    if (p.y > s.top || p.y < s.y0) continue;
-    const ox = p.x - s.x, oz = p.z - s.z, d = Math.hypot(ox, oz), min = VALLEY.girth(s, p.y) + 0.42;
-    if (d < min) { const q = d || 1, nx = ox / q, nz = oz / q, into = p.vx * nx + p.vz * nz; p.x = s.x + nx * min; p.z = s.z + nz * min; if (into < 0) { p.vx -= nx * into; p.vz -= nz * into; if (p.gliding) p.air = Math.max(5, p.air + into * 0.5); if (into < -5) ev.push('bump'); } }
+  // На великій швидкості або низькому FPS одна дискретна перевірка пропускала тонкий стовбур:
+  // герой опинявся за ним і його виштовхувало на протилежний бік. Розбиваємо лише довгий крок
+  // (звичайний кадр 60 Гц лишається одним кроком), зберігаючи той самий контакт і ковзання вздовж схилу.
+  const travel = Math.hypot(p.vx, p.vz) * dt, pieces = Math.max(1, Math.ceil(travel / 0.4));
+  for (let k = 0; k < pieces; k++) {
+    const dx = p.vx * dt / pieces, dz = p.vz * dt / pieces;
+    if (!tryMove(dx, dz)) { const a = tryMove(dx, 0), b = tryMove(0, dz); if (!a) p.vx *= 0.5; if (!b) p.vz *= 0.5; }
+    for (const s of SOLIDS) {
+      if (p.y > s.top || p.y < s.y0) continue;
+      const ox = p.x - s.x, oz = p.z - s.z, d = Math.hypot(ox, oz), min = (W.girth ?? VALLEY.girth)(s, p.y) + 0.42;
+      if (d < min) { const q = d || 1, nx = ox / q, nz = oz / q, into = p.vx * nx + p.vz * nz; p.x = s.x + nx * min; p.z = s.z + nz * min; if (into < 0) { p.vx -= nx * into; p.vz -= nz * into; if (p.gliding) p.air = Math.max(5, p.air + into * 0.5); if (into < -5) ev.push('bump'); } }
+    }
   }
 
   p.y += p.vy * dt;
