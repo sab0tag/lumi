@@ -55,6 +55,9 @@ async function openPage(browser, origin, { query = '', profile = 'high', mobile 
     const realRaf = window.requestAnimationFrame.bind(window);
     // Перевірка в момент ВИКОНАННЯ: перший кадр main.js планується до присвоєння window.__lumi.
     window.requestAnimationFrame = (cb) => realRaf((n) => { if (!window.__lumi) cb(n); });
+    // Аудіо в реальному часі теж споживає Math.random (реверб, пташки) і зсуває засіяну послідовність.
+    // У цьому суто візуальному сценарії вимикаємо AudioContext; аудіо-код і його тести не змінені.
+    try { Object.defineProperty(window, 'AudioContext', { value: undefined, configurable: true }); Object.defineProperty(window, 'webkitAudioContext', { value: undefined, configurable: true }); } catch { /* ігноруємо */ }
     localStorage['lumi.quality'] = profile;
     localStorage['lumi.v1'] = SAVE;
   }, { profile, SAVE });
