@@ -1,7 +1,7 @@
 {
-  "date": "2026-12-30T14:06:38.014Z",
+  "date": "2026-12-30T14:16:26.415Z",
   "baseCommit": "906f22e",
-  "testedCommit": "59f9f35d5361e45c6935907f58050b5a8068fa25",
+  "testedCommit": "fe40a645e2b7f39fc359c11b07e08342c669a8e2",
   "browser": "161.0.8219.4",
   "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
   "checkpoints": {
@@ -32,12 +32,12 @@
       "meanAbs": 0,
       "meanOff": [
         87.5,
-        75.7,
+        75.6,
         60.3
       ],
       "meanOn": [
         87.5,
-        75.7,
+        75.6,
         60.3
       ],
       "maxOff": 255,
@@ -96,7 +96,7 @@
           82,
           0.6
         ],
-        "goalContrastAvg": 9.7,
+        "goalContrastAvg": 9.71,
         "goalContrastWorst": 4.93,
         "menuContrast": 17.34,
         "actContrast": 13.09
@@ -109,7 +109,7 @@
           82,
           0.6
         ],
-        "goalContrastAvg": 9.05,
+        "goalContrastAvg": 9.06,
         "goalContrastWorst": 4.86,
         "menuContrast": 17.34,
         "actContrast": 13.09
@@ -124,8 +124,8 @@
           82,
           0.6
         ],
-        "goalContrastAvg": 10.06,
-        "goalContrastWorst": 5.25,
+        "goalContrastAvg": 10.05,
+        "goalContrastWorst": 5.26,
         "menuContrast": 17.34,
         "actContrast": 13.09
       },
@@ -137,8 +137,8 @@
           82,
           0.6
         ],
-        "goalContrastAvg": 9.31,
-        "goalContrastWorst": 5.11,
+        "goalContrastAvg": 9.3,
+        "goalContrastWorst": 5.18,
         "menuContrast": 17.34,
         "actContrast": 13.09
       }
@@ -165,21 +165,21 @@
   "baseWeb": true,
   "perf": {
     "off": {
-      "p50": 27.9,
-      "p95": 38.1,
+      "p50": 21.8,
+      "p95": 29.9,
       "p95Range": [
-        34.2,
-        39.1
+        24.2,
+        31.7
       ],
-      "drawCalls": 228,
-      "triangles": 1705139
+      "drawCalls": 227,
+      "triangles": 1699435
     },
     "on": {
-      "p50": 27.8,
-      "p95": 41.3,
+      "p50": 21.9,
+      "p95": 27.2,
       "p95Range": [
-        35.5,
-        47.2
+        25.9,
+        31
       ],
       "drawCalls": 228,
       "triangles": 1705139
@@ -190,40 +190,40 @@
     "raw": {
       "off": [
         {
-          "p50": 28.6,
-          "p95": 38.1,
+          "p50": 23.4,
+          "p95": 31.7,
           "drawCalls": 228,
           "triangles": 1709047
         },
         {
-          "p50": 26.9,
-          "p95": 34.2,
+          "p50": 21.8,
+          "p95": 29.9,
           "drawCalls": 227,
           "triangles": 1699435
         },
         {
-          "p50": 27.9,
-          "p95": 39.1,
-          "drawCalls": 228,
-          "triangles": 1705139
+          "p50": 20.6,
+          "p95": 24.2,
+          "drawCalls": 227,
+          "triangles": 1695527
         }
       ],
       "on": [
         {
-          "p50": 31.3,
-          "p95": 41.3,
+          "p50": 21.9,
+          "p95": 25.9,
           "drawCalls": 228,
           "triangles": 1709047
         },
         {
-          "p50": 27.6,
-          "p95": 35.5,
+          "p50": 24.3,
+          "p95": 31,
           "drawCalls": 227,
           "triangles": 1699435
         },
         {
-          "p50": 27.8,
-          "p95": 47.2,
+          "p50": 21.1,
+          "p95": 27.2,
           "drawCalls": 228,
           "triangles": 1705139
         }
@@ -231,8 +231,8 @@
     },
     "pairs": [
       {
-        "drawCallsEqual": true,
-        "trianglesEqual": true,
+        "drawCallsDelta": 0,
+        "trianglesDelta": 0,
         "off": [
           228,
           1709047
@@ -243,8 +243,8 @@
         ]
       },
       {
-        "drawCallsEqual": true,
-        "trianglesEqual": true,
+        "drawCallsDelta": 0,
+        "trianglesDelta": 0,
         "off": [
           227,
           1699435
@@ -255,11 +255,11 @@
         ]
       },
       {
-        "drawCallsEqual": true,
-        "trianglesEqual": true,
+        "drawCallsDelta": 1,
+        "trianglesDelta": 9612,
         "off": [
-          228,
-          1705139
+          227,
+          1695527
         ],
         "on": [
           228,
@@ -267,6 +267,6 @@
         ]
       }
     ],
-    "pairsTolerance": "±1 draw call, ±1% triangles per paired round"
+    "pairsRule": "geometry jitter per pair: |drawCalls| <= 1, |triangles| <= 1%"
   }
 }
