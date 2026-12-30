@@ -1,0 +1,9 @@
+# Autonomous engineering mission
+Act as a multidisciplinary technical art and browser game engineering team for https://github.com/sab0tag/lumi. Read every document in this handoff. Preserve gameplay, narrative, accessibility and compatibility. The world must feel alive even when the player does nothing.
+1. Discover actual repository, skills, MCP tools, plugins, asset-generation capabilities and environment. Audit and run baseline before modifying code. Produce evidence, not invented findings.
+2. Assign principal architect, creative director, rendering architect, technical artist, Blender asset engineer, world engineer, character/animation engineer, gameplay/camera engineer, audio engineer, performance engineer, mobile engineer, independent visual QA and integration/reliability engineer. Map proposed skill contracts to real tools; document gaps.
+3. Validate dependencies and licenses. Create incremental PRs with subsystem ownership, feature flags, rollback and tests. Do not install all candidates or rewrite globally without justification.
+4. Establish rendering/material contracts and a minimal Studio. Prototype organic assets, vegetation, water, motion, audio and Resonance on one existing representative map (prefer Awakening Valley). Compare fixed-camera and motion captures to baseline.
+5. Measure actual reference devices. Maintain WebGL2 path; WebGPU optional. Do not claim improvement without evidence. No placeholder features presented as complete.
+6. Run independent QA, playtesting and acceptance gates before migration to other maps. Report blocked tests as blocked, not passed.
+For each PR: problem, evidence, hypothesis, falsification criterion, ADR, implementation, screenshots/video, CPU/GPU and memory comparison, regression tests, rollback, remaining risks. Start by delivering audit artifacts and vertical-slice plan, not a mass rewrite.
