@@ -31,7 +31,7 @@ python3 tools/serve.py
 - Озвучення: `voice.js` програє записи з `assets/voice`; сценарій для запису: [docs/1.2/voice-script.md](docs/1.2/voice-script.md); записує їх `tools/voice-make.js` (ElevenLabs, ключ у змінній середовища або в `~/.lumi.env`; додати: `node tools/voice-make.js --key`, перевірити: `--check`)
 - Жива долина (еталон середовища): географія в [docs/1.2/living-valley.md](docs/1.2/living-valley.md), аудит усіх мап і заміри в [docs/1.2/world-audit.md](docs/1.2/world-audit.md), напрям «Світ і рівні» в [docs/1.2/world-design.md](docs/1.2/world-design.md). Знімки мап — `node tools/world-audit.js <тека>`, швидкість — `node tools/perf.js`, повне проходження в Chrome — `node tools/story.js`
 - Дорога між мапами: `road.js`, правила в [docs/1.2/maps.md](docs/1.2/maps.md)
-- Книга II: «Скляний брід» після Серця світу; окремий стан у `book2-save.js`, опис у [docs/book2/ford/README.md](docs/book2/ford/README.md)
+- Книга II: «Скляний брід» після Серця світу; окремий стан v2 із трьома імпульсами в `book2-save.js`, логіка в `ford-pulse.js`, HUD і підказки в `book2-hud.js`; опис у [docs/book2/ford/README.md](docs/book2/ford/README.md)
 - Нові мапи: спільна основа `map-shell.js`, як додати — [docs/1.2/map-kit.md](docs/1.2/map-kit.md)
 - Макет п'ятої мапи: `map.html?m=isles`, [docs/1.2/isles-greybox.md](docs/1.2/isles-greybox.md)
 - Макет четвертої мапи: `map.html?m=village`, [docs/1.2/village-greybox.md](docs/1.2/village-greybox.md)

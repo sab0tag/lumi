@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as Save from '../web/js/save.js';
+import * as Book2 from '../web/js/book2-save.js';
 
 test.beforeEach(() => {
   const data = new Map();
@@ -294,4 +295,18 @@ test('серце: відмова й повтор, стара вкладка та
   Save.saveExit(a, a);
   assert.equal(load().stage, 0);
   assert.equal(localStorage.getItem('lumi.night.v2'), before);
+});
+
+test('Книга II: черга й вихід не відкочують v2-імпульси до v1', () => {
+  const s = Book2.enterBook2();
+  s.ford.stage = 2;
+  s.ford.pulses = [true, true, true];
+  assert.equal(Book2.storeBook2(s), true);
+  const source = Book2.loadBook2(),
+    bytes = localStorage.getItem('lumi.book2.v2'),
+    old = { v: 1, ford: { stage: 0, visits: 2 } };
+  assert.equal(Save.storeMap('book2', old, source), false);
+  assert.equal(Save.saveExit(source, old), false);
+  assert.equal(localStorage.getItem('lumi.book2.v2'), bytes);
+  assert.deepEqual(Book2.loadBook2(), { v: 2, ford: { stage: 2, visits: 1, pulses: [true, true, true] } });
 });

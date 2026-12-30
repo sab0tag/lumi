@@ -9,6 +9,7 @@ export const MAPS = ['forest', 'lake', 'village', 'isles', 'night', 'heart'];
 const BOOK2 = 'book2'; // Книга II має власний слот, але те саме сховище й захист вкладок.
 const SLOTS = [...MAPS, BOOK2];
 const slot = (id) => `lumi.${id}.v1`;
+const BOOK2_SLOT = slot(BOOK2);
 const blank = () => ({ v: 1, stones: [], finale: false, memories: [], orbs: [], blossoms: [], bonds: {}, visits: 0, pos: null, mute: false, full: false, forest: false, chapter: blankChapter() });
 const ints = (a) => (Array.isArray(a) ? [...new Set(a.filter(Number.isInteger))] : []);
 /** Приводить будь-що прочитане зі сховища до безпечного стану. */
@@ -56,10 +57,30 @@ function record(key) {
     if (!r || ![r.raw, r.legacy, r.generation].every(v => v === null || typeof v === 'string')) throw Error();
     if (r.raw !== null) {
       const data = JSON.parse(r.raw);
-      if (key === NEST_KEY ? !sanitizeNest(data) : data?.v !== 1) throw Error();
+      // Книга II перейшла на власну версію вмісту v2. Старий клієнт її не приймає
+      // й тому блокує запис, а не перезаписує імпульси своїм v1-станом.
+      // v2 дозволено лише з активної обгортки lumi.book2.v2, не з голого старого ключа.
+      if (key === BOOK2_SLOT && text === null && data?.v === 2) throw Error();
+      if (key === NEST_KEY ? !sanitizeNest(data) : data?.v !== 1 && !(key === BOOK2_SLOT && data?.v === 2)) throw Error();
     } else if (text !== null && !r.generation) throw Error();
     return r;
   } catch { throw new Unreadable(text === null ? key : name, text ?? old); }
+}
+/** Версія вмісту слоту з рядка; 0 — невідомий/зіпсований, null — порожньо. */
+function versionOf(raw) {
+  if (typeof raw !== 'string') return null;
+  try {
+    const data = JSON.parse(raw);
+    return data && typeof data === 'object' && (data.v === 1 || data.v === 2) ? data.v : 0;
+  } catch {
+    return 0;
+  }
+}
+/** Книга II: v2 не можна відкотити до v1 у тому самому поколінні; чуже/зіпсоване не пишемо. */
+function book2WriteAllowed(currentRaw, nextRaw) {
+  const next = versionOf(nextRaw);
+  if (next !== 1 && next !== 2) return false; // поганий JSON, обгортка чи невідома версія
+  return !(next === 1 && versionOf(currentRaw) === 2);
 }
 function publish(key, raw, previous = record(key)) {
   localStorage.setItem(activeKey(key), JSON.stringify({ ...previous, raw }));
@@ -121,7 +142,7 @@ function recover() {
     if (!job || ![KEY, KEYS.walk, ...SLOTS.map(slot)].includes(job.key) || typeof job.next !== 'string') continue;
     let previous;
     try { previous = record(job.key); } catch { continue; }
-    if (!changed(job, previous)) publish(job.key, job.next, previous);
+    if (!changed(job, previous) && (job.key !== BOOK2_SLOT || book2WriteAllowed(previous.raw, job.next))) publish(job.key, job.next, previous);
     localStorage.removeItem(id);
   }
 }
@@ -130,6 +151,7 @@ export function saveExit(source, state = source) {
     const base = snapshots.get(source);
     if (!base || changed(base)) return false;
     const next = JSON.stringify(state);
+    if (base.key === BOOK2_SLOT && !book2WriteAllowed(base.raw, next)) return false;
     if (next === base.raw && !base.writing) return 'unchanged';
     const id = pending + crypto.getRandomValues(new Uint32Array(4)).join('-');
     const { key, raw, generation } = base;
@@ -149,6 +171,7 @@ function writeSlot(key, state, source) {
     base.writing--;
     const previous = record(key);
     if (changed(base, previous)) return false;
+    if (key === BOOK2_SLOT && !book2WriteAllowed(previous.raw, raw)) return false;
     publish(key, raw, previous);
     base.raw = raw;
     return true;

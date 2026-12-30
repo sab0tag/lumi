@@ -3,10 +3,10 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { Actions, createInput, DIVE } from '../web/js/input.js'; import { createPlayer, stepPlayer } from '../web/js/player.js';
 import * as VALLEY from '../web/js/world.js'; import * as SLICE from '../web/js/slice-world.js';
 const dt = 1 / 60;
-function page() {
+function page(cb = {}) {
   const node = () => Object.assign(new EventTarget(), { style: {}, classList: { set: new Set(), toggle(n, v) { this.set[v ? 'add' : 'delete'](n); } }, firstElementChild: { style: {} }, setPointerCapture() {} });
   const N = { joy: node(), jump: node(), view: node() }, win = Object.assign(new EventTarget(), { innerWidth: 390, document: Object.assign(new EventTarget(), { hidden: false, menu: null, querySelector() { return this.menu; } }) }), st = { playing: true };
-  const I = createInput(N.view, { playing: () => st.playing, escape() {}, act() {}, note() {}, mute() {} }, win, (id) => N[id]);
+  const I = createInput(N.view, { playing: () => st.playing, escape() {}, act() {}, note() {}, mute() {}, ...cb }, win, (id) => N[id]);
   const fire = (t, type, o = {}) => t.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), o));
   return { I, N, win, st, fire, key: (type, code, o) => fire(win, type, { code, ...o }), touch: (t, type, id, x, y) => { fire(t, type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y }); if (/up|cancel/.test(type)) fire(win, type, { pointerId: id }); } };
 }
@@ -64,3 +64,41 @@ test('кілька пальців: рух, крила й камера разом
   d.win.document.menu = {}; d.wing(true); assert.equal(I.read().jump, false, 'у меню не стрибаємо');
 });
 test('геймпад зможе подавати ті самі дії', () => { const a = new Actions(); a.axis('pad:0', 0, -1); a.press('jump', 'pad:0'); a.press('jump', 'key:Space'); a.release('jump', 'key:Space'); const i = a.read(); assert.ok(i.jump && i.hold && i.my === -1 && !a.read().jump); });
+test('клавіатура: кнопки, посилання й поля не поглинають нативні Space/Enter/стрілки', () => {
+  const calls = { act: 0, notes: [], mute: 0, escape: 0 },
+    d = page({ act: () => calls.act++, note: (i) => calls.notes.push(i), mute: () => calls.mute++, escape: () => calls.escape++ });
+  const fireKey = (code, { target = d.win, ...o } = {}) => {
+    const ev = new Event('keydown', { cancelable: true });
+    Object.defineProperty(ev, 'target', { value: target });
+    Object.assign(ev, { code, ...o });
+    d.win.dispatchEvent(ev);
+    return ev;
+  };
+  const ctrl = { closest: (sel) => (sel.includes('button') ? {} : null) },
+    edit = { closest: (sel) => (sel.includes('input') ? {} : null) };
+  assert.equal(fireKey('Space', { target: ctrl }).defaultPrevented, false);
+  assert.equal(d.I.read().jump, false, 'Space на кнопці не стрибає');
+  assert.equal(fireKey('Enter', { target: ctrl }).defaultPrevented, false);
+  assert.equal(fireKey('ArrowUp', { target: ctrl }).defaultPrevented, false);
+  assert.equal(d.I.read().my, 0, 'стрілка на кнопці не рухає героя');
+  fireKey('KeyE', { target: ctrl });
+  fireKey('Digit2', { target: ctrl });
+  assert.equal(calls.act, 1, 'E працює з кнопки');
+  assert.deepEqual(calls.notes, [1], 'цифра працює з кнопки');
+  const plain = fireKey('Space', { target: d.win });
+  assert.equal(plain.defaultPrevented, true);
+  assert.equal(d.I.read().jump, true);
+  fireKey('Space', { target: d.win, repeat: true });
+  assert.equal(d.I.read().jump, false, 'автоповтор не стрибає');
+  assert.equal(fireKey('Space', { target: d.win, ctrlKey: true }).defaultPrevented, false);
+  assert.equal(d.I.read().jump, false, 'Ctrl+Space лишається браузеру');
+  fireKey('Space', { target: edit });
+  fireKey('ArrowDown', { target: edit });
+  fireKey('KeyE', { target: edit });
+  fireKey('Digit1', { target: edit });
+  assert.equal(d.I.read().jump, false);
+  assert.equal(calls.act, 1, 'E в полі вводу не діє');
+  assert.deepEqual(calls.notes, [1], 'цифра в полі вводу не діє');
+  fireKey('Escape');
+  assert.equal(calls.escape, 1);
+});

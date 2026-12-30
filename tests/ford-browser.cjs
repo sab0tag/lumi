@@ -52,11 +52,26 @@ console.log(out);
       await p.addStyleTag({ content: 'body>*:not(canvas){visibility:hidden!important}' });
       if (process.env.VIDEO) {
         await p.evaluate(() =>
-          __lumi.drive((P) => ({ x: Math.max(-0.5, Math.min(0.5, __lumi.W.path(P.z - 1) - P.x)), z: -1 })),
+          __lumi.drive((P) => {
+            const { W } = __lumi,
+              dx = W.TREE.x - P.x,
+              dz = W.TREE.z - P.z,
+              d = Math.hypot(dx, dz),
+              k = Math.min(1, d / 8);
+            return d < 0.8 ? { x: 0, z: 0 } : { x: (dx / d) * k, z: (dz / d) * k };
+          }),
         );
+        await p.waitForFunction(() => __lumi.G.S.stage === 1);
+        await p.waitForFunction(() => __lumi.G.near(__lumi.P));
+        for (let i = 0; i < 3; i++) {
+          await p.keyboard.press(String(i + 1));
+          await p.waitForFunction((i) => document.getElementById('pulse' + i).getAttribute('aria-pressed') === 'true', i);
+          await p.keyboard.press('e');
+          await p.waitForFunction((i) => __lumi.G.S.pulses[i] === true, i);
+        }
         await p.waitForFunction(() => __lumi.G.done);
         await p.evaluate(() => __lumi.drive(null));
-        await p.waitForTimeout(600);
+        await p.waitForTimeout(1400);
         assert.deepEqual(errors, []);
         await ctx.close();
         console.log(await p.video().path());

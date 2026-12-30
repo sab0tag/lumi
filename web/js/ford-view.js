@@ -1,10 +1,11 @@
 import * as T from 'three';
-import { mat, paintSmooth, merge } from './gfx.js';
+import { U, mat, paintSmooth, merge } from './gfx.js';
 import { species } from './biome.js';
 import * as Lush from './lush.js';
 import { ground as terrain, underside } from './scenery.js';
 import { Mirror } from './water.js';
 import * as W from './ford-world.js';
+import { PULSE_COUNT } from './ford-pulse.js';
 
 function stone(k) {
   const g = Lush.boulder(1.26, k + 70).scale(1, 0.38, 1 - 0.04 * (k % 3));
@@ -40,6 +41,37 @@ function reed(k) {
       ),
     );
   return merge(parts).rotateZ(a);
+}
+// One lit batch. Read the same LIFE radii for growth and restored scenes.
+// Update matrices only while a bed changes, including a reset to zero.
+function blooms(scene) {
+  const geometry = merge([
+    paintSmooth(new T.CylinderGeometry(.025, .045, .82, 5).translate(0, .41, 0), '#83bf57'),
+    ...Array.from({ length: 5 }, (_, i) => paintSmooth(
+      new T.IcosahedronGeometry(.17).scale(.72, .8, 1.4).translate(0, .84, .14).rotateY(i * Math.PI * 2 / 5), '#ffbd47')),
+    paintSmooth(new T.IcosahedronGeometry(.16).translate(0, .96, 0), '#fff7be'),
+  ]);
+  // Warm petal colour remains legible under the canopy, with normal lighting and shadows.
+  const material = mat({ std: true, sss: 0.35, fragment: 'gl_FragColor.rgb+=diffuseColor.rgb*.18;' });
+  const flowers = new T.InstancedMesh(geometry, material, PULSE_COUNT * 5);
+  const matrix = new T.Matrix4(), previous = [];
+  flowers.receiveShadow = true;
+  scene.add(flowers);
+  return () => {
+    for (let i = 0; i < PULSE_COUNT; i++) {
+      const { x: cx, y: cz, w: radius } = U.uRest.value[i];
+      if (previous[i] === radius) continue;
+      previous[i] = radius;
+      for (let j = 0; j < 5; j++) {
+        const x = cx + .29 * (j - 2), z = cz + .31 * Math.sin(j * 4);
+        const size = (.78 + .16 * (j % 3)) * (.15 + .85 * radius);
+        matrix.makeScale(size, size, size).setPosition(x, W.terrainRaw(x, z), z);
+        flowers.setMatrixAt(i * 5 + j, matrix);
+      }
+      flowers.instanceMatrix.needsUpdate = true;
+      flowers.boundingSphere = null;
+    }
+  };
 }
 function plant(scene, list, variants, shape, material) {
   for (let i = 0; i < variants; i++) {
@@ -192,5 +224,5 @@ export function buildFord(scene, { G, Q }) {
     fragment: 'float worn=texture2D(uSplat,vLW.xz/uSize+.5).r; gl_FragColor.rgb*=1.-.72*worn*(1.-worn);',
   });
   const water = stream(scene, Q);
-  return { lush, draw() {}, footstep: water.step, reflect: (gl, cam) => water.reflect(gl, cam, [lush.grass]) };
+  return { lush, draw: blooms(scene), footstep: water.step, reflect: (gl, cam) => water.reflect(gl, cam, [lush.grass]) };
 }
