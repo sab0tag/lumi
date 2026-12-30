@@ -47,11 +47,17 @@ async function openPage(browser, origin, { query = '', profile = 'high', mobile 
     // Детермінований PRNG для косметики (блимання, метелики, іскри), щоб кадри можна було порівнювати.
     let seed = 0x12345678;
     Math.random = () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+    // Після завершення завантаження (window.__lumi вже є) не запускаємо ігровий rAF-цикл:
+    // кадри в цьому сценарії малюються синхронно через __lumi.draw/run, тож титульні кадри
+    // не встигають спожити випадкові числа й «зсунути» сцену між сторінками.
+    // Loader.breathe під час завантаження (window.__lumi ще немає) працює як завжди.
+    const realRaf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => (window.__lumi ? 0 : realRaf(cb));
     localStorage['lumi.quality'] = profile;
     localStorage['lumi.v1'] = SAVE;
   }, { profile, SAVE });
   await page.goto(origin + 'index.html' + query);
-  await page.waitForFunction(() => !!window.__lumi?.s, null, { timeout: 120000 });
+  await page.waitForFunction(() => !!window.__lumi?.s, null, { timeout: 120000, polling: 100 });
   await page.evaluate(() => { const L = __lumi; L.begin(); L.hold(true); L.run(6); });
   return { ctx, page, errors };
 }
@@ -133,7 +139,7 @@ function panelWorst(bg, scene, text) {
 /** HUD поверх сцени: скріншот + контраст тексту #goal над найяскравішим/середнім пікселем сцени під панеллю. */
 async function hudEvidence(page, width, height, tag) {
   await page.setViewportSize({ width, height });
-  await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height]);
+  await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height], { polling: 100 });
   await setScene(page, 'finale');
   const r = await page.evaluate(() => {
     const L = __lumi, gl = document.getElementById('view').getContext('webgl2'), top = document.getElementById('top'), cv = document.getElementById('view'), tr = top.getBoundingClientRect(), cr = cv.getBoundingClientRect();
@@ -252,10 +258,10 @@ async function hudEvidence(page, width, height, tag) {
 
     // Reload із прапорцем: стан і ключі ті самі, профіль знову активний (попиксельно проти свіжої off-сторінки).
     await on.page.setViewportSize({ width: 1280, height: 720 });
-    await on.page.waitForFunction(() => innerWidth === 1280 && innerHeight === 720);
+    await on.page.waitForFunction(() => innerWidth === 1280 && innerHeight === 720, null, { polling: 100 });
     const reloadOff = await openPage(browser, server.url, {});
     await on.page.reload();
-    await on.page.waitForFunction(() => !!window.__lumi?.s, null, { timeout: 120000 });
+    await on.page.waitForFunction(() => !!window.__lumi?.s, null, { timeout: 120000, polling: 100 });
     await on.page.evaluate(() => { const L = __lumi; L.begin(); L.hold(true); L.run(6); });
     await setScene(on.page, 'finale'); await setScene(reloadOff.page, 'finale');
     const onReload = await snap(on.page);
