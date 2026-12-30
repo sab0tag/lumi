@@ -1,5 +1,6 @@
 // A2.0-01: фіксовані кадри й регресії атмосферного профілю поляни Великого Дерева (?atmo=tree).
 // OUT=/tmp/lumi-atmo-evidence BASE_WEB=/path/to/web@906f22e node tests/atmosphere-browser.cjs
+// Для детермінованих кадрів title-rAF глушиться після завантаження (перевірка в момент виконання).
 // Без BASE_WEB порівняння з базовим комітом пропускається (але off/on і регресії все одно перевіряються).
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
@@ -52,7 +53,8 @@ async function openPage(browser, origin, { query = '', profile = 'high', mobile 
     // не встигають спожити випадкові числа й «зсунути» сцену між сторінками.
     // Loader.breathe під час завантаження (window.__lumi ще немає) працює як завжди.
     const realRaf = window.requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = (cb) => (window.__lumi ? 0 : realRaf(cb));
+    // Перевірка в момент ВИКОНАННЯ: перший кадр main.js планується до присвоєння window.__lumi.
+    window.requestAnimationFrame = (cb) => realRaf((n) => { if (!window.__lumi) cb(n); });
     localStorage['lumi.quality'] = profile;
     localStorage['lumi.v1'] = SAVE;
   }, { profile, SAVE });
@@ -289,12 +291,12 @@ async function hudEvidence(page, width, height, tag) {
       framesPerRound: 80, rounds: 3, order: 'interleaved off/on per round',
       raw: perf,
     };
-    report.perf.pairs = perf.off.map((o, i) => ({ drawCallsEqual: o.drawCalls === perf.on[i].drawCalls, trianglesEqual: o.triangles === perf.on[i].triangles, off: [o.drawCalls, o.triangles], on: [perf.on[i].drawCalls, perf.on[i].triangles] }));
+    report.perf.pairs = perf.off.map((o, i) => ({ drawCallsDelta: perf.on[i].drawCalls - o.drawCalls, trianglesDelta: perf.on[i].triangles - o.triangles, off: [o.drawCalls, o.triangles], on: [perf.on[i].drawCalls, perf.on[i].triangles] }));
     fs.writeFileSync(path.join(OUT, 'atmosphere-report.json'), JSON.stringify(report, null, 2) + '\n');
-    // Геометрія сцени може коливатися на ±1 draw call / ≤1 % трикутників через кулінг і стан анімації;
-    // профіль не додає ні проходів, ні об'єктів. Систематичного зростання бути не має.
-    report.perf.pairsTolerance = '±1 draw call, ±1% triangles per paired round';
-    assert.ok(report.perf.pairs.every((x) => Math.abs(x.off[0] - x.on[0]) <= 1 && Math.abs(x.off[1] - x.on[1]) <= Math.max(1, 0.01 * x.off[1])), 'paired rounds: geometry jitter out of tolerance ' + JSON.stringify(report.perf.pairs));
+    // Профіль не додає проходів/геометрії. Стан сцени й кулінг можуть коливатися на ±1 draw call / ≤1 % трикутників
+    // між парами; систематичного зростання бути не має. Це не гейт бюджету (див. P95 BLOCKED).
+    report.perf.pairsRule = 'geometry jitter per pair: |drawCalls| <= 1, |triangles| <= 1%';
+    assert.ok(report.perf.pairs.every((x) => Math.abs(x.drawCallsDelta) <= 1 && Math.abs(x.trianglesDelta) <= Math.max(1, 0.01 * x.off[1])), 'paired rounds: geometry jitter out of tolerance ' + JSON.stringify(report.perf.pairs));
     console.log('perf', JSON.stringify({ off: report.perf.off, on: report.perf.on, pairs: report.perf.pairs }));
     assert.deepEqual(perfOff.errors, [], 'perf off errors'); assert.deepEqual(perfOn.errors, [], 'perf on errors');
     await perfOff.ctx.close(); await perfOn.ctx.close();
