@@ -5,7 +5,7 @@ import { cleanPulses, PULSE_COUNT, PULSE_HINT } from './ford-pulse.js';
 export { PULSE_HINT };
 
 const STYLE = `
-#book2-pulses{position:fixed;left:50%;bottom:calc(180px + 46px + 10px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,minmax(44px,auto));justify-items:center;align-items:center;gap:6px 10px;width:max-content;max-width:calc(100vw - 24px);padding:8px 12px;border-radius:18px;background:#241c52c9;color:#fff7e2;font:600 12px/1.25 Nunito,system-ui,sans-serif;text-align:center;pointer-events:none}
+#book2-pulses{position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,minmax(44px,auto));justify-items:center;align-items:center;gap:6px 10px;width:max-content;max-width:calc(100vw - 24px);padding:8px 12px;border-radius:18px;background:#241c52c9;color:#fff7e2;font:600 12px/1.25 Nunito,system-ui,sans-serif;text-align:center;pointer-events:none}
 #book2-pulses[hidden]{display:none!important}
 #book2-pulses>button{pointer-events:auto;min-height:40px;min-width:44px;padding:0 10px;border-radius:22px;background:#ffd778;color:#33205c;font:700 17px/1 Nunito,system-ui,sans-serif;touch-action:manipulation;transition:background .15s,color .15s,box-shadow .15s}
 #book2-pulses>button[aria-pressed="true"]{background:#fff7e2;color:#241c4c;box-shadow:0 0 0 3px #ffe08a}
@@ -13,11 +13,17 @@ const STYLE = `
 #book2-pulses>button:focus-visible{outline:3px solid #ffe08a;outline-offset:3px}
 #book2-hint{grid-column:1/-1;font-size:clamp(14px,3.6vw,15px);font-weight:600;line-height:1.25}
 #book2-status{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
-@media(pointer:coarse){#book2-pulses{bottom:calc(280px + 46px + 10px + env(safe-area-inset-bottom,0px));padding:8px 10px;gap:6px 8px}#book2-pulses>button{min-height:48px;min-width:48px}}
+body:has(#book2-pulses:not([hidden])) #act{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+body:has(#book2-pulses:not([hidden])) #say{top:94px;bottom:auto;padding:8px 12px;font:600 14px/1.3 Nunito,system-ui,sans-serif}
+@media(pointer:coarse),(max-height:480px){
+  #book2-pulses{left:14px;transform:none;width:196px;padding:7px 10px}
+  #book2-pulses>button{min-height:48px;min-width:48px}
+  body:has(#book2-pulses:not([hidden])) #act{left:14px;transform:none;width:196px;padding:0 5px;font-size:15px;min-height:48px}
+}
 @media(orientation:landscape) and (max-height:480px){
-  #book2-pulses{top:68px;bottom:auto}
-  #act{top:174px;bottom:auto}
-  #say{bottom:12px;width:min(380px,calc(100vw - 244px));padding:8px 12px;font:600 14px/1.3 Nunito,system-ui,sans-serif}
+  #book2-pulses{bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+  body:has(#book2-pulses:not([hidden])) #act{left:222px;bottom:calc(17px + env(safe-area-inset-bottom,0px))}
+  body:has(#book2-pulses:not([hidden])) #say{top:70px;left:auto;right:12px;transform:none;width:30vw}
 }
 @media(prefers-reduced-motion:reduce){#book2-pulses>button{transition:none!important;animation:none!important}}
 `;
@@ -49,7 +55,7 @@ export function createPulseHud({ onSelect } = {}) {
   const hint = document.createElement('span');
   hint.id = 'book2-hint';
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches,
-    baseHint = coarse ? 'Обери імпульс: 1, 2 або 3.' : PULSE_HINT;
+    baseHint = coarse ? 'Ноти дерева' : PULSE_HINT;
   hint.textContent = baseHint;
   root.append(hint);
 
@@ -92,12 +98,12 @@ export function createPulseHud({ onSelect } = {}) {
     let text = baseHint;
     if (sel >= 0)
       text = coarse
-        ? `Імпульс ${sel + 1} обрано. Натисни «Надіслати імпульс ${sel + 1}».`
+        ? `Обрано ноту ${sel + 1}`
         : `Імпульс ${sel + 1} обрано. Натисни E`;
     else if (done) text = 'Дерево прокинулося!';
     else if (sent > 0)
       text = coarse
-        ? `Лишилося ${PULSE_COUNT - sent} · обери наступний імпульс.`
+        ? `Ноти дерева`
         : `Лишилося ${PULSE_COUNT - sent} · обери імпульс, E — підтвердити.`;
     const key = `${show ? 1 : 0}|${sel}|${list.map((v) => (v ? 1 : 0)).join('')}|${text}`;
     if (key === last) return;

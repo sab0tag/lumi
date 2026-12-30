@@ -101,7 +101,7 @@ export const ford = {
       G.selected = -1;
       X.hud?.();
       bell(69, 0.1, 0, 1.6);
-      X.say(TEXT.pulse, 8);
+      X.status?.(TEXT.pulse);
       X.persist();
     }
   },

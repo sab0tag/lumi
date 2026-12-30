@@ -82,12 +82,18 @@ export async function runMap(M) {
   /** HUD мапи оновлюється лише на подіях/змінах стану, не щокадру. */
   function refreshHud() {
     if (!pulseHud) return;
+    const entering = pulseHud.root.hidden;
     pulseHud.render({
       stage: G?.S?.stage,
       pulses: G?.S?.pulses,
       selected: G?.selected ?? -1,
       visible: live() && $('intro').hidden && G?.near?.(P) === true && ended <= 0 && !$('veil').classList.contains('on'),
     });
+    // The note picker replaces the approach prompt. Keep save errors and results.
+    if (entering && !pulseHud.root.hidden && [T.first, text(T.back)].includes($('say').textContent)) {
+      sayT = 0;
+      $('say').className = '';
+    }
   }
   function makeHud() {
     if (!pulseHud && id === 'ford') pulseHud = createPulseHud({ onSelect: (i) => choosePulse(i) });
