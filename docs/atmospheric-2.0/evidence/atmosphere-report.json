@@ -1,5 +1,7 @@
 {
-  "date": "2026-12-30T13:41:48.473Z",
+  "date": "2026-12-30T14:06:38.014Z",
+  "baseCommit": "906f22e",
+  "testedCommit": "59f9f35d5361e45c6935907f58050b5a8068fa25",
   "browser": "161.0.8219.4",
   "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
   "checkpoints": {
@@ -84,6 +86,65 @@
       "clippedOn": 0
     }
   },
+  "hud": {
+    "360x640": {
+      "off": {
+        "buffer": "360x640",
+        "goalPanel": [
+          36,
+          28,
+          82,
+          0.6
+        ],
+        "goalContrastAvg": 9.7,
+        "goalContrastWorst": 4.93,
+        "menuContrast": 17.34,
+        "actContrast": 13.09
+      },
+      "on": {
+        "buffer": "360x640",
+        "goalPanel": [
+          36,
+          28,
+          82,
+          0.6
+        ],
+        "goalContrastAvg": 9.05,
+        "goalContrastWorst": 4.86,
+        "menuContrast": 17.34,
+        "actContrast": 13.09
+      }
+    },
+    "390x844": {
+      "off": {
+        "buffer": "390x844",
+        "goalPanel": [
+          36,
+          28,
+          82,
+          0.6
+        ],
+        "goalContrastAvg": 10.06,
+        "goalContrastWorst": 5.25,
+        "menuContrast": 17.34,
+        "actContrast": 13.09
+      },
+      "on": {
+        "buffer": "390x844",
+        "goalPanel": [
+          36,
+          28,
+          82,
+          0.6
+        ],
+        "goalContrastAvg": 9.31,
+        "goalContrastWorst": 5.11,
+        "menuContrast": 17.34,
+        "actContrast": 13.09
+      }
+    }
+  },
+  "perfStatus": "BLOCKED for target devices; headless P95 is load-sensitive and not a pass gate",
   "mobile": {
     "offOn": 0.8500953074039331,
     "size": "1139x526"
@@ -97,66 +158,115 @@
     "focusableSame": true,
     "storageSame": true,
     "hudScreens": true,
+    "reloadPixelsOffOn": 0.8377897135416666,
     "reloadOk": true,
     "ok": true
   },
   "baseWeb": true,
   "perf": {
     "off": {
-      "p50": 28.8,
-      "p95": 38.4,
+      "p50": 27.9,
+      "p95": 38.1,
+      "p95Range": [
+        34.2,
+        39.1
+      ],
       "drawCalls": 228,
       "triangles": 1705139
     },
     "on": {
-      "p50": 24.8,
-      "p95": 36.5,
+      "p50": 27.8,
+      "p95": 41.3,
+      "p95Range": [
+        35.5,
+        47.2
+      ],
       "drawCalls": 228,
       "triangles": 1705139
     },
+    "framesPerRound": 80,
+    "rounds": 3,
+    "order": "interleaved off/on per round",
     "raw": {
       "off": [
         {
-          "p50": 30.2,
-          "p95": 38.4,
+          "p50": 28.6,
+          "p95": 38.1,
           "drawCalls": 228,
           "triangles": 1709047
         },
         {
-          "p50": 28.8,
-          "p95": 36.6,
+          "p50": 26.9,
+          "p95": 34.2,
           "drawCalls": 227,
           "triangles": 1699435
         },
         {
-          "p50": 25.6,
-          "p95": 35.7,
+          "p50": 27.9,
+          "p95": 39.1,
           "drawCalls": 228,
           "triangles": 1705139
         }
       ],
       "on": [
         {
-          "p50": 24.8,
-          "p95": 32.6,
+          "p50": 31.3,
+          "p95": 41.3,
           "drawCalls": 228,
           "triangles": 1709047
         },
         {
-          "p50": 23.7,
-          "p95": 31.8,
+          "p50": 27.6,
+          "p95": 35.5,
           "drawCalls": 227,
           "triangles": 1699435
         },
         {
-          "p50": 25.2,
-          "p95": 36.5,
+          "p50": 27.8,
+          "p95": 47.2,
           "drawCalls": 228,
           "triangles": 1705139
         }
       ]
-    }
-  },
-  "baseCommit": "906f22e",
-  "note": "Captured on the slice branch before commit; final head SHA is in PR #57. Screenshots and raw report are local artifacts in /tmp/lumi-atmo-evidence."
+    },
+    "pairs": [
+      {
+        "drawCallsEqual": true,
+        "trianglesEqual": true,
+        "off": [
+          228,
+          1709047
+        ],
+        "on": [
+          228,
+          1709047
+        ]
+      },
+      {
+        "drawCallsEqual": true,
+        "trianglesEqual": true,
+        "off": [
+          227,
+          1699435
+        ],
+        "on": [
+          227,
+          1699435
+        ]
+      },
+      {
+        "drawCallsEqual": true,
+        "trianglesEqual": true,
+        "off": [
+          228,
+          1705139
+        ],
+        "on": [
+          228,
+          1705139
+        ]
+      }
+    ],
+    "pairsTolerance": "±1 draw call, ±1% triangles per paired round"
+  }
 }
