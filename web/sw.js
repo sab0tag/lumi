@@ -1,7 +1,7 @@
 // Гра без мережі. Поки мережа є, файли завжди свіжі з сервера; коли її немає — із запасу на пристрої.
 // Перелік між позначками складає `npm run offline`; без нього тести не пройдуть.
 /* files:start */
-const VERSION = '12206979dbd8';
+const VERSION = '89c295b2127a';
 const INTEGRITY = {
  "assets/beasts-lo.glb": "sha256-00EtO70O6rUJcr6CLYyRMwnpUdNPaHe0h/vhQpk0oyk=",
  "assets/beasts.glb": "sha256-JkXT9H1HnRmi726FaM4sN/VvagwmqQqBcYqqa6bbt8s=",
@@ -135,9 +135,9 @@ const INTEGRITY = {
  "js/night-view.js": "sha256-uzU8FDDvk947ka+DD0toSeaxmuGd3FXXy5ecHrxP7qY=",
  "js/night-world.js": "sha256-ANLyEeMXA1TabiBJcZObsrQOxvpJX3lwY2xnIn/2KU0=",
  "js/night.js": "sha256-+aHtuTeNAgxcP07vvZ8pfG5iV8g+y5duX9IbeB1Rftg=",
- "js/offline.js": "sha256-TRlA91zaIGxVv8EdCwKNUBViqyHK4j6/YrnH23nakgo=",
+ "js/offline.js": "sha256-WMQyGYOcXuWYcz71IjzEqGNrxJazIYbQxczQTxirL5k=",
  "js/places.js": "sha256-74o4q1sWxHQsmNjG66YUmheflEjVU4yvkVTQC3j8oKc=",
- "js/player.js": "sha256-Y6n0OCvWzTp8N9VJiZxpG7abletZRmtZd4b2GDt0L4I=",
+ "js/player.js": "sha256-2pM4zF2JJEVF9VOggbXXX++7CE2uMyaedBZ+lHVhdrg=",
  "js/post.js": "sha256-FjGRo9/vZrn6tLcKs/2JO+gRMHx4h6jItfLjoLoOdEU=",
  "js/proto-trees.js": "sha256-cE8fhsJEcTEisLh9yy/CPqFLznPxbx/RcJrmNoAtSJE=",
  "js/quality.js": "sha256-9GY4iZt6GnMDE5QlrhEBQqZN7yc7GL+8pSkAplat3Zo=",
