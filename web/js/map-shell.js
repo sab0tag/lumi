@@ -118,7 +118,7 @@ export async function runMap(M) {
     for (const e of events) { A.sfx[e]?.(); if (e === 'land') { A.landing(P.surf, P.landV); rig.land(P.landV); } if (e === 'caught') { rig.yaw = P.yaw; rig.cut = true; } }
     if (view.lush) { rusT -= STEP; const r = view.lush.step(P, STEP); if (r > 0.15 && rusT < 0) { rusT = 0.24; A.rustle(clamp(r, 0.2, 1.2)); } }
     M.step(X, STEP, events); for (let i = later.length - 1; i >= 0; i--) if (later[i].t <= t) later.splice(i, 1)[0].f();
-    M.rest(G).slice(0, 4).forEach((q, i) => { const r = rest[i] ??= { r: 0, wave: 0 }; if (r.r < q.to) r.r = Math.min(q.to, r.r + q.to / (q.sec ?? 4) * STEP); else if (r.r > q.to) r.r = q.to; r.wave = lerp(r.wave, r.r < q.to ? 1 : 0, 0.03); U.uRest.value[i].set(q.x, q.z, r.wave, r.r); }); dawn = lerp(dawn, M.dawn(G), 0.006);
+    M.rest(G).slice(0, 4).forEach((q, i) => { const r = rest[i] ??= { r: 0, wave: 0 }; if (calm && id === 'ford') r.r = q.to; else if (r.r < q.to) r.r = Math.min(q.to, r.r + q.to / (q.sec ?? 4) * STEP); else if (r.r > q.to) r.r = q.to; r.wave = lerp(r.wave, r.r < q.to ? 1 : 0, 0.03); U.uRest.value[i].set(q.x, q.z, r.wave, r.r); }); dawn = lerp(dawn, M.dawn(G), 0.006);
     saveT += STEP; if (saveT > 8) { saveT = 0; X.persist(); } if (!leaving && inGate(W.GATE, P)) home();
     sayT -= STEP; if (sayT <= 0) $('say').className = ''; const g = M.goal(X); if ($('goal').textContent !== g) $('goal').textContent = g; const a0 = M.action?.(X) || ''; if ($('act')) { $('act').hidden = !a0 || !on; if ($('actL').textContent !== a0) $('actL').textContent = a0; } if (ended > 0) { ended -= STEP; if (ended <= 0) pause(true, true); }
     if (aim) { aim.t -= STEP; if (aim.t <= 0) aim = null; } const k = aim ? 9 : 4, near = M.look?.(X), a = near ? Math.atan2(near.x - P.x, near.z - P.z) : P.yaw + 0.8, to = aim ?? { x: P.x + Math.sin(rig.yaw + 0.9) * 1.6, y: P.y + 1.7 + Math.sin(t * 2.2) * 0.15, z: P.z + Math.cos(rig.yaw + 0.9) * 1.6 };
@@ -133,7 +133,13 @@ export async function runMap(M) {
   }
   /** Додому крізь браму або, якщо мапу пройдено, просто далі. */
   async function home(stop = null) { if (leaving) return; leaving = true; refreshHud(); if (!await X.persist() && !Save.leaveAnyway()) { leaving = false; pause(true); return; } $('veil').className = 'on'; [81, 74, 69, 62].forEach((m, k) => A.bell(m, 0.14, k * 0.16, 3)); setTimeout(() => { home.to = stop ? Road.link(stop, id) : 'index.html?from=' + (id === 'ford' ? 'heart' : id); if (!home.hold) location.href = home.to; }, 1100); }
-  addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); }); addEventListener('pagehide', () => { if (started && !DBG?.holdSave() && (!guarded || admitted(false))) Save.saveExit(source, G.state(P.safe)); });
+  addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+  addEventListener('pagehide', () => {
+    // Until the confirmation callback runs, G can lag the published slot.
+    // The pulse write already owns the full snapshot, including visits.
+    if (id === 'ford' && G?.confirming) return;
+    if (started && !DBG?.holdSave() && (!guarded || admitted(false))) Save.saveExit(source, G.state(P.safe));
+  });
   const onward = document.createElement('button'); onward.id = 'onward'; onward.hidden = true; $('back').after(' ', onward); onward.onclick = () => { const n = onward.stop; pause(false); home(n); };
   const world = document.createElement('button'); world.id = 'world'; world.className = 'b'; world.textContent = 'Мапа світу'; $('home').after(' ', world); world.onclick = async () => { if (leaving || !await X.persist() && !Save.leaveAnyway()) return; location.href = 'atlas.html?at=' + (id === 'ford' ? 'heart' : id); };
   const toSite = document.createElement('button'); toSite.id = 'site'; toSite.className = 'b'; toSite.textContent = 'На сайт'; world.after(' ', toSite); toSite.onclick = async () => { if (leaving || !await X.persist() && !Save.leaveAnyway()) return; location.href = 'site.html'; };

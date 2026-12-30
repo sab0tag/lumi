@@ -5,6 +5,10 @@ import { book2State, fordState } from './book2-save.js';
 import { allSent, confirmPulse, isPulse, nearTree, selectPulse, sentCount } from './ford-pulse.js';
 import { bell, miss } from './audio.js';
 
+// Fixed indices match the three saved notes. Decorative only.
+const BEDS = [-1, 0, 1].map(side => ({
+  x: W.TREE.x + side * 1.85, z: W.TREE.z - (side ? 0 : 1.35),
+}));
 const PULSE_NOTES = [69, 74, 78];
 const TEXT = {
   first: 'Перейди струмок по каменях до золотого дерева.',
@@ -160,7 +164,7 @@ export const ford = {
       scene.confirming = false;
     }
   },
-  rest: () => [],
+  rest: (G) => BEDS.map((bed, i) => ({ ...bed, to: G.S.pulses[i] ? 1 : 0, sec: 0.65 })),
   vitality: () => 1,
   dawn: () => 0.19,
 };

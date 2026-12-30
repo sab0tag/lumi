@@ -14,6 +14,11 @@ const STYLE = `
 #book2-hint{grid-column:1/-1;font-size:clamp(14px,3.6vw,15px);font-weight:600;line-height:1.25}
 #book2-status{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 @media(pointer:coarse){#book2-pulses{bottom:calc(280px + 46px + 10px + env(safe-area-inset-bottom,0px));padding:8px 10px;gap:6px 8px}#book2-pulses>button{min-height:48px;min-width:48px}}
+@media(orientation:landscape) and (max-height:480px){
+  #book2-pulses{top:68px;bottom:auto}
+  #act{top:174px;bottom:auto}
+  #say{bottom:12px;width:min(380px,calc(100vw - 244px));padding:8px 12px;font:600 14px/1.3 Nunito,system-ui,sans-serif}
+}
 @media(prefers-reduced-motion:reduce){#book2-pulses>button{transition:none!important;animation:none!important}}
 `;
 

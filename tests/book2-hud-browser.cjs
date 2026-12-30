@@ -331,7 +331,7 @@ async function showSay(page) {
 /**
  * Every existing control and every pulse control must fit the viewport.
  * Pulse buttons and the hint must also not overlap each other or any existing
- * control. Existing controls may overlap one another as before.
+ * control. Check the action button against every other control as well.
  */
 async function measureLayout(page, width, height, label) {
   const ids = [...KEEP, ...HUD];
@@ -356,7 +356,7 @@ async function measureLayout(page, width, height, label) {
     for (let j = i + 1; j < ids.length; j++) {
       const a = ids[i],
         b = ids[j];
-      if (!HUD.includes(a) && !HUD.includes(b)) continue;
+      if (!HUD.includes(a) && !HUD.includes(b) && a !== 'act' && b !== 'act') continue;
       assert.equal(
         overlaps(rects[a], rects[b]),
         false,
@@ -589,6 +589,12 @@ async function measureLayout(page, width, height, label) {
     await walkToTree(m);
     await assertHudContract(m);
 
+    await m.setViewportSize({ width: 640, height: 360 });
+    await m.locator('#pulse0').tap();
+    await waitAttr(m, 'pulse0', 'aria-pressed', 'true');
+    await showSay(m);
+    await measureLayout(m, 640, 360, '640x360');
+    await m.setViewportSize({ width: 360, height: 640 });
     await m.locator('#pulse1').tap();
     await waitAttr(m, 'pulse1', 'aria-pressed', 'true');
     assert.equal(await disabled(m, 'pulse1'), false, 'a tap selects a pulse without sending it');

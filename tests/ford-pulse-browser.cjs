@@ -125,6 +125,45 @@ const measure = async (page, width, height, label) => {
     args: [...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), '--mute-audio'],
   });
   try {
+    // Deliver pagehide after actual publication but before the scene callback.
+    // A reload must recover the published version even on the final note.
+    for (const index of [0, 2]) {
+      const initial = [index === 2, index === 2, false];
+      const { page, context, errors } = await openGame(browser, server.url, { state: book2(1, initial) });
+      await walkToTree(page);
+      await page.evaluate((i) => {
+        const put = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+          const result = put.call(this, key, value);
+          if (key === 'lumi.book2.v2' && JSON.parse(JSON.parse(value).raw).ford.pulses[i]) {
+            Storage.prototype.setItem = put;
+            queueMicrotask(() => {
+              window.beforeCommit = !window.__lumi.G.S.pulses[i];
+              dispatchEvent(new Event('pagehide'));
+              window.exitJobs = Object.keys(localStorage).filter(k => k.startsWith('lumi.exit.'));
+            });
+          }
+          return result;
+        };
+      }, index);
+      await page.keyboard.press(String(index + 1));
+      await page.keyboard.press('e');
+      await page.waitForFunction(() => window.exitJobs);
+      assert.equal(await page.evaluate(() => window.beforeCommit), true);
+      assert.deepEqual(await page.evaluate(() => window.exitJobs), []);
+      await page.reload();
+      await page.waitForFunction(() => window.__lumi?.G);
+      const restored = await liveState(page);
+      assert.equal(restored.stage, index === 2 ? 2 : 1);
+      assert.deepEqual(restored.pulses, [true, index === 2, index === 2]);
+      assert.deepEqual(await page.evaluate(async () =>
+        (await import('./js/gfx.js')).U.uRest.value.map(v => v.w)),
+        index === 2 ? [1, 1, 1, 0] : [1, 0, 0, 0]);
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+    console.log('pagehide preserves first pulse and final stage');
+
     // ---------- live region, save failure/retry, focus and completion ----------
     const main = await openGame(browser, server.url);
     const p = main.page;
@@ -164,6 +203,9 @@ const measure = async (page, width, height, label) => {
     let live = await liveState(p);
     assert.equal(live.stage, 1);
     assert.deepEqual(live.pulses, [false, false, false]);
+    await p.evaluate(async () => { window.beds = (await import('./js/gfx.js')).U.uRest.value; });
+    const radii = () => p.evaluate(() => window.beds.map(v => v.w));
+    assert.deepEqual(await radii(), [0, 0, 0, 0]);
     assert.equal(live.selected, 1, 'failed save must keep selection');
     assert.equal(live.confirming, false);
     assert.equal(await p.isDisabled('#pulse1'), false, 'failed send must not disable the button');
@@ -175,6 +217,8 @@ const measure = async (page, width, height, label) => {
     });
     await p.keyboard.press('e');
     await waitDisabled(p, 1);
+    await p.waitForFunction(() => window.beds[1].w === 1);
+    assert.deepEqual(await radii(), [0, 1, 0, 0]);
     await waitSaved(p, 1, [false, true, false]);
     await p.waitForFunction(() => document.getElementById('book2-status').textContent.includes('Імпульс 2 надіслано'));
     live = await liveState(p);
@@ -189,6 +233,8 @@ const measure = async (page, width, height, label) => {
     assert.equal(await p.evaluate(() => window.__lumi.P.grounded), true, 'Space on a pulse must not jump');
     await p.keyboard.press('e');
     await waitDisabled(p, 0);
+    await p.waitForFunction(() => window.beds[0].w === 1);
+    assert.deepEqual(await radii(), [1, 1, 0, 0]);
     await waitSaved(p, 1, [true, true, false]);
     await p.waitForFunction(() => document.activeElement?.id === 'pulse2');
     console.log('desktop: Space selects, E sends from a focused button, focus moves to the next enabled pulse');
@@ -198,6 +244,8 @@ const measure = async (page, width, height, label) => {
     await waitPressed(p, 2);
     await p.keyboard.press('e');
     await waitDisabled(p, 2);
+    await p.waitForFunction(() => window.beds[2].w === 1);
+    assert.deepEqual(await radii(), [1, 1, 1, 0]);
     await waitSaved(p, 2, [true, true, true]);
     await p.waitForFunction(() => window.__lumi.G.done && document.getElementById('book2-pulses').hidden);
     await p.waitForFunction(() => document.getElementById('book2-status').textContent === 'Дерево прокинулося!');
